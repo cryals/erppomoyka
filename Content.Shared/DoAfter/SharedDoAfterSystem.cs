@@ -283,14 +283,7 @@ public abstract partial class SharedDoAfterSystem : EntitySystem
             return false;
         }
 
-        // <Trauma>
-        if (args.MultiplyDelay)
-        {
-            _modifyEv.Multiplier = 1f;
-            RaiseLocalEvent(args.User, _modifyEv);
-            args.Delay *= _modifyEv.Multiplier;
-        }
-        // </Trauma>
+        SetDelay(args, args.Delay); // Arcane-Edit: apply inline > share the calculation with repeated actions
 
         id = new DoAfterId(args.User, comp.NextId++);
         var doAfter = new DoAfter(id.Value.Index, args, GameTiming.CurTime);

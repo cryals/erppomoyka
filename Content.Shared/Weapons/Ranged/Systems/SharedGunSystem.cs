@@ -553,6 +553,7 @@ public abstract partial class SharedGunSystem : EntitySystem
         // I must be high because this was getting tripped even when true.
         // DebugTools.Assert(direction != Vector2.Zero);
         var shotProjectiles = new List<EntityUid>(ammo.Count);
+        var firedHitscan = false; // Arcane
 
         foreach (var (ent, shootable) in ammo)
         {
@@ -621,6 +622,7 @@ public abstract partial class SharedGunSystem : EntitySystem
                         Target = gun.Comp.Target,
                     };
                     RaiseLocalEvent(ent.Value, ref hitscanEv);
+                    firedHitscan = true; // Arcane
                     PredictedDel(ent);
 
                     Audio.PlayPredicted(gun.Comp.SoundGunshotModified, gun, user);
@@ -643,7 +645,7 @@ public abstract partial class SharedGunSystem : EntitySystem
         // <Goob>
         if (user.HasValue)
         {
-            var userEv = new AmmoShotUserEvent(gun, shotProjectiles);
+            var userEv = new AmmoShotUserEvent(gun, shotProjectiles, firedHitscan); // Arcane-Edit: projectiles only > include fired hitscan
             RaiseLocalEvent(user.Value, ref userEv);
         }
         // </Goob>

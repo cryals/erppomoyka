@@ -6,4 +6,4 @@ namespace Content.Goobstation.Common.Weapons.Ranged;
 /// Raised on a user when projectiles have been fired from gun.
 /// </summary>
 [ByRefEvent]
-public record struct AmmoShotUserEvent(EntityUid Gun, List<EntityUid> FiredProjectiles);
+public record struct AmmoShotUserEvent(EntityUid Gun, List<EntityUid> FiredProjectiles, bool FiredHitscan = false); // Arcane-Edit: projectiles only > also track a confirmed hitscan

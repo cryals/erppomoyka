@@ -20,16 +20,10 @@ public sealed partial class ExperienceOnCookingSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnCookedFood(Entity<ExperienceOnCookingComponent> ent, ref CookedFoodEvent args)
     {
-        // increase limit for each unique recipe made
-        if (ent.Comp.Cooked.Add(args.Result))
-        {
-            ent.Comp.Limit = ent.Comp.Cooked.Count;
-            Dirty(ent);
-        }
+        // Arcane-Edit: tracked unique recipes > practice is no longer capped by recipe variety
 
         // TODO: scale XP gain by the nutrition or something
         var xp = args.Count * ent.Comp.Scale;
-        var limit = Math.Min(100, ent.Comp.Limit);
-        _knowledge.AddExperience(ent.Owner, args.User, xp, limit);
+        _knowledge.AddExperience(ent.Owner, args.User, xp); // Arcane-Edit: limit by unique recipes > no limit
     }
 }

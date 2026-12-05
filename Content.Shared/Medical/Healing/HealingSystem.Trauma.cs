@@ -159,6 +159,11 @@ public sealed partial class HealingSystem
         FixedPoint2 modifiedBleedStopAbility = 0;
         // Heal some bleeds
         bool healedBleedLevel = false;
+        // Arcane-Start
+        TryComp<BloodstreamComponent>(ent, out var experienceBloodstream);
+        var otherBleedBefore = experienceBloodstream?.BleedAmountNotFromWounds ?? 0f;
+        var bloodRestored = false;
+        // Arcane-End
         if (healing.BloodlossModifier != 0)
         {
             // Goobstation start
@@ -180,8 +185,14 @@ public sealed partial class HealingSystem
             // Goobstation end
         }
 
+        // Arcane-Edit-Start: keep the original treatment flag, but use actual volume for practice
         if (healing.ModifyBloodLevel != 0)
+        {
+            var volume = GetBloodVolume(ent, experienceBloodstream);
             healedBleedLevel = _bloodstreamSystem.TryModifyBloodLevel(ent, -healing.ModifyBloodLevel);
+            bloodRestored = GetBloodVolume(ent, experienceBloodstream) > volume;
+        }
+        // Arcane-Edit-End
 
         //healedBleed = healedBleedWound || healedBleedLevel;
 
@@ -231,12 +242,18 @@ public sealed partial class HealingSystem
         else
         {
             var healed = _damageable.ChangeDamage(ent, healing.Damage * _damageable.UniversalTopicalsHealModifier, true, origin: args.User);
+            healedTotal -= healed; // Arcane
             healingLeft -= healed;
         }
 
+        // Arcane-Start: Partial treatment still consumes one dose and counts as practice.
+        var didTreat = healedTotal.GetTotal() > 0 || bloodRestored || modifiedBleedStopAbility != FixedPoint2.Zero ||
+            experienceBloodstream?.BleedAmountNotFromWounds < otherBleedBefore;
+        // Arcane-End
         var isAnyTypeFullyConsumed = healingLeft.DamageDict.Any(d => d.Value == 0);
 
-        if (!healedBleed && !isAnyTypeFullyConsumed && (leftoverHealAndTrauma || leftoverHealAndBleed))
+        var hasBlockedRemainder = !healedBleed && !isAnyTypeFullyConsumed && (leftoverHealAndTrauma || leftoverHealAndBleed); // Arcane
+        if (!didTreat && hasBlockedRemainder) // Arcane-Edit: reject a blocked remainder > still settle a dose that already treated a wound
         {
             if (leftoverHealAndTrauma)
                 _popupSystem.PopupClient(Loc.GetString("medical-item-requires-surgery-rebell", ("target", ent)), ent, args.User, PopupType.MediumCaution);
@@ -272,8 +289,15 @@ public sealed partial class HealingSystem
         _audio.PlayPredicted(healing.HealingEndSound, ent, ent, AudioParams.Default.WithVariation(0.125f).WithVolume(1f)); // Goob edit
 
         // Logic to determine whether or not to repeat the healing action
-        args.Repeat = !dontRepeat && IsAnythingToHeal(args.User, ent, (args.Used.Value, healing)); // Arcane-Edit: Repeat while wounds remain > stop when the last dose is consumed.
+        args.Repeat = !dontRepeat && !hasBlockedRemainder && IsAnythingToHeal(args.User, ent, (args.Used.Value, healing)); // Arcane-Edit: repeat while wounds remain > stop on last dose or a blocked remainder
         args.Handled = true;
+        // Arcane-Start
+        if (didTreat)
+            RaiseAppliedHealing(args.User);
+
+        if (args.Repeat)
+            _doAfter.SetDelay(args.Args, GetHealingDelay((args.Used.Value, healing), ent, args.User));
+        // Arcane-End
 
         if (args.Repeat || dontRepeat)
             return;

@@ -1,3 +1,4 @@
+using Content.Arcane.Common.Medical.Skills;
 using Content.Arcane.Common.CCVar;
 using Content.Medical.Shared.Surgery;
 using Content.Medical.Shared.Surgery.Steps;
@@ -83,7 +84,12 @@ public sealed partial class SurgeryConditionsSystem : EntitySystem
         var idealDuration = MathF.Max(args.IdealDuration, 0.01f);
         args.Penalty = GetPenalty(idealDuration, duration, selfSurgery);
         args.FailureChance = GetFailureChance(idealDuration, idealDuration * args.Penalty, selfSurgery);
-        args.Duration = GetCappedDuration(idealDuration, duration);
+        // Skill changes the duration, not the failure risk calculated from conditions.
+        var skill = new GetSurgeryTimeMultiplierEvent(1f);
+        RaiseLocalEvent(args.User, ref skill);
+        // A skilled surgeon can improve on capped conditions without lifting the hard duration limit.
+        var conditionsDuration = GetCappedDuration(idealDuration, duration);
+        args.Duration = GetCappedDuration(idealDuration, conditionsDuration * skill.Multiplier);
     }
 
     [SubscribeLocalEvent]

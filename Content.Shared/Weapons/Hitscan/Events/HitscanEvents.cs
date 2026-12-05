@@ -95,7 +95,7 @@ public struct AttemptHitscanRaycastFiredEvent
 // Arcane-Start
 /// <summary>Raised on a target before hitscan reflection or damage is processed.</summary>
 [ByRefEvent]
-public record struct HitscanDodgeAttemptEvent(EntityUid Target, bool Dodged = false);
+public record struct HitscanDodgeAttemptEvent(EntityUid Target, bool Dodged = false, EntityUid? Shooter = null); // Arcane-Edit: target only > include shooter for parry eligibility
 // Arcane-End
 
 /// <summary>

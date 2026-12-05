@@ -70,7 +70,7 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
             if (dodged?.Contains(hit) == true)
                 continue;
 
-            var dodge = new HitscanDodgeAttemptEvent(hit);
+            var dodge = new HitscanDodgeAttemptEvent(hit, Shooter: args.Shooter); // Arcane-Edit: target only > include shooter for parry eligibility
             RaiseLocalEvent(hit, ref dodge);
             if (dodge.Dodged)
             {

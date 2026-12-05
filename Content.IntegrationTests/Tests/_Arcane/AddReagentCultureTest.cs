@@ -1,4 +1,3 @@
-// Arcane-Start
 using System.Globalization;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.FixedPoint;
@@ -37,4 +36,3 @@ public sealed class AddReagentCultureTest : GameTest
         });
     }
 }
-// Arcane-End

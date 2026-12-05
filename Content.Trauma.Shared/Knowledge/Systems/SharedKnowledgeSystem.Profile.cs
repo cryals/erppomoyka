@@ -72,8 +72,13 @@ public abstract partial class SharedKnowledgeSystem
 
         foreach (var (id, mastery) in profile.Mastery)
         {
-            if (SkillCost(id, mastery) is not { } cost || points < cost)
-                return; // were done here, outdated profile in DB
+            // Arcane-Edit-Start: a removed choice in an old profile must not discard the remaining choices
+            if (SkillCost(id, mastery) is not { } cost)
+                continue;
+
+            if (points < cost)
+                return;
+            // Arcane-Edit-End
 
             if (RaiseMastery(ent, id, mastery, popup: false) == null)
             {

@@ -1,4 +1,3 @@
-// Arcane-Start
 using System.Globalization;
 using Content.Client.Guidebook;
 using Robust.Shared.ContentPack;
@@ -42,4 +41,3 @@ public sealed class LocalizedGuidebookTest : GameTest
         });
     }
 }
-// Arcane-End

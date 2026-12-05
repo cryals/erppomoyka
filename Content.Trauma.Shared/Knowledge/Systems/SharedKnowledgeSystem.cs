@@ -62,6 +62,8 @@ public abstract partial class SharedKnowledgeSystem : CommonKnowledgeSystem
         ]
     };
 
+    private const int PracticeExperienceMultiplier = 2; // Arcane
+
     public bool SkillsEnabled;
     private bool _skillGain;
     private TimeSpan _nextUpdate;
@@ -299,7 +301,7 @@ public abstract partial class SharedKnowledgeSystem : CommonKnowledgeSystem
         }
     }
 
-    public void AddExperience(Entity<KnowledgeComponent?> ent, EntityUid target, int added, int limit = 100)
+    public void AddExperience(Entity<KnowledgeComponent?> ent, EntityUid target, int added, int limit = 100, bool practice = true) // Arcane-Edit: no practice flag > practice flag
     {
         if (!_skillGain || !_query.Resolve(ent, ref ent.Comp))
             return;
@@ -309,7 +311,7 @@ public abstract partial class SharedKnowledgeSystem : CommonKnowledgeSystem
             return;
 
         ent.Comp.TimeToNextExperience = now + ent.Comp.TimeBetweenExperience;
-        ent.Comp.Experience += added + ent.Comp.BonusExperience;
+        ent.Comp.Experience += (practice ? added * PracticeExperienceMultiplier : added) + ent.Comp.BonusExperience; // Arcane-Edit: added > doubled for practice
         Dirty(ent);
 
         RollForLevelUp((ent, ent.Comp), target);
@@ -352,8 +354,9 @@ public abstract partial class SharedKnowledgeSystem : CommonKnowledgeSystem
         var meta = MetaData(ent);
         var name = meta.EntityName;
         var desc = meta.EntityDescription;
-        var levelStr = Loc.GetString("knowledge-info-description", ("level", ent.Comp.NetLevel), ("mastery", GetMasteryString(ent)));
-        var knowledgeInfo = new KnowledgeInfo(name, desc, levelStr, ent.Comp.Color, ent.Comp.Sprite, ent.Comp.LearnedLevel, ent.Comp.NetLevel, ent.Comp.Experience, ent.Comp.ExperienceCost);
+        // Arcane-Edit-Start: the UI formats a level once per changed row
+        var knowledgeInfo = new KnowledgeInfo(name, desc, ent.Comp.Color, ent.Comp.Sprite, ent.Comp.LearnedLevel, ent.Comp.NetLevel, ent.Comp.Experience, ent.Comp.ExperienceCost, meta.EntityPrototype?.ID ?? name);
+        // Arcane-Edit-End
         // TODO: make this an event raised on ent
         if (_langQuery.TryComp(ent, out var languageKnowledge))
         {

@@ -20,11 +20,9 @@
     <GuideEntityEmbed Entity="AppearanceIPC" Caption="КПБ"/>
   <GuideEntityEmbed Entity="MobDecapoid" Caption="Декапоид"/>
   </Box>
-  <!-- Arcane-Start -->
   <Box>
     <GuideEntityEmbed Entity="AppearanceFeroxi" Caption="Ферокси"/>
     <GuideEntityEmbed Entity="AppearanceHydrakin" Caption="Гидракин"/>
     <GuideEntityEmbed Entity="AppearanceSynth" Caption="Синт"/>
   </Box>
-  <!-- Arcane-End -->
 </Document>

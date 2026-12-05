@@ -1,4 +1,3 @@
-// Arcane-Start
 using System.Globalization;
 using Content.Shared.Localizations;
 
@@ -38,4 +37,3 @@ public sealed class LocalizedListFormattingTest : GameTest
         });
     }
 }
-// Arcane-End
