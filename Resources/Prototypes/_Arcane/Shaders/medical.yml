@@ -1,4 +1,0 @@
-- type: shader
-  id: OxygenVignette
-  kind: source
-  path: /Textures/_Arcane/Shaders/oxygen_vignette.swsl

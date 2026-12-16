@@ -1,6 +1,0 @@
-- type: entity
-  id: BaseStorageBag
-  parent: BaseStorageItem
-  abstract: true
-  components:
-  - type: BagRustle

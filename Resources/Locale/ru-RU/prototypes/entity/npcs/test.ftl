@@ -1,1 +1,0 @@
-ent-MobPathfindDummy = Pathfind манекен

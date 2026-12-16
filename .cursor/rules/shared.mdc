@@ -1,7 +1,0 @@
----
-description: Arcane shared networking guidance adapter
-globs: "Content.Shared/**/*.cs,Content.*.Shared/**/*.cs"
-alwaysApply: false
----
-
-Use the networking and prediction guidance selected through `AGENTS.md`. Keep shared logic prediction-safe and free of hidden server authority or client-only dependencies.

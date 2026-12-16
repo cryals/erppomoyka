@@ -1,4 +1,0 @@
-- type: skinColoration
-  id: ArcaneVulpkaninColors
-  strategy: !type:ClampedHsvColoration
-    value: [0.1, 1]

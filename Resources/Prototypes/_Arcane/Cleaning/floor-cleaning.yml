@@ -1,6 +1,0 @@
-- type: floorCleaning
-  id: ArcaneFloorCleanup
-  interval: 1200
-  warning: 10
-  tags: [Trash, Cartridge]
-  excludedTags: [Cigarette, CigPack, Syringe, LightTube, LightBulb, VimPilot]

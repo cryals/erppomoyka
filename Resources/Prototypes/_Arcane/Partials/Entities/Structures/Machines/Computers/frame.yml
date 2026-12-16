@@ -1,5 +1,0 @@
-- type: entity
-  id: ComputerFrame
-  components:
-  - type: Construction
-    defaultTarget: computer

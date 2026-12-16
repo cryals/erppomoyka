@@ -1,9 +1,0 @@
-arcane-grinder-solution = Раствор
-arcane-grinder-beaker = Ёмкость
-arcane-grinder-no-beaker = Ёмкость не установлена
-arcane-grinder-chamber-empty = Нет ингредиентов
-arcane-grinder-flow = После обработки ингредиентов раствор поступает в ёмкость.
-arcane-grinder-volume = { $current } / { $capacity } ед.
-arcane-grinder-quantity = { $quantity } ед.
-arcane-grinder-unknown-reagent = Неизвестный реагент
-arcane-grinder-warning = Не помещайте внутрь руки и другие части тела.

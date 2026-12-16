@@ -1,7 +1,0 @@
----
-description: Arcane client presentation and XAML guidance adapter
-globs: "Content.Client/**/*.cs,Content.*.Client/**/*.cs,**/*.xaml"
-alwaysApply: false
----
-
-For client presentation or XAML, select the applicable UI and prediction skills through `AGENTS.md`. Keep protected decisions on the server and verify lifecycle cleanup for changed UI behavior.

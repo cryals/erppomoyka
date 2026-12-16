@@ -1,4 +1,0 @@
-- type: ninjaHackingThreat
-  id: SyndicateSleeperAgent
-  announcement: terror-sleeper-agent
-  rule: SleeperAgents

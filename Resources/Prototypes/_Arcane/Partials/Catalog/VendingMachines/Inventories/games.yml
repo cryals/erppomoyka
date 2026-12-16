@@ -1,8 +1,0 @@
-- type: vendingMachineInventory
-  id: GoodCleanFunInventory
-  startingInventory:
-    ChessBoard: 3
-    BackgammonBoard: 3
-    ParchisBoard: 3
-    CheckerBoard: 3
-    PokerChipsBox: 3

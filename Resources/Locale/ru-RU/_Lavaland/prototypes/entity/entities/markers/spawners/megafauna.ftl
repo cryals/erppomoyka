@@ -1,1 +1,0 @@
-ent-SpawnMobHierophant = спавнер Иерофанта

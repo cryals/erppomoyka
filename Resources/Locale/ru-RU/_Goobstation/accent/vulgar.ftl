@@ -1,9 +1,0 @@
-accent-vulgar-words-1 = ДЕРЬМО
-accent-vulgar-words-2 = СРАНЬ
-accent-vulgar-words-3 = ЧЁРТ
-accent-vulgar-words-4 = БЛЯТЬ
-accent-vulgar-words-5 = ПРИДУРОК
-accent-vulgar-words-6 = СЫН СКАБА
-accent-vulgar-words-7 = КУСОК ДЕРЬМА
-accent-vulgar-words-8 = ТУПИЦА
-accent-vulgar-words-9 = СКАБ

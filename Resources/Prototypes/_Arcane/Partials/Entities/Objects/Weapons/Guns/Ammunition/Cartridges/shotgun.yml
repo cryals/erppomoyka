@@ -1,5 +1,0 @@
-- type: entity
-  id: ShellTranquilizer
-  components:
-  - type: SolutionTransfer
-    maxTransferAmount: 15

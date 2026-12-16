@@ -1,9 +1,0 @@
-admin-announce-icon-picker-title = Choose an announcement icon
-admin-announce-icon-picker-search = Search by name, ID, sprite state, or path…
-admin-announce-icon-picker-prototypes = Objects
-admin-announce-icon-picker-textures = Sprites and textures
-admin-announce-icon-picker-remove = Clear icon
-admin-announce-icon-picker-confirm = Use icon
-admin-announce-icon-picker-asset-hint = Type at least two characters to find a sprite or texture.
-admin-announce-icon-picker-empty = No matching icons.
-admin-announce-icon-picker-limited = Showing the first 64 matches. Refine your search to see more.

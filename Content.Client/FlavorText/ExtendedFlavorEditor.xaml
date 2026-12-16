@@ -1,6 +1,0 @@
-<!--
-Arcane - extended flavor text editor (Orion #165, #183)
--->
-<Control xmlns="https://spacestation14.io" HorizontalExpand="True" VerticalExpand="True">
-    <TabContainer Name="Tabs" HorizontalExpand="True" VerticalExpand="True" />
-</Control>

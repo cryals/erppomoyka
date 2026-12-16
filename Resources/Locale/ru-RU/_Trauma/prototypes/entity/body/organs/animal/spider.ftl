@@ -1,1 +1,0 @@
-ent-OrganSpiderStomach = { ent-OrganBloodsuckerStomach }

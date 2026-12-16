@@ -1,1 +1,0 @@
-ent-TurbineBladeShrapnel = лопатка турбины

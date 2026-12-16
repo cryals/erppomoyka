@@ -1,9 +1,0 @@
-- type: entity
-  parent: Stairs
-  id: StairStageWoodLight
-  suffix: Wood Light, stage
-  components:
-  - type: Sprite
-    sprite: _Arcane/Structures/arcanestairs.rsi
-    state: stairs_stage_wood_light
-    drawdepth: FloorTiles

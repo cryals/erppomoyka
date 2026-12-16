@@ -1,7 +1,0 @@
----
-description: Arcane server authority guidance adapter
-globs: "Content.Server/**/*.cs,Content.*.Server/**/*.cs"
-alwaysApply: false
----
-
-Use the authority and security guidance selected through `AGENTS.md`. Validate client intent at the server owner and keep protected state authoritative.

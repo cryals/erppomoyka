@@ -1,1 +1,0 @@
-ent-SpawnMobHuman = спавнер Урист

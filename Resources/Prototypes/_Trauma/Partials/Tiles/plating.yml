@@ -1,7 +1,0 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-
-- type: tile
-  id: Lattice
-  sprite: /Textures/Tiles/lattice.png # Arcane-Edit
-  deconstructTimeMultiplier: 1
-  variants: 1

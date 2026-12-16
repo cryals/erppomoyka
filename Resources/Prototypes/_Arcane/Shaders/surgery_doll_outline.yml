@@ -1,4 +1,0 @@
-- type: shader
-  id: ArcaneSurgeryDollOutline
-  kind: source
-  path: "/Textures/_Arcane/Shaders/surgery_doll_outline.swsl"

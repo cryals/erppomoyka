@@ -1,1 +1,0 @@
-ent-OrganArachnidAppendages = паучьи придатки

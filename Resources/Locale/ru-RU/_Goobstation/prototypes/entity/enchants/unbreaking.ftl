@@ -1,1 +1,0 @@
-ent-EnchantUnbreaking = Неразрушимость

@@ -1,9 +1,0 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-
-- type: cargoProduct
-  abstract: false # Arcane-Edit: true > false
-  id: EngineSingularityCollector
-
-- type: cargoProduct
-  abstract: false # Arcane-Edit: true > false
-  id: EngineTeslaCoil

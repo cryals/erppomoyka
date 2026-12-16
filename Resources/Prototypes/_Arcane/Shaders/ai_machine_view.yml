@@ -1,4 +1,0 @@
-- type: shader
-  id: ArcaneAiMachineView
-  kind: source
-  path: /Textures/_Arcane/Shaders/ai_machine_view.swsl

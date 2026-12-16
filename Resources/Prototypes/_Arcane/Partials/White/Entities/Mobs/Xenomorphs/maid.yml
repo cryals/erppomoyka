@@ -1,5 +1,0 @@
-- type: entity
-  id: MobXenomorphMaid
-  components:
-  - type: GhostRole
-    banJob: GhostRoleXenomorph

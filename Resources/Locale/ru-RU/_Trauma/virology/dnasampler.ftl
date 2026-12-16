@@ -1,9 +1,0 @@
-disease-dna-sampler-popup-target = { CAPITALIZE($user) } начинает забирать образец вашей ДНК!
-disease-dna-sampler-popup-user = Вы начинаете забирать образец ДНК у персонажа { $target }...
-disease-dna-sampler-failed = Не удалось получить образец ДНК у персонажа { $target }!
-disease-dna-sampler-success = Вы получили образец ДНК у персонажа { $target }.
-disease-dna-sampler-window-title = Пробоотборник ДНК 6000
-disease-dna-sampler-no-disease = Запас ретровируса исчерпан!
-disease-dna-sampler-disease = Загруженный ретровирус: { $name }
-disease-dna-sampler-create-injector = Создать инъектор!
-disease-dna-sampler-no-dna = Образца ДНК нет. Для начала отсканируйте предмет.

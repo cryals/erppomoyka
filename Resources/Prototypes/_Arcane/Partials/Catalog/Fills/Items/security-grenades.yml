@@ -1,7 +1,0 @@
-# Orion #244, the owner's Security Reimagination.
-- type: entityTable
-  id: BeltSecurityEntityTable
-  table: !type:AllSelector
-    children:
-    - id: GrenadeFlashBang
-    - id: TearGasGrenade

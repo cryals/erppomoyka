@@ -1,4 +1,0 @@
-- files: ["play_arrow.png", "pause.png", "stop.png", "skip_previous.png", "skip_next.png", "repeat.png", "volume_up.png", "playlist_add.png"]
-  license: "Apache-2.0"
-  copyright: "Google LLC (Material Icons). Rasterized in white for the jukebox UI."
-  source: "https://github.com/google/material-design-icons/tree/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/src/av"

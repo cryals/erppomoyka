@@ -1,1 +1,0 @@
-ent-BaseRoomMarker = спавнер комната

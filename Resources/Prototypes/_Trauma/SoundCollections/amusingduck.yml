@@ -1,6 +1,0 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-
-- type: soundCollection
-  id: AmusingDuckCollection
-  files:
-  - /Audio/_Trauma/Mobs/Bots/Duck/amusingduck.ogg

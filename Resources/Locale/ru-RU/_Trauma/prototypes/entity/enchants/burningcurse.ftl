@@ -1,1 +1,0 @@
-ent-CurseBurning = Проклятие пламени

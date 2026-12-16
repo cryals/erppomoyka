@@ -1,5 +1,0 @@
-- type: entity
-  id: MobPlagueRatSmall
-  components:
-  - type: GhostRole
-    banJob: GhostRoleWraith

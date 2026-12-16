@@ -1,1 +1,0 @@
-ent-StatusEffectUnableToShoot = невозможность стрелять

@@ -1,5 +1,0 @@
-- type: entityTable
-  id: LockerFillQuarterMaster
-  table: !type:AllSelector
-    children:
-    - id: MaterialSiloFlatpack

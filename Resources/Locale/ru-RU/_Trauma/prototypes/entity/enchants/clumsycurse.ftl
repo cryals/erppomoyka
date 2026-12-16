@@ -1,1 +1,0 @@
-ent-CurseClumsy = Проклятие клоуна

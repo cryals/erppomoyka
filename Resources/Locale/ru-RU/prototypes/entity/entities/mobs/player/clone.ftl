@@ -1,1 +1,0 @@
-ent-RandomCloneSpawner = Случайный клон

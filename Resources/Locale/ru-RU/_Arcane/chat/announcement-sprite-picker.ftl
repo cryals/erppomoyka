@@ -1,9 +1,0 @@
-admin-announce-icon-picker-title = Выбор иконки объявления
-admin-announce-icon-picker-search = Поиск по названию, ID, состоянию спрайта или пути…
-admin-announce-icon-picker-prototypes = Объекты
-admin-announce-icon-picker-textures = Спрайты и текстуры
-admin-announce-icon-picker-remove = Убрать иконку
-admin-announce-icon-picker-confirm = Выбрать иконку
-admin-announce-icon-picker-asset-hint = Введите хотя бы два символа для поиска спрайта или текстуры.
-admin-announce-icon-picker-empty = Подходящих иконок нет.
-admin-announce-icon-picker-limited = Показаны первые 64 совпадения. Уточните запрос, чтобы найти остальные.

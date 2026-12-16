@@ -1,5 +1,0 @@
-- type: entity
-  id: MobCosmicGod
-  components:
-  - type: GhostRole
-    banJob: GhostRoleCosmicCult

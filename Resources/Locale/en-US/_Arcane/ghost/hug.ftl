@@ -1,1 +1,0 @@
-ghost-hug-verb = Hug

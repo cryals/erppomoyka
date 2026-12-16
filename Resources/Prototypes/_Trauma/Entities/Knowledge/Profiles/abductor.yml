@@ -1,8 +1,0 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-
-- type: knowledgeProfile
-  id: Abductor
-  # Arcane-Edit-Start
-  pointsLimit: 2
-  mastery: {}
-  # Arcane-Edit-End

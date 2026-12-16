@@ -1,5 +1,0 @@
-- type: entity
-  id: BaseSpawnPointGhostBingle
-  components:
-  - type: GhostRole
-    banJob: GhostRoleBingle

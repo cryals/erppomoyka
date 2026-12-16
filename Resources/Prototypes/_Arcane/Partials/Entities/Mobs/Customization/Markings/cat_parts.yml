@@ -1,9 +1,0 @@
-- type: marking
-  id: CatEars
-  bodyPart: HeadTop
-  groupWhitelist:
-  - Human
-  - Demon
-  - IPC
-  - Felinid
-  underHair: true

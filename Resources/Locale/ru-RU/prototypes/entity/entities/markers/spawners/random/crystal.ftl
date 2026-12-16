@@ -1,1 +1,0 @@
-ent-CrystalSpawner = спавнер кристалл

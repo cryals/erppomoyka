@@ -1,5 +1,0 @@
-ent-ClothingUnderSocksCoder = носки для программистов
-    .desc = Пришло время кодить, сёстры!!11!
-
-ent-ClothingUnderSocksBee = носки с пчёлами
-    .desc = Заставь их гудеть!

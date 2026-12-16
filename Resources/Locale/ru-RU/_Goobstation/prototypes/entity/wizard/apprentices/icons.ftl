@@ -1,1 +1,0 @@
-ent-ApprenticeIconChaos = хаос

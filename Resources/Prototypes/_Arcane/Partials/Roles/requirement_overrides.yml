@@ -1,4 +1,0 @@
-- type: jobRequirementOverride
-  id: Trauma
-  jobs:
-    Passenger: !Remove

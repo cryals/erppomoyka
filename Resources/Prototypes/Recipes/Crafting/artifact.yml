@@ -1,8 +1,0 @@
-- type: construction
-  parent: BaseItemMisc
-  id: Artifact
-  graph: Artifact
-  targetNode: done
-  # <Trauma>
-  theory: {} # Arcane-Edit
-  # </Trauma>

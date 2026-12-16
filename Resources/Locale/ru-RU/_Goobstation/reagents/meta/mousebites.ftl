@@ -1,3 +1,0 @@
-mousebites-effects-vexes = Это меня раздражает...
-mousebites-effects-stupid = Неужели я попробовал эту тупую дрянь?
-mousebites-effects-metoo = Я тоже в этом эпизоде.

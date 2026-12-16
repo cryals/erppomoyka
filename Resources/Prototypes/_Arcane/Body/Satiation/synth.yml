@@ -1,4 +1,0 @@
-- type: satiation
-  parent: NormalSatiationHunger
-  id: SynthHunger
-  baseChangeRate: -0.02

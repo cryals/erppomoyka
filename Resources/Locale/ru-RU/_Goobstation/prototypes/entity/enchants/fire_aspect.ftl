@@ -1,1 +1,0 @@
-ent-EnchantFireAspect = Заговор огня

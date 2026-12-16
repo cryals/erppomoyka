@@ -1,8 +1,0 @@
-uniform sampler2D SCREEN_TEXTURE;
-uniform highp float intensity; // Arcane
-
-void fragment() {
-    highp vec4 color = zTextureSpec(SCREEN_TEXTURE, UV);
-
-    COLOR = vec4(mix(color.rgb, vec3(zGrayscale(color.rgb)), intensity), color.a); // Arcane-Edit: Full greyscale > intensity blend
-}

@@ -1,7 +1,0 @@
----
-description: Arcane canonical-guidance entry point
-globs: "**/*"
-alwaysApply: true
----
-
-Read `AGENTS.md` before acting. It defines instruction precedence, scope, and routing to applicable scoped guidance and task-specific skills. Do not preload unrelated rules or skills.

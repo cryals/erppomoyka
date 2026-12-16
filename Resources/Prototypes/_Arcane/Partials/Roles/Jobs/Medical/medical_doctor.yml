@@ -1,9 +1,0 @@
-- type: job
-  id: MedicalDoctor
-  alternateTitles:
-  - MedicalDoctorPhysician
-  - MedicalDoctorNurse
-  - MedicalDoctorSurgeon
-  - MedicalDoctorTherapist
-  - MedicalDoctorPathologist
-  - MedicalDoctorDoctor

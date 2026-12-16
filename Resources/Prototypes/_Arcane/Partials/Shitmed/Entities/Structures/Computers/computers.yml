@@ -1,5 +1,0 @@
-- type: entity
-  id: CentCommSectoralConsole
-  components:
-    - type: AlertLevelGateConsole
-      enabled: false

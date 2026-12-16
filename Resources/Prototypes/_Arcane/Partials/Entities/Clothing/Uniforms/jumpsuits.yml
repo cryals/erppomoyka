@@ -1,5 +1,0 @@
-- type: entity
-  id: ClothingUniformJumpsuitOperative
-  components:
-  - type: StaticPrice
-    price: 15

@@ -1,5 +1,0 @@
-- type: entity
-  id: ScramImplant
-  components:
-  - type: SubdermalImplant
-    implantAction: ActionArcaneScramImplant

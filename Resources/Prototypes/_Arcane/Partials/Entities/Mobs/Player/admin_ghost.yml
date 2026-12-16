@@ -1,5 +1,0 @@
-- type: entity
-  id: AdminObserver
-  components:
-  - type: DirectionalEmoteTarget
-    canHideName: true

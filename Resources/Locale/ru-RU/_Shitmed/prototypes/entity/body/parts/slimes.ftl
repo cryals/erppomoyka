@@ -1,1 +1,0 @@
-ent-OrganSlimesTorso = тело слайма

@@ -1,1 +1,0 @@
-ent-BlobCaptureObjective = Захватить станцию

@@ -1,7 +1,0 @@
-- type: marking
-  id: TajaranFluffyTailAnim
-  bodyPart: Tail
-  groupWhitelist: [ Human, Tajaran, Felinid ]
-  sprites:
-  - sprite: _Arcane/Mobs/Customization/Tajaran/tails.rsi
-    state: tail_fluffy_anim

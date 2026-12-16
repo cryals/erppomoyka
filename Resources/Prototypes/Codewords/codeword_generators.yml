@@ -1,9 +1,0 @@
-- type: codewordGenerator
-  id: TraitorCodewordGenerator
-  words:
-  - Adjectives
-  - Verbs
-  - CodeWords # Trauma
-  - ArcaneTraitorJobs # Arcane
-  amount: 4
-  pickDatasetFirst: true # Arcane

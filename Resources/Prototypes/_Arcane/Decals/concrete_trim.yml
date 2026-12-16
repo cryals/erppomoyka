@@ -1,8 +1,0 @@
-# Ported from ADT
-
-- type: decal
-  id: ADTWhiteConcreteTrimBox
-  tags: ["planet", "markings"]
-  sprite:
-    sprite: _Arcane/Decals/concretetrim.rsi
-    state: whiteconcrete_box

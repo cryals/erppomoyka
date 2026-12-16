@@ -1,5 +1,0 @@
-- type: entity
-  id: HighSecAtmosLocked
-  components:
-  - type: Sprite
-    sprite: _Arcane/Structures/Doors/Airlocks/atmos_vault.rsi

@@ -1,3 +1,0 @@
-ent-DebugItemShapeWeird = странной формы предмет
-    .desc = Что это?...
-    .suffix = ДЕБАГ

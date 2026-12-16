@@ -1,1 +1,0 @@
-construction-group-revolutionary = Revolutionary

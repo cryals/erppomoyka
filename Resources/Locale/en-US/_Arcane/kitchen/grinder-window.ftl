@@ -1,9 +1,0 @@
-arcane-grinder-solution = Solution
-arcane-grinder-beaker = Beaker
-arcane-grinder-no-beaker = No beaker inserted
-arcane-grinder-chamber-empty = No ingredients
-arcane-grinder-flow = Processed ingredients flow into the beaker.
-arcane-grinder-volume = { $current } / { $capacity } u
-arcane-grinder-quantity = { $quantity } u
-arcane-grinder-unknown-reagent = Unknown reagent
-arcane-grinder-warning = Do not insert hands or other body parts.

@@ -1,5 +1,0 @@
-- type: entityTable
-  id: RandomSnackTable
-  table:
-    children:
-    - id: FoodSnackCoalCrunch

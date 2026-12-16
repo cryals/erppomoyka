@@ -1,4 +1,0 @@
-- type: shader
-  id: ArcaneRoundIntroBackdrop
-  kind: source
-  path: "/Textures/_Arcane/Shaders/round_intro_backdrop.swsl"

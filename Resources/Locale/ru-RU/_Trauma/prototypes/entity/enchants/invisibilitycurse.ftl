@@ -1,1 +1,0 @@
-ent-CurseInvisibility = Проклятие невидимости

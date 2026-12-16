@@ -1,9 +1,0 @@
-
-- type: entity
-  id: SpawnPodMk58Gold
-  categories: [ HideSpawnMenu ]
-  name: golden MK58 supply pod
-  parent: SpawnSupplyEmpty
-  components:
-  - type: SpawnOnDespawn
-    prototype: WeaponPistolMk58Gold

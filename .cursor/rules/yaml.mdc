@@ -1,7 +1,0 @@
----
-description: Arcane YAML consumer guidance adapter
-globs: "**/*.yml,**/*.yaml"
-alwaysApply: false
----
-
-For YAML changes, select `yaml-and-schema` and the actual consumer skill through `AGENTS.md`. Generic YAML validity does not replace validation by the consuming prototype, map, workflow, or manifest owner.

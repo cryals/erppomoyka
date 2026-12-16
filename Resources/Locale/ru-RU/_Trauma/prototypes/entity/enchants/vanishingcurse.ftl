@@ -1,1 +1,0 @@
-ent-CurseVanishing = Проклятие исчезновения

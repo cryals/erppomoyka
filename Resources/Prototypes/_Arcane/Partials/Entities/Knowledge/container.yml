@@ -1,4 +1,0 @@
-- type: entity
-  id: BaseKnowledgeContainer
-  components:
-  - type: SkillModifiers

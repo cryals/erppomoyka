@@ -1,9 +1,0 @@
-- type: job
-  id: CargoTechnician
-  alternateTitles:
-  - CargoTechnicianCourier
-  - CargoTechnicianPilot
-  - CargoTechnicianClerk
-  - CargoTechnicianOrderingSpecialist
-  - CargoTechnicianSupplySpecialist
-  - CargoTechnicianLoadingOperator

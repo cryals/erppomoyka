@@ -1,5 +1,0 @@
-status-effect-examine-adrenaline = [color=red]{ CAPITALIZE($target) }: всё тело напряжено, реакция обострена.[/color]
-status-effect-examine-drunk = [color=brown]{ CAPITALIZE($target) }: заметны признаки опьянения…[/color]
-status-effect-examine-seeing-rainbow = [color=lightgreen]{ CAPITALIZE($target) } поглядывает на что-то, чего здесь нет.[/color]
-status-effect-examine-stunned = [color=yellow]{ CAPITALIZE($target) } выглядит измождённо и не может двигаться.[/color]
-status-effect-examine-temporary-blindness = [color=lightblue]{ CAPITALIZE($target) }: взгляд расфокусирован. Похоже, зрение ухудшилось.[/color]

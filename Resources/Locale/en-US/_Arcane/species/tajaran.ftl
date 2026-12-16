@@ -1,3 +1,0 @@
-#
-
-species-name-tajaran = Tajaran

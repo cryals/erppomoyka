@@ -1,7 +1,0 @@
----
-description: Arcane resource-owner guidance adapter
-globs: "Resources/**/*"
-alwaysApply: false
----
-
-Use `AGENTS.md` to identify the owning resource type and only its matching skill. Validate the changed resource's direct consumer rather than treating every resource as a prototype, locale, RSI, audio, or map change.

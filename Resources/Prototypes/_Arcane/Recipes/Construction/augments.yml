@@ -1,9 +1,0 @@
-
-- type: construction
-  id: AugmentPaperworkPanel
-  graph: AugmentToolsPanel
-  startNode: start
-  targetNode: "paperwork tools panel"
-  category: construction-category-utilities
-  canBuildInImpassable: false
-  theory: {}

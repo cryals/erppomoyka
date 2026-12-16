@@ -1,4 +1,0 @@
-- type: entity
-  id: ResearchAndDevelopmentServer
-  components:
-  - type: PeriodicAnomalySpawner

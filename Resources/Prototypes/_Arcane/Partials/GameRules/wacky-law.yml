@@ -1,5 +1,0 @@
-- type: entityTable
-  id: BasicCalmEventsTable
-  table: !type:AllSelector
-    children:
-    - id: WackyCentComLaw

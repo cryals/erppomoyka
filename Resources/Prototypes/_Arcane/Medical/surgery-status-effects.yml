@@ -1,6 +1,0 @@
-- type: entity
-  parent: MobStatusEffectDebuff
-  id: StatusEffectAnalgesia
-  name: analgesia
-  components:
-  - type: AnalgesiaStatusEffect

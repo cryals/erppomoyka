@@ -1,7 +1,0 @@
-- type: entity
-  parent: ClothingEyesGlassesSecurity
-  id: ClothingEyesGlassesSecurityContraDetect
-  name: contraband-detecting security glasses
-  description: Security glasses with an optional display for visible contraband.
-  components:
-  - type: ContrabandHud

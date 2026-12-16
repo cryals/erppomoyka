@@ -1,6 +1,0 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
-
-- type: shader
-  id: RadiationNoise
-  kind: source
-  path: "/Textures/_Trauma/Shaders/radiation_noise.swsl"

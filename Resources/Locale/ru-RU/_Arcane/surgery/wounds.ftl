@@ -1,9 +1,0 @@
-self-inspect-wound-Bleeding-minor = лёгкое кровотечение
-self-inspect-wound-Bleeding-moderate = кровотечение
-self-inspect-wound-Bleeding-severe = сильное кровотечение
-self-inspect-wound-Brute-minor = синяк, болит
-self-inspect-wound-Brute-moderate = сильные ушибы
-self-inspect-wound-Brute-severe = многочисленные раны
-self-inspect-wound-Burn-minor = лёгкие ожоги
-self-inspect-wound-Burn-moderate = болезненные волдыри
-self-inspect-wound-Burn-severe = кожа отслаивается

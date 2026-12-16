@@ -1,5 +1,0 @@
-- type: entity
-  id: MachineMaterialSilo
-  components:
-  - type: OreSilo
-    range: 250

@@ -1,5 +1,0 @@
-- type: entity
-  id: MobRotHulk
-  components:
-  - type: GhostRole
-    banJob: GhostRoleWraith

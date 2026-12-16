@@ -1,1 +1,0 @@
-ent-OrganDionaTongue = язык

@@ -1,7 +1,0 @@
----
-description: Arcane C# ownership guidance adapter
-globs: "**/*.cs,**/*.csproj"
-alwaysApply: false
----
-
-For C# changes, use `AGENTS.md` to select ownership, ECS, networking, and verification guidance. Verify declarations and current access before recommending an API; do not infer generator, DI, or performance conventions from this adapter.

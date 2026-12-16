@@ -1,5 +1,0 @@
-- type: entity
-  id: ContractApprenticeship
-  components:
-  - type: GhostRole
-    banJob: GhostRoleWizard

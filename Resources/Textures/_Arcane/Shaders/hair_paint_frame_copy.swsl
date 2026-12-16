@@ -1,5 +1,0 @@
-blend_mode none;
-
-void fragment() {
-    COLOR = zTexture(UV);
-}

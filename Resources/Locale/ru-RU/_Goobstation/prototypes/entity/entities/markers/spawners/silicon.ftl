@@ -1,1 +1,0 @@
-ent-SpawnMobGoidaBot = спавнер гойдабот

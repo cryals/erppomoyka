@@ -1,1 +1,0 @@
-ent-EldritchKnowledge = Эльдрическая мудрость

@@ -1,9 +1,0 @@
-- files: ["closet_open_bay.ogg", "closet_close_bay.ogg"]
-  license: "CC-BY-SA-3.0"
-  copyright: "Taken from Baystation12/Baystation12, commit 8acfaffd7a2958fced6b99436b874fc6f478b82b. Trimmed to the final latch/impact, converted to mono with a 1 ms fade-in."
-  source: "https://github.com/Baystation12/Baystation12/tree/8acfaffd7a2958fced6b99436b874fc6f478b82b/sound/effects"
-
-- files: ["closet_open_tg.ogg", "closet_close_tg.ogg"]
-  license: "CC-BY-SA-3.0"
-  copyright: "Taken without modification from tgstation/tgstation, commit d504d2c2d3022df4e861cc74b1dc50405c32161c."
-  source: "https://github.com/tgstation/tgstation/tree/d504d2c2d3022df4e861cc74b1dc50405c32161c/sound/machines/closet"

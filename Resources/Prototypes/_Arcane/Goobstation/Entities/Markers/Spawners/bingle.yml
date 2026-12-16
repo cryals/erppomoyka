@@ -1,7 +1,0 @@
-- type: entity
-  id: SpawnPointGhostTurkle
-  parent: BaseSpawnPointGhostBingle
-  suffix: Turkle
-  components:
-  - type: GhostRoleMobSpawner
-    prototype: MobTurkle

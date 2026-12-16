@@ -1,9 +1,0 @@
-- type: department
-  id: Command
-  roles:
-  - Adjutant
-
-- type: department
-  id: Civilian
-  roles:
-  - !Remove Lawyer # in the Legal department

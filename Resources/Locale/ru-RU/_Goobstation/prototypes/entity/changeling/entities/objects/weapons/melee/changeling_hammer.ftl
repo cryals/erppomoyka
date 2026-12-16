@@ -1,9 +1,0 @@
-ent-ArmHammerChangeling = рука-молот
-    .desc = Молот из плоти и кости, достаточно тяжёлый, чтобы разбивать как конструкции, так и людей.
-    .suffix = Неснимаемый
-
-ent-ArmHammerShattered = рука-молот
-    .desc = { ent-ArmHammerChangeling.desc }
-
-ent-ArmHammerShatteredEmpowered = рука-молот
-    .desc = { ent-ArmHammerChangeling.desc }

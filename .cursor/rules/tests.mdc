@@ -1,7 +1,0 @@
----
-description: Arcane test-surface guidance adapter
-globs: "Content.Tests/**/*.cs,Content.IntegrationTests/**/*.cs"
-alwaysApply: false
----
-
-For test changes, select `testing`, `tests-authoring`, and the affected domain skill through `AGENTS.md`. Use the existing owner test path; choose the smallest check that covers the changed observable risk.

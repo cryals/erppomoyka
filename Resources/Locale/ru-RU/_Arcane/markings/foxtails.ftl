@@ -1,1 +1,0 @@
-marking-ADTFoxTail = Лисий хвост

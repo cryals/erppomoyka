@@ -1,7 +1,0 @@
----
-description: Arcane module ownership guidance adapter
-globs: "Modules/**/*,Content.*/*.csproj,Content.*.*/*.csproj"
-alwaysApply: false
----
-
-For root `Content.*` projects, consult `Modules/CATALOG.md` and its linked owner guide. Verify ownership and dependency direction from current project references; read `module.yml` only when it exists for the selected runtime owner.
