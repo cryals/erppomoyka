@@ -1,0 +1,82 @@
+{
+  "pr": 271,
+  "pr_head": "26de4b02cc799da5dbfb0284244c9aff34799372",
+  "ci_commit": "0c6b6f2056aa790c06790423814b6b95509fbb03",
+  "ci_tree": "e29adf2d65e2e132860ca496be85b3680d8b19c1",
+  "ci_url": "https://github.com/ArcaneSS14/arcane-new/actions/runs/49859630246",
+  "environment": "Dev / Empty, ru-RU, физические учебные предметы и штатные действия; артефакт CI, локальная сцена. Цвет нормализован один раз, интерфейс не перерисован.",
+  "sheets": [
+    {
+      "name": "01-scanner-select-and-print.webp",
+      "sha256": "fc7a2d75f80f56b6fed9128723ed43972b87ea4e6823a8fab8af6d8722389df8",
+      "frames": [
+        {
+          "name": "exact-history-two-actual.png",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "crop": [
+            244,
+            104,
+            869,
+            588
+          ],
+          "description": "В истории два реальных анализа. Сначала выбран свежий отпечаток.",
+          "raw_sha256": "d34ffe6c9bdb61ec2fdcf591e7517a652f2dfcdfb7445b2a068d2131147ed545"
+        },
+        {
+          "name": "exact-older-analysis-selected.png",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "crop": [
+            244,
+            104,
+            869,
+            588
+          ],
+          "description": "Выбираем более ранний анализ «Лом со склада»: справа показано синее волокно.",
+          "raw_sha256": "95b0abff9b5ddf5b20c52e839a95f95e17b1dd7696e8acd27622c75436afce1a"
+        },
+        {
+          "name": "exact-older-paper-open.png",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "crop": [
+            324,
+            83,
+            676,
+            335
+          ],
+          "description": "Открываем распечатку из руки. На бумаге тот же «Лом со склада» и его волокно.",
+          "raw_sha256": "9b275807c98199bae9c4a9229eef7b91c2bce98760c6985d70c24fffe116ba5b"
+        }
+      ]
+    },
+    {
+      "name": "02-soap-distinct-feedback.webp",
+      "sha256": "ec973ef33a958ddb92aa6376a0517c3f957d6fca01ebf0a09b1241d43baa52f9",
+      "frames": [
+        {
+          "name": "exact-soap-both-chat.png",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "crop": [
+            698,
+            121,
+            1110,
+            178
+          ],
+          "description": "При наличии учебного отпечатка игра сообщает о начале очистки. На чистом предмете отвечает, что чистить нечего.",
+          "raw_sha256": "09898a5da52384220e0d72521ddd7169d10526b7165c69f43ff401be449f7a1e"
+        }
+      ]
+    }
+  ]
+}
