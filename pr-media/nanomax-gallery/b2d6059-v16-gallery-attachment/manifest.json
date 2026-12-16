@@ -1,0 +1,251 @@
+{
+  "commit": "b2d60594c52c2abdf70d75774de75b3080e859ac",
+  "tree": "e1045f8d6a6026b9a514e06c70ca5bb2ea575f9c",
+  "base": "ccb934b525a17cf0650edc9bb780ea74b82e201f",
+  "source": "local-dev-exact-content",
+  "provenance": "Клиент и общая сборка точного дерева V16, локальный Dev на карте Empty. Локальная постановка подготовила холст «План у шлюза», обычные КПК и ID-карты; не заполняла галерею и переписку и не меняла игровую дату. Один Dev-оператор последовательно переключал физические КПК Норы и Миры. Приём проверен на втором КПК, не в двух одновременно подключённых клиентах.",
+  "runtime_sha256": {
+    "client": "550f25f0f73fbde5a959d75c50526b6ba7354c784482daa6e384e4acbcc1d68e",
+    "server_before_fixture": "b9dcea7965d940524e1f8cf082ba5c2242d567f19f329c3e1e9645e98b3aed0c",
+    "shared": "529cb3973b87125d9573f4e9876afe122191807267beef7e421e71db3bba1479",
+    "server_fixture": "3e1597c7f8a1045962f3461514334f0f28583a287f26bd2c5aaf35e4e77d6ae0",
+    "fixture_source": "a7d0866cb974127ab6a61fd6fd7330b7b67f4dc26a972acd90f7c985d0756c7f"
+  },
+  "sheets": [
+    {
+      "slug": "captioned-canvas-in-chat",
+      "title": "Холст с подписью в личном чате",
+      "frames": [
+        {
+          "sha256": "f0cb091529e49223f8657a9a687cb85fc48e0a49713ed16217491a894ad2e367",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Скрепка открывает НаноГалерею",
+          "caption": "Нора открывает выбор вложения в НаноМаксе: в списке есть сохранённый холст «План у шлюза».",
+          "phase": "pick",
+          "actor": "Нора Рид · КПК ассистента",
+          "locale": "ru-RU",
+          "event": "Нора открывает выбор вложения в НаноМаксе: в списке есть сохранённый холст «План у шлюза».",
+          "scenarios": [
+            "V16-attachment"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v16-attachment-picker.png"
+        },
+        {
+          "sha256": "8f1379f4754cc5a78c26041bf83db3bcf29bfe0147b22c74b394dc13660621f2",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Предпросмотр перед отправкой",
+          "caption": "После выбора видны картинка, текст «Вход по правому коридору.» и кнопки «Отмена» и «Отправить». Сообщение ещё не отправлено.",
+          "phase": "preview-caption",
+          "actor": "Нора Рид · КПК ассистента",
+          "locale": "ru-RU",
+          "event": "После выбора видны картинка, текст «Вход по правому коридору.» и кнопки «Отмена» и «Отправить». Сообщение ещё не отправлено.",
+          "scenarios": [
+            "V16-attachment"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v16-attachment-caption.png"
+        },
+        {
+          "sha256": "60370c8e2042a549c2111f463547189dd412f2198ad75342fc50c78bba5cd1db",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "У Норы: вложение отправлено",
+          "caption": "Холст и его подпись появились в одном пузыре справа. Поле ввода снова пустое.",
+          "phase": "sent",
+          "actor": "Нора Рид · КПК ассистента",
+          "locale": "ru-RU",
+          "event": "Холст и его подпись появились в одном пузыре справа. Поле ввода снова пустое.",
+          "scenarios": [
+            "V16-attachment"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v16-attachment-sent-nora.png"
+        },
+        {
+          "sha256": "0665c677ae04dc6ac35b22f091cb4bdd89a9c1c94ff09f5991960daa491fc5b1",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "У Миры: вложение получено",
+          "caption": "На другом физическом КПК тот же холст и та же подпись появились слева. Это входящее сообщение Норы.",
+          "phase": "received",
+          "actor": "Мира Вейл · КПК уборщика",
+          "locale": "ru-RU",
+          "event": "На другом физическом КПК тот же холст и та же подпись появились слева. Это входящее сообщение Норы.",
+          "scenarios": [
+            "V16-attachment"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v16-attachment-received-mira.png"
+        }
+      ],
+      "output": {
+        "path": "sheets/01-captioned-canvas-in-chat.webp",
+        "sha256": "7a5325fd76ee80f68a42cbf88e4c202623384026b9f60095585da972fdceb458",
+        "width": 1180,
+        "height": 5384,
+        "size": 487098
+      }
+    },
+    {
+      "slug": "gallery-month-and-zoom",
+      "title": "НаноГалерея: месяц, холст и масштаб",
+      "frames": [
+        {
+          "sha256": "9fc38903f4d8a0d6cc8032c5b4095f4d93fa92f72f710b1fc4b1b049b4728b02",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Миниатюра в разделе месяца",
+          "caption": "Сохранённый с физического холста рисунок находится в разделе «декабрь 2765 г.». В этом сеансе одна запись и один месяц; сортировка между месяцами проверена тестом.",
+          "phase": "month-grid",
+          "actor": "Нора Рид · КПК ассистента",
+          "locale": "ru-RU",
+          "event": "Сохранённый с физического холста рисунок находится в разделе «декабрь 2765 г.». В этом сеансе одна запись и один месяц; сортировка между месяцами проверена тестом.",
+          "scenarios": [
+            "V16-gallery-month"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v16-gallery-month.png"
+        },
+        {
+          "sha256": "1341cf5ff4f5200a5b45cee5940c832d355b3a5c5cc29574e4680c7d571662c4",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Открытый холст: источник и дата",
+          "caption": "У рисунка есть название «План у шлюза», источник «Холст» и дата добавления 16.12.2765. Вверху кнопки масштаба.",
+          "phase": "detail",
+          "actor": "Нора Рид · КПК ассистента",
+          "locale": "ru-RU",
+          "event": "У рисунка есть название «План у шлюза», источник «Холст» и дата добавления 16.12.2765. Вверху кнопки масштаба.",
+          "scenarios": [
+            "V16-gallery-view"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v16-gallery-detail.png"
+        },
+        {
+          "sha256": "0eec66d6c3b869ac48eb968765ccc74af7709ae7d396a7a622f8d410a88cb478",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Приближение колёсиком",
+          "caption": "То же изображение увеличено внутри окна; подпись и данные о сохранении остаются на месте.",
+          "phase": "wheel-zoom",
+          "actor": "Нора Рид · КПК ассистента",
+          "locale": "ru-RU",
+          "event": "То же изображение увеличено внутри окна; подпись и данные о сохранении остаются на месте.",
+          "scenarios": [
+            "V16-gallery-view"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v16-gallery-wheel.png"
+        },
+        {
+          "sha256": "e0b745b3549fa6a934dd0e35a2ca4de9b0706a8793fc03d2e854473281e9a792",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Вернуть масштаб по размеру окна",
+          "caption": "После нажатия «Вписать в окно» весь холст снова виден. Подсказка появляется при наведении на кнопку.",
+          "phase": "fit-window",
+          "actor": "Нора Рид · КПК ассистента",
+          "locale": "ru-RU",
+          "event": "После нажатия «Вписать в окно» весь холст снова виден. Подсказка появляется при наведении на кнопку.",
+          "scenarios": [
+            "V16-gallery-view"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v16-gallery-fit.png"
+        }
+      ],
+      "output": {
+        "path": "sheets/02-gallery-month-and-zoom.webp",
+        "sha256": "ec9e2c6e353e07d35eb12f594659cbe87bc8fa6004362f314b1a260d8255702d",
+        "width": 1180,
+        "height": 5450,
+        "size": 477350
+      }
+    }
+  ],
+  "limits": "На первой съёмке V16 подтверждены отправка и приём холста с подписью, а также один штатный календарный раздел, колесо и возврат масштаба. Отмена отправки и показ нескольких месяцев видны в проверках, но не заявлены как снятые игровые действия. Скриншоты не редактировали UI; цветовую нормализацию применили один раз."
+}
