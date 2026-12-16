@@ -1,0 +1,186 @@
+{
+  "commit": "b2d60594c52c2abdf70d75774de75b3080e859ac",
+  "tree": "e1045f8d6a6026b9a514e06c70ca5bb2ea575f9c",
+  "base": "ccb934b525a17cf0650edc9bb780ea74b82e201f",
+  "source": "local-dev-exact-content",
+  "provenance": "Клиент и общая сборка точного дерева V16, локальный Dev на карте Empty. Локальная постановка подготовила холст, обычные КПК и ID-карты; не заполняла историю и не подменяла отправку. Один Dev-оператор последовательно переключал физические КПК Норы, Элиаса и Веры с разными ID. Это не три одновременных клиента.",
+  "runtime_sha256": {
+    "client": "550f25f0f73fbde5a959d75c50526b6ba7354c784482daa6e384e4acbcc1d68e",
+    "server_before_fixture": "b9dcea7965d940524e1f8cf082ba5c2242d567f19f329c3e1e9645e98b3aed0c",
+    "shared": "529cb3973b87125d9573f4e9876afe122191807267beef7e421e71db3bba1479",
+    "server_fixture": "3e1597c7f8a1045962f3461514334f0f28583a287f26bd2c5aaf35e4e77d6ae0",
+    "fixture_source": "a7d0866cb974127ab6a61fd6fd7330b7b67f4dc26a972acd90f7c985d0756c7f"
+  },
+  "sheets": [
+    {
+      "slug": "forward-with-and-without-comment",
+      "title": "Пересылка: с комментарием и без",
+      "frames": [
+        {
+          "sha256": "693cb2a94fc5ce92c34b390e4ad933ae9dc90a7aa4c56b9007db4e44ffd27115",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Поиск получателя",
+          "caption": "После «Переслать» Нора вводит «Элиас» и видит подходящего собеседника. В этот момент сообщение ещё не отправлено.",
+          "phase": "filter-recipient",
+          "actor": "Нора Рид · КПК ассистента",
+          "locale": "ru-RU",
+          "event": "После «Переслать» Нора вводит «Элиас» и видит подходящего собеседника. В этот момент сообщение ещё не отправлено.",
+          "scenarios": [
+            "V16-forward"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v16-forward-search-filter.png"
+        },
+        {
+          "sha256": "31b6d4c710fd2c6319c1b915bfc21ff97e6bca3789f74ed36d69978ec5d39ecd",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Элиас выбран, комментария нет",
+          "caption": "В чате Элиаса открыт черновик с автором исходного сообщения. Есть кнопка «Сменить получателя» и флажок «Скрыть имя автора». Строка ввода пуста.",
+          "phase": "no-comment-preview",
+          "actor": "Нора Рид · КПК ассистента",
+          "locale": "ru-RU",
+          "event": "В чате Элиаса открыт черновик с автором исходного сообщения. Есть кнопка «Сменить получателя» и флажок «Скрыть имя автора». Строка ввода пуста.",
+          "scenarios": [
+            "V16-forward"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v16-forward-recipient-selected.png"
+        },
+        {
+          "sha256": "685f1831d89b5c897f0baa14dbea7a839e0689b77edea46769ed7c40b2f0a6d5",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Без комментария: один пузырь",
+          "caption": "После подтверждения на КПК Норы появляется один исходящий пузырь «Переслано · Нора Рид» с холстом и его исходной подписью.",
+          "phase": "no-comment-sent",
+          "actor": "Нора Рид · КПК ассистента",
+          "locale": "ru-RU",
+          "event": "После подтверждения на КПК Норы появляется один исходящий пузырь «Переслано · Нора Рид» с холстом и его исходной подписью.",
+          "scenarios": [
+            "V16-forward"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v16-forward-actual-sent.png"
+        },
+        {
+          "sha256": "9e30ebebf940fb64d85e7598c11146253213df6bbe26993ccdbb3ccc8235cedb",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "У Элиаса: один входящий пузырь",
+          "caption": "На другом КПК у Элиаса получен тот же холст с исходной подписью. Дополнительного сообщения нет.",
+          "phase": "no-comment-received",
+          "actor": "Элиас Норт · КПК капитана",
+          "locale": "ru-RU",
+          "event": "На другом КПК у Элиаса получен тот же холст с исходной подписью. Дополнительного сообщения нет.",
+          "scenarios": [
+            "V16-forward"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v16-forward-elias-received.png"
+        },
+        {
+          "sha256": "c8e83807c0e1dc50521633ed49c7b7f0cf8158b57b72cf64b67f9a383ffed594",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Вера выбрана, комментарий добавлен",
+          "caption": "Нора вводит отдельную строку «Для дежурного инженера.». Подпись оригинала «Вход по правому коридору.» остаётся в черновике пересылки.",
+          "phase": "comment-preview",
+          "actor": "Нора Рид · КПК ассистента",
+          "locale": "ru-RU",
+          "event": "Нора вводит отдельную строку «Для дежурного инженера.». Подпись оригинала «Вход по правому коридору.» остаётся в черновике пересылки.",
+          "scenarios": [
+            "V16-forward"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v16-forward-vera-comment-draft.png"
+        },
+        {
+          "sha256": "dd1f9f0d3b5cfc246af04ebf33dfd58958f87e1141d84b53619c8b148467f95d",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "У Веры: пришли оба сообщения",
+          "caption": "На физическом КПК Веры слева видны и отдельный комментарий Норы, и пересланный холст. Порядок сохранился.",
+          "phase": "comment-and-forward-received",
+          "actor": "Вера Ким · КПК инженера",
+          "locale": "ru-RU",
+          "event": "На физическом КПК Веры слева видны и отдельный комментарий Норы, и пересланный холст. Порядок сохранился.",
+          "scenarios": [
+            "V16-forward"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v16-forward-vera-two-received.png"
+        }
+      ],
+      "output": {
+        "path": "sheets/01-forward-with-and-without-comment.webp",
+        "sha256": "ddda9f3414264d86fd8794a8a71aba541d1e305a39240db9df4a82f0f59cf7d4",
+        "width": 1180,
+        "height": 8039,
+        "size": 842036
+      }
+    }
+  ],
+  "limits": "Без комментария показаны исходящая реплика и входящий холст у Элиаса. С комментарием показаны черновик Норы и два входящих у Веры. Атомарный отказ без частичной доставки проверен отдельным интеграционным тестом ForwardConfirmationSendsSeparateCommentAndRejectsWithoutPartialDelivery."
+}
