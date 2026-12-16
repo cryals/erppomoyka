@@ -1,0 +1,108 @@
+{
+  "commit": "b2d60594c52c2abdf70d75774de75b3080e859ac",
+  "tree": "e1045f8d6a6026b9a514e06c70ca5bb2ea575f9c",
+  "base": "ccb934b525a17cf0650edc9bb780ea74b82e201f",
+  "source": "local-dev-exact-content",
+  "provenance": "Клиент и общая сборка точного дерева V16, локальный Dev на карте Empty. Локальная постановка подготовила холст, обычные КПК и ID-карты; не заполняла историю и не подменяла отправку. Один Dev-оператор последовательно переключал физические КПК с разными ID. Снят отдельный просмотр полученного холста в НаноМаксе, не окно НаноГалереи.",
+  "runtime_sha256": {
+    "client": "550f25f0f73fbde5a959d75c50526b6ba7354c784482daa6e384e4acbcc1d68e",
+    "server_before_fixture": "b9dcea7965d940524e1f8cf082ba5c2242d567f19f329c3e1e9645e98b3aed0c",
+    "shared": "529cb3973b87125d9573f4e9876afe122191807267beef7e421e71db3bba1479",
+    "server_fixture": "3e1597c7f8a1045962f3461514334f0f28583a287f26bd2c5aaf35e4e77d6ae0",
+    "fixture_source": "a7d0866cb974127ab6a61fd6fd7330b7b67f4dc26a972acd90f7c985d0756c7f"
+  },
+  "sheets": [
+    {
+      "slug": "chat-viewer-open-zoom-and-fit",
+      "title": "Вложение из переписки: просмотр и масштаб",
+      "frames": [
+        {
+          "sha256": "6b57db6710b2c4337acb6c620956f6dce7f5084c5f8deae383513917d5111ea0",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Вера открывает входящий холст из чата",
+          "caption": "Клик по изображению в полученном сообщении открывает полноразмерный просмотр внутри НаноМакса. Под холстом осталась исходная подпись; рядом три кнопки масштаба.",
+          "phase": "open-from-message",
+          "actor": "Вера Ким · КПК инженера",
+          "locale": "ru-RU",
+          "event": "Клик по изображению в полученном сообщении открывает полноразмерный просмотр внутри НаноМакса. Под холстом осталась исходная подпись; рядом три кнопки масштаба.",
+          "scenarios": [
+            "V16-chat-image-viewer"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v16-received-image-confirm.png"
+        },
+        {
+          "sha256": "3554c1262722a1ee6b6d648bf813d855f83260a7007793b9c0c0f06ed5716af1",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "У Элиаса: крупнее колёсиком",
+          "caption": "Элиас открывает полученный холст на своём КПК и приближает колёсиком. Рисунок занял больше места, текстовая подпись осталась на месте.",
+          "phase": "wheel-zoom",
+          "actor": "Элиас Норт · КПК капитана",
+          "locale": "ru-RU",
+          "event": "Элиас открывает полученный холст на своём КПК и приближает колёсиком. Рисунок занял больше места, текстовая подпись осталась на месте.",
+          "scenarios": [
+            "V16-chat-image-viewer"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v16-received-image-wheel.png"
+        },
+        {
+          "sha256": "0d379bef69e97cce7e46d09d6761a350f422d4963cc0b5f9a5ee9d9d7b99d14d",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "У Элиаса: весь холст снова помещается",
+          "caption": "Кнопка «Вписать в окно» вернула весь холст; подсказка видна при наведении. Это просмотр сообщения, не карточка хранилища НаноГалереи.",
+          "phase": "fit-window",
+          "actor": "Элиас Норт · КПК капитана",
+          "locale": "ru-RU",
+          "event": "Кнопка «Вписать в окно» вернула весь холст; подсказка видна при наведении. Это просмотр сообщения, не карточка хранилища НаноГалереи.",
+          "scenarios": [
+            "V16-chat-image-viewer"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v16-received-image-fit.png"
+        }
+      ],
+      "output": {
+        "path": "sheets/01-chat-viewer-open-zoom-and-fit.webp",
+        "sha256": "4a076f2601376cc7185e2936b0a5b79a84a87788fac9a19a1eec7ebad1c88d64",
+        "width": 1180,
+        "height": 4199,
+        "size": 402468
+      }
+    }
+  ],
+  "limits": "Открытие из полученного сообщения, масштаб колёсиком и возврат по кнопке. У Веры и Элиаса два полученных экземпляра того же исходного холста; приближение и возврат показаны с одного КПК Элиаса. Кнопки «−» и «+» видны, но не заявлены как отдельно снятые клики на V16."
+}
