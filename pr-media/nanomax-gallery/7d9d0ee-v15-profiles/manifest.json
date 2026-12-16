@@ -1,0 +1,350 @@
+{
+  "commit": "7d9d0ee1758aaed06bd5fc8f65b766a99f41cea7",
+  "tree": "87535b593edaf2964ed65f48fed4afeea01e7a98",
+  "base": "ccb934b525a17cf0650edc9bb780ea74b82e201f",
+  "provenance": "Игровой клиент и общая сборка из точного дерева V15, локальный Dev на карте Empty. Фикстура выдала четыре штатных КПК и разные ID; она не подставляла сообщения или членство. Действия выполнены штатным игровым вводом, один оператор последовательно переключал физические КПК. Медиалисты не являются записью четырёх одновременных игроков.",
+  "runtime_sha256": {
+    "client": "4511801db945684ce65072df27b3b66b6028a5937a4f2a48bb1d3224eb7a3cc3",
+    "shared": "c3176a87007b0f8ed09043005acbb930f62abec8de8f8b832fcd2ed056828461",
+    "server_fixture": "0b934ac81c53f3e56f6743c8eddc0d467d565f8f2b7ac8c4a7faa312880562cc",
+    "fixture_source": "83d003da069bcb390b7e56d29dfc9adc0926210e85103abd96bd139f8112f2fa"
+  },
+  "scope_note": "Реальные V15 кадры. Стенд показывает видимое применение названия и значка, роли в интерфейсе и переходы; серверные права и передача состояния подтверждены отдельными тестами. Меню «Заблокировать» здесь не демонстрирует выполнение блокировки.",
+  "sheets": [
+    {
+      "filename": "01-group-settings.webp",
+      "title": "Управление группой: отмена и сохранение",
+      "sha256": "0842bcd4e74e65da1477cf8d1b4c00a493b78a8e9b56761a5abad7dcd25880f4",
+      "width": 1180,
+      "height": 6408,
+      "size": 596468,
+      "native_frames": [
+        {
+          "raw_filename": "v15-group-manage-initial.png",
+          "raw_sha256": "756cae30600112479b3ca4421f9a7d0d30a8016346cf6233be4858baf04a60e1",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "crop": [
+            53,
+            67,
+            505,
+            277
+          ],
+          "actor": "Нора Рид · ID Норы, КПК ассистента",
+          "locale": "ru-RU",
+          "phase": "settings-before",
+          "scenarios": [
+            "G03",
+            "G04"
+          ],
+          "caption": "У владельца Норы в «Управлении» видно название «Дежурная смена» и значок с инициалами."
+        },
+        {
+          "raw_filename": "v15-group-edit-cancel-draft.png",
+          "raw_sha256": "9dac16d26b337769fabdcc435a14fba18303da21547cec341e06e42d76dce23a",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "crop": [
+            53,
+            67,
+            505,
+            633
+          ],
+          "actor": "Нора Рид · ID Норы, КПК ассистента",
+          "locale": "ru-RU",
+          "phase": "draft-cancel",
+          "scenarios": [
+            "G03",
+            "G04"
+          ],
+          "caption": "Нора набрала «Пробный черновик» и выбрала значок снабжения. Вместо сохранения нажимает «Отмена»."
+        },
+        {
+          "raw_filename": "v15-group-edit-cancel-unchanged.png",
+          "raw_sha256": "34b5447d2a90b685b1c9a4418d6b44a3cfc13671de4dd1100774764cb55c405f",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "crop": [
+            53,
+            67,
+            505,
+            372
+          ],
+          "actor": "Нора Рид · ID Норы, КПК ассистента",
+          "locale": "ru-RU",
+          "phase": "cancelled",
+          "scenarios": [
+            "G03",
+            "G04"
+          ],
+          "caption": "В группе снова видно «Дежурная смена» и «ДС». Пробное название и выбранный значок не применились."
+        },
+        {
+          "raw_filename": "v15-group-edit-save-draft.png",
+          "raw_sha256": "e52d529843e6cf3454786a6007b25fe3be208152e4ea5aa5360cce6087da1cc2",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "crop": [
+            53,
+            67,
+            505,
+            633
+          ],
+          "actor": "Нора Рид · ID Норы, КПК ассистента",
+          "locale": "ru-RU",
+          "phase": "draft-save",
+          "scenarios": [
+            "G03",
+            "G04"
+          ],
+          "caption": "Нора выбирает инженерный значок, вводит «Смена у шлюза» и подтверждает кнопкой «Сохранить»."
+        },
+        {
+          "raw_filename": "v15-group-edit-saved-profile.png",
+          "raw_sha256": "64dee458e3a576e3dbfcdb42ca080cf41859732464d0cf1be0c3883bca4127a3",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "crop": [
+            53,
+            67,
+            505,
+            536
+          ],
+          "actor": "Нора Рид · ID Норы, КПК ассистента",
+          "locale": "ru-RU",
+          "phase": "saved-owner",
+          "scenarios": [
+            "G03",
+            "G04"
+          ],
+          "caption": "Тот же состав из четырёх. В карточке группы новое название и инженерный значок."
+        },
+        {
+          "raw_filename": "v15-group-profile-nonowner.png",
+          "raw_sha256": "197c5044696ed99cf61ad64964510990cf4ac00f69b838d8861aca26897653a7",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "crop": [
+            53,
+            67,
+            505,
+            536
+          ],
+          "actor": "Вера Ким · ID Веры, КПК инженера",
+          "locale": "ru-RU",
+          "phase": "saved-member",
+          "scenarios": [
+            "G03",
+            "G04"
+          ],
+          "caption": "На КПК Веры тот же значок, название и четыре участника. Кнопок управления и добавления у неё нет."
+        }
+      ]
+    },
+    {
+      "filename": "02-group-icons.webp",
+      "title": "Каталог значков: 24 варианта",
+      "sha256": "7e4999c41759c373632349aa587610988fd97d01dde924fa3ec792948f00d056",
+      "width": 1180,
+      "height": 2783,
+      "size": 382750,
+      "native_frames": [
+        {
+          "raw_filename": "v15-catalog-top-clean.png",
+          "raw_sha256": "66710a9731b74a7a2e9479d7f255b73147aa47d02fdbeef43688376b27811f52",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "crop": [
+            53,
+            67,
+            505,
+            633
+          ],
+          "actor": "Нора Рид · ID Норы, КПК ассистента",
+          "locale": "ru-RU",
+          "phase": "catalog-top",
+          "scenarios": [
+            "G04"
+          ],
+          "caption": "В начале списка видны таблички отделов и примеры предметов. Значок выбирается из готового игрового каталога."
+        },
+        {
+          "raw_filename": "v15-catalog-bottom-clean.png",
+          "raw_sha256": "37186136d957e082eef46af566e5c0fabb57d247a087bf184517c957a8f1bc6a",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "crop": [
+            53,
+            67,
+            505,
+            633
+          ],
+          "actor": "Нора Рид · ID Норы, КПК ассистента",
+          "locale": "ru-RU",
+          "phase": "catalog-bottom",
+          "scenarios": [
+            "G04"
+          ],
+          "caption": "После прокрутки видны гитара, двадцатигранник, гримуар, КПК клоуна, швабра и коробка пиццы. В двух кадрах вместе 24 разных варианта."
+        }
+      ]
+    },
+    {
+      "filename": "03-person-profile.webp",
+      "title": "Личный профиль: два пути из КПК",
+      "sha256": "dafad00e639a112943f75e55dadabe64952e8c16cb77d3d4d0151ebb3ba45a38",
+      "width": 1180,
+      "height": 4824,
+      "size": 467060,
+      "native_frames": [
+        {
+          "raw_filename": "v15-group-elias-person-profile.png",
+          "raw_sha256": "b812aeb3c488c9888aacb72f5351829c7d2ab10a9e98c6e18480a9f50b2ffba5",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "crop": [
+            53,
+            67,
+            505,
+            369
+          ],
+          "actor": "Нора Рид · ID Норы, КПК ассистента",
+          "locale": "ru-RU",
+          "phase": "group-person-open",
+          "scenarios": [
+            "G03",
+            "G06"
+          ],
+          "caption": "Нора открывает участника группы. Видны портрет, должность и действия «Написать», «Звук», «Ещё»."
+        },
+        {
+          "raw_filename": "v15-group-person-back-to-members.png",
+          "raw_sha256": "0c98cc98bb32e0cb8d332298d5276531c994232253b9c40c7a80501319f36116",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "crop": [
+            53,
+            67,
+            505,
+            539
+          ],
+          "actor": "Нора Рид · ID Норы, КПК ассистента",
+          "locale": "ru-RU",
+          "phase": "group-return",
+          "scenarios": [
+            "G03"
+          ],
+          "caption": "После возврата видно «Смена у шлюза» и тот же список четырёх участников."
+        },
+        {
+          "raw_filename": "v15-person-write-opened-dm.png",
+          "raw_sha256": "9a7ca281834a51708d2980c0b348a1f4d1d168187ae07aff531675e8bbf01652",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "crop": [
+            53,
+            67,
+            505,
+            307
+          ],
+          "actor": "Нора Рид · ID Норы, КПК ассистента",
+          "locale": "ru-RU",
+          "phase": "profile-write",
+          "scenarios": [
+            "M02",
+            "G03"
+          ],
+          "caption": "Нора возвращается к профилю и открывает ЛС с Элиасом. Оно не отправляет сообщение автоматически."
+        },
+        {
+          "raw_filename": "v15-dm-details-menu.png",
+          "raw_sha256": "3c9f7bb07d9cc2b195ec27ecf51c633bde9955fb9367c8e8f3ea55fc75947b9c",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "crop": [
+            53,
+            67,
+            675,
+            293
+          ],
+          "actor": "Нора Рид · ID Норы, КПК ассистента",
+          "locale": "ru-RU",
+          "phase": "personal-menu",
+          "scenarios": [
+            "M02",
+            "G03"
+          ],
+          "caption": "В меню личного чата с Элиасом есть «Профиль». Это другой путь в ту же карточку человека."
+        },
+        {
+          "raw_filename": "v15-person-profile-from-dm.png",
+          "raw_sha256": "198bb39699a6a4bc008e7324732e7779347a5b4eab385ca1c722f7849880f308",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "crop": [
+            53,
+            67,
+            505,
+            366
+          ],
+          "actor": "Нора Рид · ID Норы, КПК ассистента",
+          "locale": "ru-RU",
+          "phase": "personal-profile",
+          "scenarios": [
+            "G03",
+            "G06"
+          ],
+          "caption": "На карточке снова Элиас Норт, капитан; портрет и три действия совпадают."
+        },
+        {
+          "raw_filename": "v15-person-profile-more-menu.png",
+          "raw_sha256": "99dd416cc2cc5501067203dfe4ce0053b4498e43ec73ebf9eda1344aa1006cc6",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "crop": [
+            53,
+            67,
+            505,
+            396
+          ],
+          "actor": "Нора Рид · ID Норы, КПК ассистента",
+          "locale": "ru-RU",
+          "phase": "profile-more",
+          "scenarios": [
+            "M14",
+            "G03"
+          ],
+          "caption": "В карточке виден пункт «Заблокировать». Лист показывает место команды, а не действие блока."
+        }
+      ]
+    }
+  ]
+}
