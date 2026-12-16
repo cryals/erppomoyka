@@ -1,0 +1,287 @@
+{
+  "commit": "c039f92afa77ae2a0fc950c677f1d5cfe1150320",
+  "tree": "7219c99a8f1a15c9be0cd449b6e3e1c7a50b6a67",
+  "base": "ccb934b525a17cf0650edc9bb780ea74b82e201f",
+  "source": "local-dev-exact-content",
+  "provenance": "Клиент и общая сборка точного дерева V17. Локальная станция Dev Empty, русская локаль. Оснастка выдала штатные КПК и ID, но не подставляла сообщения или даты. Один Dev-оператор последовательно переключал физические КПК Норы и Миры. Приём показан на другом КПК, не в двух одновременно подключённых клиентах.",
+  "runtime_sha256": {
+    "client": "680eab486ca8ab1d1e267f3f23c9d4c9cce7311bd5d4135283ba50580868c5be",
+    "server_before_fixture": "beb97d175e3ff1173c29a430f5365824e9474eb8dee026f1ab67ea48128efa09",
+    "shared": "37323be1455f9a6bcf84e2e3c1543acdb1f90f7ba41fecf91df5648b2b85b3a0",
+    "server_fixture": "1a81bd4a9ce9469ed067aa90572e1839b27dbc20e4bfa04ff4b753a3c40e07da",
+    "fixture_source": "a7d0866cb974127ab6a61fd6fd7330b7b67f4dc26a972acd90f7c985d0756c7f"
+  },
+  "sheets": [
+    {
+      "slug": "v17-one-station-day",
+      "title": "Разделитель по дате станции",
+      "frames": [
+        {
+          "sha256": "9df587a7cc7f1a6aeffb6b09a762c007b6cf9ba3a494991e954ee9c131dc3618",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Перед первой отправкой даты ещё нет",
+          "caption": "Нора набрала «Мира, проверь шлюз.». В пустой ленте пока нет разделителя даты.",
+          "phase": "empty-with-draft",
+          "actor": "Нора Рид · КПК ассистента",
+          "locale": "ru-RU",
+          "event": "Нора набрала «Мира, проверь шлюз.». В пустой ленте пока нет разделителя даты.",
+          "scenarios": [
+            "V17-station-day"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v17-before-first-send.png"
+        },
+        {
+          "sha256": "28544c8ad937ef3d7c63d4e1a3d5f153235e90bbd9ac5b5ce4d3917ad05102b3",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "После отправки: 16.12.2765",
+          "caption": "Первая обычная реплика отправлена. Над ней один разделитель с текущей игровой датой станции, а не датой компьютера.",
+          "phase": "first-send-with-header",
+          "actor": "Нора Рид · КПК ассистента",
+          "locale": "ru-RU",
+          "event": "Первая обычная реплика отправлена. Над ней один разделитель с текущей игровой датой станции, а не датой компьютера.",
+          "scenarios": [
+            "V17-station-day"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            397
+          ],
+          "raw_file": "v17-nora-first-day-header.png"
+        },
+        {
+          "sha256": "4b778b6a2e501aeb36cb28144d313bc058fae20c474455148bc2ae9f5e43c4a5",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Две обычные реплики под одной датой",
+          "caption": "У Миры входящее «Мира, проверь шлюз.» слева, собственный ответ «Проверила, проход свободен.» справа. Над двумя репликами один календарный разделитель.",
+          "phase": "second-message-same-date",
+          "actor": "Мира Вейл · КПК уборщика",
+          "locale": "ru-RU",
+          "event": "У Миры входящее «Мира, проверь шлюз.» слева, собственный ответ «Проверила, проход свободен.» справа. Над двумя репликами один календарный разделитель.",
+          "scenarios": [
+            "V17-station-day"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            397
+          ],
+          "raw_file": "v17-two-ordinary-one-station-day.png"
+        }
+      ],
+      "output": {
+        "path": "sheets/01-v17-one-station-day.webp",
+        "sha256": "5bcdff5590308127226a816256d53d5255275ef1ea524a2f8b0a948648da31e8",
+        "width": 1180,
+        "height": 3121,
+        "size": 301050
+      }
+    },
+    {
+      "slug": "v17-select-and-escape",
+      "title": "Выделение, Esc и копирование",
+      "frames": [
+        {
+          "sha256": "2b79cbb1404e7ee87b6fe2e378c2a71894d67228121bb2451bae94bbaedb7086",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Перед выделением: в поле есть черновик",
+          "caption": "Мира набрала «Тогда встречаемся у стойки.» и не отправляла этот текст. Две предыдущие реплики остаются в ленте.",
+          "phase": "draft-before-selection",
+          "actor": "Мира Вейл · КПК уборщика",
+          "locale": "ru-RU",
+          "event": "Мира набрала «Тогда встречаемся у стойки.» и не отправляла этот текст. Две предыдущие реплики остаются в ленте.",
+          "scenarios": [
+            "V17-message-selection"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v17-selection-before.png"
+        },
+        {
+          "sha256": "d3b366bf787cf3f507cfcd0cb62bfc54e9f283597e330424add2a6b7d43a484c",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Начать выделение через ПКМ",
+          "caption": "В контекстном меню сообщения Мира выбирает пункт «Выбрать».",
+          "phase": "select-context-menu",
+          "actor": "Мира Вейл · КПК уборщика",
+          "locale": "ru-RU",
+          "event": "В контекстном меню сообщения Мира выбирает пункт «Выбрать».",
+          "scenarios": [
+            "V17-message-selection"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            523
+          ],
+          "raw_file": "v17-selection-menu.png"
+        },
+        {
+          "sha256": "2eb4f8f88a3188c418dc7232f6765b118829891cb49a1ebac9a2df847812871a",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Отмечено одно сообщение",
+          "caption": "У первой реплики стоит отметка. В нижней панели указан счётчик «Выбрано: 1».",
+          "phase": "one-selected",
+          "actor": "Мира Вейл · КПК уборщика",
+          "locale": "ru-RU",
+          "event": "У первой реплики стоит отметка. В нижней панели указан счётчик «Выбрано: 1».",
+          "scenarios": [
+            "V17-message-selection"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v17-selection-one.png"
+        },
+        {
+          "sha256": "f217d5a8c3a579cbe059d64caeab1ea66334ecaa8cb4c1518cae5f47c3d36ad2",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Отмечены оба сообщения",
+          "caption": "У двух реплик стоят отметки. Панель показывает «Выбрано: 2», доступны «Копировать текст» и «Отмена».",
+          "phase": "two-selected",
+          "actor": "Мира Вейл · КПК уборщика",
+          "locale": "ru-RU",
+          "event": "У двух реплик стоят отметки. Панель показывает «Выбрано: 2», доступны «Копировать текст» и «Отмена».",
+          "scenarios": [
+            "V17-message-selection"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v17-selection-two.png"
+        },
+        {
+          "sha256": "fdb9483382c6083f938e880074f6792de9ee19f8e2f6c2d2b1b962a7ccdf2eb4",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Esc возвращает тот же черновик",
+          "caption": "После Esc отметки и панель выделения исчезли. Исходный текст «Тогда встречаемся у стойки.» вернулся в поле ввода и не отправился.",
+          "phase": "escape-draft-restored",
+          "actor": "Мира Вейл · КПК уборщика",
+          "locale": "ru-RU",
+          "event": "После Esc отметки и панель выделения исчезли. Исходный текст «Тогда встречаемся у стойки.» вернулся в поле ввода и не отправился.",
+          "scenarios": [
+            "V17-message-selection"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v17-selection-escape-restores-draft.png"
+        },
+        {
+          "sha256": "e894f3705ca9a4a967e27b46c92c5be2d5e11d0701dae370d5db4e10913d68c9",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Отдельный повтор: «Копировать текст»",
+          "caption": "При повторе Мира отметила обе реплики и нажала «Копировать текст». Панель закрылась, черновик сохранился. В изолированном тестовом буфере независимо сверены обе реплики в порядке ленты.",
+          "phase": "copy-two-draft-restored",
+          "actor": "Мира Вейл · КПК уборщика",
+          "locale": "ru-RU",
+          "event": "При повторе Мира отметила обе реплики и нажала «Копировать текст». Панель закрылась, черновик сохранился. В изолированном тестовом буфере независимо сверены обе реплики в порядке ленты.",
+          "scenarios": [
+            "V17-message-selection"
+          ],
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "raw_file": "v17-copy-two-result.png"
+        }
+      ],
+      "output": {
+        "path": "sheets/02-v17-select-and-escape.webp",
+        "sha256": "db94de10cc1d89a1eb368809a09be974a7689b7ad7ea386899f65cb3cd118b47",
+        "width": 1180,
+        "height": 7782,
+        "size": 940374
+      }
+    }
+  ],
+  "clipboard_test_fixture": {
+    "sha256": "e2d2885929f69e4d8232257823bbe01eaea01167f106c4fc393d50266ee74849",
+    "newline_separator": "two newlines",
+    "scope": "Только изолированный Dev-clipboard: обе специально отправленные реплики, порядок ленты; приватный или системный буфер пользователя не чтён.",
+    "text": "Мира, проверь шлюз.\n\nПроверила, проход свободен.",
+    "before_action_raw": {
+      "file": "v17-copy-two-ready.png",
+      "sha256": "cd515f932623965140c766e5f86f17a23152a9c4d0a528ca00f052a86d50f99f"
+    }
+  },
+  "limits": "Одна штатная дата и две обычные реплики в один игровой день; переход через полночь не снимался. Два выделения и восстановление черновика после Esc показаны нативно. Отдельный повтор подтвердил копирование двух тестовых реплик в порядке ленты без потери черновика; содержимое буфера подтверждено чтением тестового результата, не кадром экрана."
+}
