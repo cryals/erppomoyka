@@ -1,0 +1,185 @@
+{
+  "commit": "a5d7bfc0fd0ad62bc90dab29e4c42d622893d584",
+  "sheets": [
+    {
+      "slug": "nanomax-before-and-after",
+      "title": "НаноМакс: до PR и после",
+      "frames": [
+        {
+          "raw_file": "01-stock-programs.png",
+          "sha256": "4ea5b6221a092b9ad41e9dfd5b68e05d999d11d5d10688276666b8f674d55cfd",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "title": "До · Программы Норы",
+          "caption": "На обычном КПК ассистента уже был НаноМакс. НаноГалереи среди штатных приложений ещё нет.",
+          "phase": "before",
+          "revision": "ccb934b525a17cf0650edc9bb780ea74b82e201f",
+          "scene": "programs",
+          "crop": [
+            54,
+            68,
+            503,
+            295
+          ],
+          "locale": "ru-RU"
+        },
+        {
+          "raw_file": "v14-nora-programs.png",
+          "sha256": "4db6b446be8dfd8dcc2bad4f7f43e4153d7d0f4505475f6783b6ebf614e14d8d",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "title": "После · Те же программы и НаноГалерея",
+          "caption": "НаноМакс остался штатной программой. Рядом появилась отдельная НаноГалерея.",
+          "phase": "after",
+          "revision": "a5d7bfc0fd0ad62bc90dab29e4c42d622893d584",
+          "scene": "programs",
+          "crop": [
+            52,
+            66,
+            507,
+            293
+          ],
+          "locale": "ru-RU"
+        },
+        {
+          "raw_file": "03-contacts-verified.png",
+          "sha256": "b9a62d86d7e78b9f0be3864c19e36a0d10dc8deaf959cab6c6a30dba1d4d0b03",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "title": "До · Справочник номеров",
+          "caption": "В старом НаноМаксе имена и номера в отдельном списке. «+» рядом с Мирой открывает переписку.",
+          "phase": "before",
+          "revision": "ccb934b525a17cf0650edc9bb780ea74b82e201f",
+          "scene": "contacts",
+          "crop": [
+            54,
+            68,
+            503,
+            397
+          ],
+          "locale": "ru-RU"
+        },
+        {
+          "raw_file": "v14-nora-launch.png",
+          "sha256": "f71a08d440c68631b4c34c752bf4acdd0c2a5bbc260bb306d194a6940fd32d98",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "title": "После · Контакты и поиск в одном списке",
+          "caption": "В обновлённом НаноМаксе в списке видны портреты, должности и статус. Миру можно найти сверху или выбрать в списке.",
+          "phase": "after",
+          "revision": "a5d7bfc0fd0ad62bc90dab29e4c42d622893d584",
+          "scene": "contacts",
+          "crop": [
+            52,
+            66,
+            507,
+            395
+          ],
+          "locale": "ru-RU"
+        },
+        {
+          "raw_file": "05-dm-mira-received.png",
+          "sha256": "f4b7aec4e2934da76199603df8794e7db40f36d9f14cfb71f4a8b7c9a2b08932",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "title": "До · Полученное ЛС у Миры",
+          "caption": "На КПК Миры открыта переписка с Норой. Реплика про грузовой шлюз действительно доставлена.",
+          "phase": "before",
+          "revision": "ccb934b525a17cf0650edc9bb780ea74b82e201f",
+          "scene": "received-dm",
+          "crop": [
+            54,
+            68,
+            503,
+            634
+          ],
+          "locale": "ru-RU"
+        },
+        {
+          "raw_file": "v14-dm-mira-received-before-pin.png",
+          "sha256": "150935384af214399d8180f0e74d62f97433ec4c1d041083de5d32a4eb3213ac",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "title": "После · Полученное ЛС у Миры",
+          "caption": "На КПК Миры видны портрет Норы, граница непрочитанного и входящая реплика. Другой тестовый текст; действие то же.",
+          "phase": "after",
+          "revision": "a5d7bfc0fd0ad62bc90dab29e4c42d622893d584",
+          "scene": "received-dm",
+          "crop": [
+            52,
+            66,
+            507,
+            635
+          ],
+          "locale": "ru-RU"
+        }
+      ],
+      "output": {
+        "file": "01-nanomax-before-and-after.webp",
+        "size": 589098,
+        "dimensions": [
+          1180,
+          5672
+        ],
+        "sha256": "8c46e2ad11d813dc36db82843c8398f71ab3f43c27edc6e1b7b917f3c9f38ef9"
+      }
+    }
+  ],
+  "before": {
+    "resources_sha": "ccb934b525a17cf0650edc9bb780ea74b82e201f",
+    "binary_donor_sha": "5d3abada11755cc3450cd802a61a77199d509dbc",
+    "binary_donor_pr": 279,
+    "binary_donor_delta": "Только интерфейс доски и его ресурсы/тесты; в КПК и штатном NanoMax изменений нет.",
+    "binary_donor_compare": "https://github.com/ArcaneSS14/arcane-new/compare/ccb934b525a17cf0650edc9bb780ea74b82e201f...5d3abada11755cc3450cd802a61a77199d509dbc",
+    "fixture_dll_sha256": "06c381558100f6920b3fd0e33a6f24b3c9481407d73e47a3f9ad47156d4e6c43",
+    "fixture_source_sha256": "39115cd5b1efae6fe05909cf9a7fb15759c664f9fff6ef95cf58b99c861b1a95",
+    "runtime_sha256": {
+      "Content.Arcane.Client": "5369e2865ce0e62ce8de6ff421ff27644fb329b194549e97f88546a420f85e0d",
+      "Content.Arcane.Shared": "68320b44e734c2cfbf6c9e5c01be9b22d6650accc4489a09102ab81d27aed930",
+      "Content.Arcane.Server": "c3c0556623cf97fdbb789327049ae087b3ab423321b3a7067a7f5d8522105206"
+    },
+    "scope": "Эквивалент исходного НаноМакса на точных ресурсах master, не побитно точная бинарная сборка всего master. Серверная оснастка выдала настоящие КПК и ID и не подменяла переписку."
+  },
+  "after": {
+    "commit_sha": "a5d7bfc0fd0ad62bc90dab29e4c42d622893d584",
+    "tree_sha": "cd2adc7ddf0670aa78e21dffaa714ebaa46665a4",
+    "runtime_sha256": {
+      "client": "571e544121528c1393b24d561915ad09e180b74f5d7ee3e917348d760b66ceab",
+      "shared": "f4e59ba82551688f2e82073fd3d9bd7732a7078901c3bac4a9c2be14c60a7a3a",
+      "server": "1ead2249c75f779aec4b1eeca3001cd4af7a5e5ee66827116eb97016980c7f49",
+      "server_fixture": "95d7fd14b7cc512f8d6bcd8104eb65f52ab64b4617d0a28f848526773c9e60c9",
+      "fixture_source": "83d003da069bcb390b7e56d29dfc9adc0926210e85103abd96bd139f8112f2fa"
+    },
+    "scope": "Нативный Dev V14, не текущий V17. Стенд с физическими КПК и ID, без предзаполнения истории."
+  },
+  "origin": "Русская локаль, штатный Empty. На каждом из двух независимых стендов один локальный оператор переключал реальные КПК Норы (ассистент) и Миры (уборщик), не два одновременных игрока. Приём показан на КПК Миры. В сравниваемых прогонах разные тестовые реплики и номера устройств.",
+  "limitations": "На листе список штатных программ, список контактов и входящее ЛС. Отдельное окно старого картриджа не было снято. Не утверждаем полную двоичную идентичность исходной сборки и не называем нативные кадры V14 текущим V17.",
+  "supplementary_sender_frames": [
+    {
+      "raw_file": "04-dm-nora-to-mira.png",
+      "sha256": "30931ed04fa57ae785f432bbf0ca1aaa00c4ae36a6f057f04f3549bebe145e40",
+      "phase": "before",
+      "revision": "ccb934b525a17cf0650edc9bb780ea74b82e201f",
+      "shown_in_sheet": false
+    },
+    {
+      "raw_file": "v14-dm-nora-sent-1.png",
+      "sha256": "d178c836b414168d05e8841bd3b736d0aecbbe34164d0c22a414dd5d90809bf5",
+      "phase": "after",
+      "revision": "a5d7bfc0fd0ad62bc90dab29e4c42d622893d584",
+      "shown_in_sheet": false
+    }
+  ]
+}
