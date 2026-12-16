@@ -1,0 +1,164 @@
+{
+  "commit": "c039f92afa77ae2a0fc950c677f1d5cfe1150320",
+  "tree": "7219c99a8f1a15c9be0cd449b6e3e1c7a50b6a67",
+  "base": "ccb934b525a17cf0650edc9bb780ea74b82e201f",
+  "source": "local-dev-exact-content",
+  "provenance": "Клиент из точного дерева V17. Локальная станция Dev Empty, русская локаль. Одновременно открыты два настоящих игровых окна разных физических КПК и ID, но в одном клиенте у одного оператора. Оснастка выдала устройства и удостоверения, не добавляла сообщения или состояния набора.",
+  "runtime_sha256": {
+    "client": "680eab486ca8ab1d1e267f3f23c9d4c9cce7311bd5d4135283ba50580868c5be",
+    "server_before_fixture": "beb97d175e3ff1173c29a430f5365824e9474eb8dee026f1ab67ea48128efa09",
+    "shared": "37323be1455f9a6bcf84e2e3c1543acdb1f90f7ba41fecf91df5648b2b85b3a0",
+    "server_fixture": "1a81bd4a9ce9469ed067aa90572e1839b27dbc20e4bfa04ff4b753a3c40e07da",
+    "fixture_source": "a7d0866cb974127ab6a61fd6fd7330b7b67f4dc26a972acd90f7c985d0756c7f"
+  },
+  "sheets": [
+    {
+      "slug": "v17-typing-and-role",
+      "title": "Набор текста: статус и возврат должности",
+      "frames": [
+        {
+          "sha256": "a5326bfda676708735afbf71140c4fc7663595717a1784371ecea48b1be8616c",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "До набора: два открытых КПК",
+          "caption": "Слева открыт чат Норы, справа тот же диалог на КПК Миры. У Миры под именем Норы стоит её должность «ассистент».",
+          "phase": "before-typing",
+          "actor": "Нора Рид и Мира Вейл · отдельные КПК ассистента и уборщика",
+          "locale": "ru-RU",
+          "event": "Слева открыт чат Норы, справа тот же диалог на КПК Миры. У Миры под именем Норы стоит её должность «ассистент».",
+          "scenarios": [
+            "V17-live-typing"
+          ],
+          "crop": [
+            52,
+            66,
+            996,
+            635
+          ],
+          "raw_file": "v17-two-physical-pda-open.png"
+        },
+        {
+          "sha256": "f4a4a57428b8607a2cbafba97f3ae52590c83bffca500a1e88d256114f719d16",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Нора вводит черновик, не отправляя его",
+          "caption": "Слева в поле появился текст «Выхожу к шлюзу.». У Миры справа лента осталась прежней: текст черновика не передаётся.",
+          "phase": "typing-native-both",
+          "actor": "Нора Рид и Мира Вейл · отдельные КПК ассистента и уборщика",
+          "locale": "ru-RU",
+          "event": "Слева в поле появился текст «Выхожу к шлюзу.». У Миры справа лента осталась прежней: текст черновика не передаётся.",
+          "scenarios": [
+            "V17-live-typing"
+          ],
+          "crop": [
+            52,
+            66,
+            996,
+            635
+          ],
+          "raw_file": "v17-peer-typing-live-2.png"
+        },
+        {
+          "sha256": "f4a4a57428b8607a2cbafba97f3ae52590c83bffca500a1e88d256114f719d16",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "На КПК Миры появился индикатор",
+          "caption": "Крупный фрагмент правого окна: под именем Норы написано «Нора Рид печатает…».",
+          "phase": "typing-peer-inset",
+          "actor": "Нора Рид и Мира Вейл · отдельные КПК ассистента и уборщика",
+          "locale": "ru-RU",
+          "event": "Крупный фрагмент правого окна: под именем Норы написано «Нора Рид печатает…».",
+          "scenarios": [
+            "V17-live-typing"
+          ],
+          "crop": [
+            548,
+            106,
+            978,
+            188
+          ],
+          "focus": "hud-chat",
+          "reuse_reason": "Увеличенный фрагмент правого заголовка того же исходного кадра, без изменения текста.",
+          "raw_file": "v17-peer-typing-live-2.png"
+        },
+        {
+          "sha256": "2f9a6248521214acb9693edc98ceed346829e433a10c363f19a035af20b6631b",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Набор прекратился, черновик остался",
+          "caption": "Через несколько секунд в правом окне снова появляется должность. Слева текст всё ещё в поле и не отправлен.",
+          "phase": "typing-expired-both",
+          "actor": "Нора Рид и Мира Вейл · отдельные КПК ассистента и уборщика",
+          "locale": "ru-RU",
+          "event": "Через несколько секунд в правом окне снова появляется должность. Слева текст всё ещё в поле и не отправлен.",
+          "scenarios": [
+            "V17-live-typing"
+          ],
+          "crop": [
+            52,
+            66,
+            996,
+            635
+          ],
+          "raw_file": "v17-peer-typing-expired.png"
+        },
+        {
+          "sha256": "2f9a6248521214acb9693edc98ceed346829e433a10c363f19a035af20b6631b",
+          "dimensions": [
+            1120,
+            704
+          ],
+          "evidence": "visually-reviewed",
+          "encoding": "game-framebuffer-linear-rgb",
+          "source_kind": "native-dev-raw-png",
+          "title": "Должность снова под именем",
+          "caption": "Крупный фрагмент правого окна после истечения индикатора: под Норой снова «ассистент».",
+          "phase": "typing-expired-inset",
+          "actor": "Нора Рид и Мира Вейл · отдельные КПК ассистента и уборщика",
+          "locale": "ru-RU",
+          "event": "Крупный фрагмент правого окна после истечения индикатора: под Норой снова «ассистент».",
+          "scenarios": [
+            "V17-live-typing"
+          ],
+          "crop": [
+            548,
+            106,
+            978,
+            188
+          ],
+          "focus": "hud-chat",
+          "reuse_reason": "Увеличенный фрагмент правого заголовка того же исходного кадра, без изменения текста.",
+          "raw_file": "v17-peer-typing-expired.png"
+        }
+      ],
+      "output": {
+        "path": "sheets/01-v17-typing-and-role.webp",
+        "sha256": "d61327e205707aec3b7b2862ad41e8e04320007054c79f28239ccb56114df264",
+        "width": 1180,
+        "height": 3394,
+        "size": 444874
+      }
+    }
+  ],
+  "limits": "Один локальный клиент и два реальных открытых игровых интерфейса разных КПК; не тест двух независимых сетевых клиентов. Фрагменты справа увеличены из тех же кадров без замены текста. Сетевые ограничения и блокировки проверены в целевых тестах, а не этим листом."
+}
