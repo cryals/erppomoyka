@@ -53,7 +53,16 @@ namespace Content.Client.Info
             {
                 Text = Loc.GetString("rmc-ui-link-discord-account"),
             };
-            linkAccountButton.OnPressed += _ => OnToggleWindow?.Invoke();
+            // Arcane-Edit-Start
+            linkAccountButton.OnPressed += _ =>
+            {
+                // The lobby can construct this banner before UI controllers initialize.
+                if (OnToggleWindow == null)
+                    OnLinkBanner?.Invoke(this);
+
+                OnToggleWindow?.Invoke();
+            };
+            // Arcane-Edit-End
             buttons.AddChild(linkAccountButton);
 
             var guidebookController = UserInterfaceManager.GetUIController<GuidebookUIController>();

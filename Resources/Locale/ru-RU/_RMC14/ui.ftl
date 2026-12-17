@@ -1,13 +1,23 @@
 rmc-ui-ghost-color-clear = Очистить
 
 rmc-ui-link-discord-account = Привязать аккаунт Discord
+# Arcane-Edit-Start
 rmc-ui-link-discord-account-text =
-    Нажмите кнопку ниже, чтобы скопировать ваш код.
-    Затем перейдите в канал #account-linking для привязки аккаунтов.
+    Сайт откроется автоматически. Если потребуется, войдите через Discord.
+    Проверьте имена обоих аккаунтов и подтвердите привязку.
+    Если код не подставился, скопируйте его и вставьте на сайте.
+# Arcane-Edit-End
+# Arcane-Start
+rmc-ui-link-discord-account-unavailable =
+    Адрес сайта не указан в настройках сервера.
+    Скопируйте код и уточните адрес сайта привязки у администрации.
+# Arcane-End
 rmc-ui-link-discord-account-copy = Копировать код
 rmc-ui-link-discord-account-copied = Скопировано!
-rmc-ui-link-discord-account-already-linked = [bold]Ваш аккаунт уже привязан![/bold]
-rmc-ui-link-discord-account-open-channel = Открыть канал
+# Arcane-Edit-Start
+rmc-ui-link-discord-account-already-linked = [bold]Ваш аккаунт Discord привязан.[/bold]
+rmc-ui-link-discord-account-open-site = Открыть сайт
+# Arcane-Edit-End
 rmc-ui-patron-perks = Привилегии Патрона
 rmc-ui-lobby-message = Сообщение в лобби
 rmc-ui-lobby-message-description =

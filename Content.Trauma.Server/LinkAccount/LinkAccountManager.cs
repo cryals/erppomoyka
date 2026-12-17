@@ -7,6 +7,11 @@ using Content.Trauma.Common.LinkAccount;
 using Robust.Shared.Player;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
+// Arcane-Start
+using Content.Arcane.Server.DiscordRoles;
+using Robust.Server.Player;
+using Robust.Shared.Log;
+// Arcane-End
 
 namespace Content.Trauma.Server.LinkAccount;
 
@@ -18,6 +23,13 @@ public sealed partial class LinkAccountManager : ILinkAccountManager
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private UserDbDataManager _userDb = default!;
 
+    // Arcane-Start
+    [Dependency] private DiscordRoleManager _roles = default!;
+    [Dependency] private IPlayerManager _players = default!;
+    private readonly Dictionary<NetUserId, object> _loads = new();
+    private readonly HashSet<NetUserId> _pendingCodes = [];
+    // Arcane-End
+
     private readonly Dictionary<NetUserId, TimeSpan> _lastRequest = new();
     private readonly TimeSpan _minimumWait = TimeSpan.FromSeconds(0.5);
     private readonly Dictionary<NetUserId, SharedRMCPatronFull> _connected = new();
@@ -28,11 +40,19 @@ public sealed partial class LinkAccountManager : ILinkAccountManager
     public event Action? PatronsReloaded;
     public event Action<(NetUserId Id, SharedRMCPatronFull Patron)>? PatronUpdated;
 
-    private async Task LoadData(ICommonSession player, CancellationToken cancel)
+    private async Task<bool> LoadData(ICommonSession player, CancellationToken cancel) // Arcane-Edit: Task > Task<bool>
     {
+        var request = _loads[player.UserId] = new object(); // Arcane
         var patron = await _db.GetPatron(player.UserId, cancel);
         var linked = await _db.HasLinkedAccount(player.UserId, cancel);
         cancel.ThrowIfCancellationRequested();
+
+        // Arcane-Start
+        if (_loads.GetValueOrDefault(player.UserId) != request ||
+            !_players.TryGetSessionById(player.UserId, out var current) ||
+            !ReferenceEquals(current, player))
+            return false;
+        // Arcane-End
 
         var tier = patron?.Tier;
         var sharedTier = tier == null
@@ -63,7 +83,27 @@ public sealed partial class LinkAccountManager : ILinkAccountManager
         }
 
         _connected[player.UserId] = new SharedRMCPatronFull(sharedTier, linked, ghostColor, lobbyMessage, shoutouts);
+        return true; // Arcane
     }
+
+    // Arcane-Start
+    private async void OnAccountChanged(ICommonSession player)
+    {
+        try
+        {
+            if (!await LoadData(player, CancellationToken.None))
+                return;
+
+            var patron = _connected[player.UserId];
+            _net.ServerSendMessage(new LinkAccountStatusMsg { Patron = patron }, player.Channel);
+            PatronUpdated?.Invoke((player.UserId, patron));
+        }
+        catch (Exception e)
+        {
+            Logger.Error($"Failed to refresh patron status for {player.UserId}: {e}");
+        }
+    }
+    // Arcane-End
 
     private void FinishLoad(ICommonSession player)
     {
@@ -73,6 +113,10 @@ public sealed partial class LinkAccountManager : ILinkAccountManager
     private void ClientDisconnected(ICommonSession player)
     {
         _connected.Remove(player.UserId);
+        // Arcane-Start
+        _loads.Remove(player.UserId);
+        _lastRequest.Remove(player.UserId);
+        // Arcane-End
     }
 
     private void SendPatronStatus(ICommonSession player)
@@ -83,7 +127,7 @@ public sealed partial class LinkAccountManager : ILinkAccountManager
         SendPatrons(player);
     }
 
-    private void OnRequest(LinkAccountRequestMsg message)
+    private async void OnRequest(LinkAccountRequestMsg message) // Arcane-Edit: void > async void
     {
         var user = message.MsgChannel.UserId;
         var time = _timing.RealTime;
@@ -93,10 +137,32 @@ public sealed partial class LinkAccountManager : ILinkAccountManager
             return;
         }
 
+        // Arcane-Start
+        if (!_pendingCodes.Add(user))
+            return;
+        // Arcane-End
+
         _lastRequest[user] = time;
 
         var code = Guid.NewGuid();
-        _db.SetLinkingCode(user, code);
+        // Arcane-Edit-Start
+        try
+        {
+            await _db.SetLinkingCode(user, code);
+        }
+        catch (Exception e)
+        {
+            Logger.Error($"Failed to save Discord linking code for {user}: {e}");
+            return;
+        }
+        finally
+        {
+            _pendingCodes.Remove(user);
+        }
+
+        if (!message.MsgChannel.IsConnected)
+            return;
+        // Arcane-Edit-End
 
         var response = new LinkAccountCodeMsg { Code = code };
         _net.ServerSendMessage(response, message.MsgChannel);
@@ -241,6 +307,7 @@ public sealed partial class LinkAccountManager : ILinkAccountManager
         _net.RegisterNetMessage<RMCChangeGhostColorMsg>(OnChangeGhostColor);
         _net.RegisterNetMessage<RMCChangeLobbyMessageMsg>(OnChangeLobbyMessage);
         _net.RegisterNetMessage<RMCChangeNTShoutoutMsg>(OnChangeNTShoutout);
+        _roles.AccountChanged += OnAccountChanged; // Arcane
         _userDb.AddOnLoadPlayer(LoadData);
         _userDb.AddOnFinishLoad(FinishLoad);
         _userDb.AddOnPlayerDisconnect(ClientDisconnected);

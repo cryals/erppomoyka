@@ -133,6 +133,14 @@ public sealed partial class LinkAccountSystem : EntitySystem
             session.AttachedEntity is { } ent &&
             HasComp<GhostComponent>(ent))
         {
+            // Arcane-Start
+            if (tuple.Patron.Tier is not { GhostColor: true } || tuple.Patron.GhostColor == null)
+            {
+                RemCompDeferred<GhostColorComponent>(ent);
+                return;
+            }
+            // Arcane-End
+
             var color = EnsureComp<GhostColorComponent>(ent);
             color.Color = tuple.Patron.GhostColor;
             Dirty(ent, color);

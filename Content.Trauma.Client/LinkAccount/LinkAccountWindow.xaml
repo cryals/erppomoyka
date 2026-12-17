@@ -12,9 +12,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                       HorizontalExpand="True">
             <Button Name="CopyButton" Access="Public" StyleClasses="OpenRight"
                     Text="{Loc 'rmc-ui-link-discord-account-copy'}" HorizontalExpand="True" />
-            <Button Name="LinkButton" Access="Public" StyleClasses="OpenLeft"
-                    Text="{Loc 'rmc-ui-link-discord-account-open-channel'}"
+            <!-- Arcane-Edit-Start -->
+            <Button Name="LinkButton" Access="Public"
+                    Text="{Loc 'rmc-ui-link-discord-account-open-site'}"
                     HorizontalExpand="True" />
+            <!-- Arcane-Edit-End -->
         </BoxContainer>
     </BoxContainer>
 </linkAccount:LinkAccountWindow>

@@ -30,6 +30,12 @@ public sealed partial class LinkAccountUIController : UIController, IOnSystemCha
     private TimeSpan _disableUntil;
 
     private Guid _code;
+    // Arcane-Start
+    private TimeSpan _nextRequest;
+    private int _requestsLeft;
+    private Uri? _website;
+    private bool _openWhenReady;
+    // Arcane-End
 
     public override void Initialize()
     {
@@ -53,16 +59,37 @@ public sealed partial class LinkAccountUIController : UIController, IOnSystemCha
 
     private void OnCode(Guid code)
     {
+        // Arcane-Start
+        if (_linkAccount.Linked || _window == null || code == Guid.Empty)
+            return;
+        _nextRequest = _timing.RealTime + TimeSpan.FromSeconds(0.6);
+        // Arcane-End
         _code = code;
 
         if (_window == null)
             return;
 
         _window.CopyButton.Disabled = false;
+        // Arcane-Start
+        if (_openWhenReady)
+            OpenWebsite();
+        // Arcane-End
     }
 
     private void OnUpdated()
     {
+        // Arcane-Start
+        if (_window != null)
+            UpdateLinkWindow();
+
+        if (_patronPerksWindow is { } perks)
+        {
+            perks.Close();
+            if (_linkAccount.CanViewPatronPerks())
+                TogglePatronPerksWindow();
+        }
+        // Arcane-End
+
         if (_escape.Window is { } window)
             window.PatronPerksButton.Visible = _linkAccount.CanViewPatronPerks();
 
@@ -93,9 +120,15 @@ public sealed partial class LinkAccountUIController : UIController, IOnSystemCha
 
         _window = new LinkAccountWindow();
         _window.OnClose += () => _window = null;
-        _window.Label.SetMarkupPermissive($"{Loc.GetString("rmc-ui-link-discord-account-text")}");
-        if (_linkAccount.Linked)
-            _window.Label.SetMarkupPermissive($"{Loc.GetString("rmc-ui-link-discord-account-already-linked")}\n\n{Loc.GetString("rmc-ui-link-discord-account-text")}");
+        // Arcane-Edit-Start
+        var websiteUrl = _config.GetCVar(GoobCVars.RMCDiscordAccountLinkingUrl).Trim();
+        _website = Uri.TryCreate(websiteUrl, UriKind.Absolute, out var uri) &&
+                   (uri.Scheme == "https" || uri.Scheme == "http" && uri.IsLoopback) &&
+                   uri.UserInfo.Length == 0 ? uri : null;
+        _window.LinkButton.Visible = _website != null;
+        _openWhenReady = !_linkAccount.Linked && _website != null;
+        UpdateLinkWindow();
+        // Arcane-Edit-End
 
         _window.CopyButton.OnPressed += _ =>
         {
@@ -105,26 +138,52 @@ public sealed partial class LinkAccountUIController : UIController, IOnSystemCha
             _disableUntil = _timing.RealTime.Add(TimeSpan.FromSeconds(3));
         };
 
-        var messageLink = _config.GetCVar(GoobCVars.RMCDiscordAccountLinkingMessageLink);
-        if (string.IsNullOrEmpty(messageLink))
-        {
-            _window.LinkButton.Visible = false;
-            _window.CopyButton.RemoveStyleClass("OpenRight");
-        }
-        else
-        {
-            _window.LinkButton.Visible = true;
-            _window.LinkButton.OnPressed += _ => _uriOpener.OpenUri(messageLink);
-            _window.CopyButton.AddStyleClass("OpenRight");
-        }
+        // Arcane-Edit-Start
+        if (_window.LinkButton.Visible)
+            _window.LinkButton.OnPressed += _ => OpenWebsite();
+        // Arcane-Edit-End
 
         _window.OpenCentered();
-
-        if (_code == default)
-            _window.CopyButton.Disabled = true;
-
-        _net.ClientSendMessage(new LinkAccountRequestMsg());
     }
+
+    // Arcane-Edit-Start
+    private void OpenWebsite()
+    {
+        _openWhenReady = false;
+        if (_website == null)
+            return;
+
+        // Only the one-time linking code belongs in the browser fragment.
+        _uriOpener.OpenUri(_code == default ? _website : new Uri(_website, $"/link#{_code:D}"));
+    }
+
+    private void UpdateLinkWindow()
+    {
+        if (_window == null)
+            return;
+
+        var websiteAvailable = _window.LinkButton.Visible;
+        if (_linkAccount.Linked)
+            _openWhenReady = false;
+        _requestsLeft = 2;
+        _code = default;
+        _disableUntil = default;
+        _window.Label.SetMarkupPermissive(Loc.GetString(_linkAccount.Linked
+            ? "rmc-ui-link-discord-account-already-linked"
+            : websiteAvailable
+                ? "rmc-ui-link-discord-account-text"
+                : "rmc-ui-link-discord-account-unavailable"));
+        _window.CopyButton.Visible = !_linkAccount.Linked;
+        if (!websiteAvailable)
+            _window.CopyButton.RemoveStyleClass("OpenRight");
+        if (_window.CopyButton.Visible)
+            _window.LinkButton.AddStyleClass("OpenLeft");
+        else
+            _window.LinkButton.RemoveStyleClass("OpenLeft");
+        _window.CopyButton.Text = Loc.GetString("rmc-ui-link-discord-account-copy");
+        _window.CopyButton.Disabled = true;
+    }
+    // Arcane-Edit-End
 
     public void TogglePatronPerksWindow()
     {
@@ -250,6 +309,10 @@ public sealed partial class LinkAccountUIController : UIController, IOnSystemCha
     public void OnSystemUnloaded(LinkAccountSystem system)
     {
         system.LobbyMessageReceived -= OnLobbyMessageReceived;
+        // Arcane-Start
+        _window?.Close();
+        _patronPerksWindow?.Close();
+        // Arcane-End
     }
 
     public override void FrameUpdate(FrameEventArgs args)
@@ -258,6 +321,16 @@ public sealed partial class LinkAccountUIController : UIController, IOnSystemCha
             return;
 
         var time = _timing.RealTime;
+        // Arcane-Start
+        // Reopening during the server cooldown must not leave the copy button disabled forever.
+        if (!_linkAccount.Linked && _code == default && _requestsLeft > 0 && time >= _nextRequest)
+        {
+            _requestsLeft--;
+            _nextRequest = time + TimeSpan.FromSeconds(3);
+            _net.ClientSendMessage(new LinkAccountRequestMsg());
+        }
+        // Arcane-End
+
         if (_disableUntil != default && time > _disableUntil)
         {
             _disableUntil = default;

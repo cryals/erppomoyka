@@ -4,12 +4,23 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 rmc-ui-link-discord-account = Link Discord Account
-rmc-ui-link-discord-account-text = Click the button below to copy your code.
-  Then go to the #account-linking channel to link your accounts.
+# Arcane-Edit-Start
+rmc-ui-link-discord-account-text =
+    The website will open automatically. Sign in with Discord if prompted.
+    Check both account names and confirm the link.
+    If needed, copy the code and paste it on the website.
+# Arcane-Edit-End
+# Arcane-Start
+rmc-ui-link-discord-account-unavailable =
+    This server has no website address configured.
+    Copy your code and ask the admins for the account linking website.
+# Arcane-End
 rmc-ui-link-discord-account-copy = Copy code
 rmc-ui-link-discord-account-copied = Copied!
-rmc-ui-link-discord-account-already-linked = [bold]Your account is already linked![/bold]
-rmc-ui-link-discord-account-open-channel = Open channel
+# Arcane-Edit-Start
+rmc-ui-link-discord-account-already-linked = [bold]Your Discord account is linked.[/bold]
+rmc-ui-link-discord-account-open-site = Open website
+# Arcane-Edit-End
 
 rmc-ui-patron-perks = Patron Perks
 rmc-ui-lobby-message = Lobby Message

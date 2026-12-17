@@ -2,10 +2,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.Connection;
 using Content.Server.Database;
+using Content.Arcane.Common.CCVar;
 using Content.Arcane.Common.DiscordRoles;
 using Content.Arcane.Shared.DiscordRoles;
 using Robust.Server.Player;
 using Robust.Shared.Asynchronous;
+using Robust.Shared.Configuration;
+using Robust.Shared.Log;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
 
@@ -13,6 +16,7 @@ namespace Content.Arcane.Server.DiscordRoles;
 
 public sealed partial class DiscordRoleManager : IPostInjectInit, ISharedDiscordRoleManager
 {
+    [Dependency] private IConfigurationManager _config = default!;
     [Dependency] private IServerDbManager _db = default!;
     [Dependency] private INetManager _net = default!;
     [Dependency] private IPlayerManager _player = default!;
@@ -23,7 +27,7 @@ public sealed partial class DiscordRoleManager : IPostInjectInit, ISharedDiscord
     private readonly Dictionary<NetUserId, HashSet<DiscordRole>> _roleOverrides = new();
     private readonly Dictionary<NetUserId, HashSet<DiscordRole>> _connecting = new();
     private readonly Dictionary<NetUserId, RoleLoadState> _roleLoads = new();
-    private readonly DiscordRoleIdMap _roleIds = new(DiscordRoleIds.All);
+    private readonly DiscordRoleIdMap _roleIds = new();
 
     /// <summary>
     /// Preloaded entries of players who never finished connecting are dropped past this many.
@@ -31,6 +35,7 @@ public sealed partial class DiscordRoleManager : IPostInjectInit, ISharedDiscord
     private const int MaxConnecting = 256;
 
     public event Action? RolesUpdated;
+    public event Action<ICommonSession>? AccountChanged;
 
     public bool HasRole(ICommonSession session, DiscordRole role)
     {
@@ -235,11 +240,37 @@ public sealed partial class DiscordRoleManager : IPostInjectInit, ISharedDiscord
     private async void ReloadPlayerRoles(Guid playerId)
     {
         if (_player.TryGetSessionById(new NetUserId(playerId), out var session))
-            await ReloadRoles(session);
+        {
+            AccountChanged?.Invoke(session);
+            try
+            {
+                await ReloadRoles(session);
+            }
+            catch (Exception e)
+            {
+                Logger.Error($"Failed to reload Discord roles for {playerId}: {e}");
+            }
+        }
     }
 
     void IPostInjectInit.PostInject()
     {
+        var ids = new Dictionary<DiscordRole, ulong>(DiscordRoleIds.All);
+        ApplyOverride(DiscordRole.SponsorTier1, _config.GetCVar(ArcaneCVars.DiscordSponsorTier1));
+        ApplyOverride(DiscordRole.SponsorTier2, _config.GetCVar(ArcaneCVars.DiscordSponsorTier2));
+        _roleIds.Replace(ids);
+
+        void ApplyOverride(DiscordRole role, string value)
+        {
+            if (value.Length == 0)
+                return;
+
+            if (!ulong.TryParse(value, out var id) || id == 0)
+                throw new InvalidOperationException($"Invalid Discord role ID for {role}.");
+
+            ids[role] = id;
+        }
+
         _net.RegisterNetMessage<DiscordRolesStatusMsg>();
         _db.SubscribeToNotifications(OnDiscordRolesUpdated);
         _userDb.AddOnLoadPlayer(LoadData);

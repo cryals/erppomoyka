@@ -4,6 +4,13 @@ namespace Content.Arcane.Common.CCVar;
 
 public sealed partial class ArcaneCVars
 {
+    // Read at startup. Empty values retain the original Arcane Discord role IDs.
+    public static readonly CVarDef<string> DiscordSponsorTier1 =
+        CVarDef.Create("arcane.discord_sponsor_tier1", "", CVar.SERVERONLY);
+
+    public static readonly CVarDef<string> DiscordSponsorTier2 =
+        CVarDef.Create("arcane.discord_sponsor_tier2", "", CVar.SERVERONLY);
+
     /// <summary>
     /// Allows the new server to upgrade a restored copy of the old Arcane database.
     /// Enable only for the first isolated start after restoring the old database.
