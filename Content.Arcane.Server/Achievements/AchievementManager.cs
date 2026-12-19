@@ -188,8 +188,14 @@ public sealed partial class AchievementManager : EntitySystem
     {
         do
         {
-            var tasks = profile.Entries.Select(pair => SaveEntry(user, pair.Key, pair.Value)).ToArray();
-            if (!(await Task.WhenAll(tasks)).All(success => success))
+            List<Task<bool>>? writes = null;
+            foreach (var (id, entry) in profile.Entries)
+            {
+                if (HasPendingWrite(entry))
+                    (writes ??= new()).Add(SaveEntry(user, id, entry));
+            }
+
+            if (writes != null && !(await Task.WhenAll(writes)).All(success => success))
                 return false;
         } while (drain && profile.Entries.Values.Any(HasPendingWrite));
 

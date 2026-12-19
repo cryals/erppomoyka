@@ -73,10 +73,27 @@ public sealed partial class ReadyManifestSystem : EntitySystem
             return;
 
         _nextRefresh = _timing.CurTime + RefreshInterval;
-        _manifest = BuildManifest();
+        RefreshManifest();
         foreach (var eui in _openEuis.Values)
+            eui.RefreshIfChanged();
+    }
+
+    private void RefreshManifest()
+    {
+        var current = BuildManifest();
+        if (_manifest == null || current.Count != _manifest.Count)
         {
-            eui.StateDirty();
+            _manifest = current;
+            return;
+        }
+
+        foreach (var (job, characters) in current)
+        {
+            if (_manifest.TryGetValue(job, out var previous) && previous.SequenceEqual(characters))
+                continue;
+
+            _manifest = current;
+            return;
         }
     }
 
@@ -89,8 +106,8 @@ public sealed partial class ReadyManifestSystem : EntitySystem
             || _openEuis.ContainsKey(args.SenderSession))
             return;
 
-        // A newly opened window starts from the current ready state, not the last refresh.
-        _manifest = BuildManifest();
+        // Opening a window must reflect ready changes since the previous periodic refresh.
+        RefreshManifest();
         var eui = new ReadyManifestEui(this, _jobs);
         _openEuis.Add(args.SenderSession, eui);
         _eui.OpenEui(eui, args.SenderSession);

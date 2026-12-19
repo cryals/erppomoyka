@@ -47,6 +47,21 @@ public sealed partial class ServerGameTicker
         "ss14_round_length",
         "Round length in seconds.");
 
+    // Arcane-Start
+    private static readonly Histogram MapLoadDuration = Metrics.CreateHistogram(
+        "arcane_round_map_load_seconds", "Time spent loading maps in the game ticker.",
+        new HistogramConfiguration { Buckets = Histogram.ExponentialBuckets(0.125, 2, 12) });
+    private static readonly Histogram ScoreboardDuration = Metrics.CreateHistogram(
+        "arcane_round_scoreboard_seconds", "Time spent preparing and dispatching the scoreboard.");
+    private static readonly Counter ScoreboardPvsRequests = Metrics.CreateCounter(
+        "arcane_scoreboard_pvs_requests_total", "Global override requests for scoreboard portraits.");
+    private static readonly Counter ScoreboardMinds = Metrics.CreateCounter(
+        "arcane_scoreboard_minds_total", "Mind entities processed while generating scoreboards.");
+    private static readonly Histogram RoundIdWait = Metrics.CreateHistogram(
+        "arcane_round_id_wait_seconds", "Wall time the game ticker spends allocating a database round ID.",
+        new HistogramConfiguration { Buckets = Histogram.ExponentialBuckets(0.01, 2, 15) });
+    // Arcane-End
+
 #if EXCEPTION_TOLERANCE
         [ViewVariables]
         private int _roundStartFailCount = 0;
@@ -88,6 +103,7 @@ public sealed partial class ServerGameTicker
         if (Map.MapExists(DefaultMap))
             return;
 
+        using var mapLoadTimer = MapLoadDuration.NewTimer(); // Arcane
         AddGamePresetRules();
 
         var maps = new List<GameMapPrototype>();
@@ -487,6 +503,7 @@ public sealed partial class ServerGameTicker
 
     public void ShowRoundEndScoreboard(string text = "")
     {
+        using var scoreboardTimer = ScoreboardDuration.NewTimer(); // Arcane
         // Log end of round
         Admin.Add(LogType.EmergencyShuttle, LogImpact.High, $"Round ended, showing summary");
 
@@ -541,6 +558,7 @@ public sealed partial class ServerGameTicker
                 HasComp<HumanoidProfileComponent>(mind.CurrentEntity)) // Trauma - Check for HumanoidProfile to reduce lag
             {
                 _pvsOverride.AddGlobalOverride(entity.Value);
+                ScoreboardPvsRequests.Inc(); // Arcane
             }
 
             var roles = Role.MindGetAllRoleInfo(mindId);
@@ -575,6 +593,7 @@ public sealed partial class ServerGameTicker
             };
             listOfPlayerInfo.Add(playerEndRoundInfo);
         }
+        ScoreboardMinds.Inc(listOfPlayerInfo.Count); // Arcane
 
         // This ordering mechanism isn't great (no ordering of minds) but functions
         var listOfPlayerInfoFinal = listOfPlayerInfo.OrderBy(pi => pi.PlayerOOCName).ToArray();

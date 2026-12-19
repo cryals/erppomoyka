@@ -6,6 +6,8 @@ using Content.Shared.GameTicking.Prototypes;
 using Content.Shared.Maps;
 using Robust.Shared.Player;
 
+using Prometheus; // Arcane
+
 namespace Content.Server.GameTicking;
 
 public sealed partial class ServerGameTicker
@@ -226,6 +228,7 @@ public sealed partial class ServerGameTicker
 
     private void IncrementRoundNumber()
     {
+        using var roundIdTimer = RoundIdWait.NewTimer(); // Arcane
         var playerIds = _playerGameStatuses.Keys.Select(player => player.UserId).ToArray();
 
         // TODO FIXME AAAAAAAAAAAAAAAAAAAH THIS IS BROKEN

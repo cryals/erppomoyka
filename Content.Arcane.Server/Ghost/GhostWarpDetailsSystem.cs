@@ -17,6 +17,7 @@ using Content.Shared.Roles.Jobs;
 using Content.Shared.Silicons.Borgs.Components;
 using Content.Shared.Silicons.StationAi;
 using Content.Shared.SSDIndicator;
+using Prometheus;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -34,6 +35,10 @@ public sealed partial class GhostWarpDetailsSystem : EntitySystem
     private const int MaxMarkingsPerOrgan = 24;
     private const int MaxMarkingColors = 8;
     private static readonly TimeSpan SnapshotLifetime = TimeSpan.FromSeconds(1);
+    private static readonly Histogram SnapshotDuration = Metrics.CreateHistogram(
+        "arcane_ghost_warp_snapshot_seconds", "Time spent building a ghost warp snapshot.");
+    private static readonly Counter SnapshotRows = Metrics.CreateCounter(
+        "arcane_ghost_warp_query_rows_total", "Entity query rows visited while building ghost warp snapshots, including repeat visits.");
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private BodySystem _body = default!;
@@ -135,6 +140,8 @@ public sealed partial class GhostWarpDetailsSystem : EntitySystem
 
     private GhostWarpDetailsEvent BuildSnapshot()
     {
+        using var timer = SnapshotDuration.NewTimer();
+        var rows = 0;
         var players = new List<GhostWarpPlayerDetail>();
         var antagonists = new List<GhostWarpAntagonist>();
         var globalAntagonists = GetAntagonists();
@@ -143,6 +150,7 @@ public sealed partial class GhostWarpDetailsSystem : EntitySystem
         var minds = EntityQueryEnumerator<MindContainerComponent>();
         while (players.Count + antagonists.Count < MaxTargets && minds.MoveNext(out var uid, out var container))
         {
+            rows++;
             // Prioritize current and former players before ordinary fauna.
             if (container.Mind != null || HasComp<LastMindComponent>(uid) || HasComp<ActorComponent>(uid))
                 AddTarget(uid);
@@ -150,12 +158,19 @@ public sealed partial class GhostWarpDetailsSystem : EntitySystem
 
         var mobs = EntityQueryEnumerator<MobStateComponent>();
         while (players.Count + antagonists.Count < MaxTargets && mobs.MoveNext(out var uid, out _))
+        {
+            rows++;
             AddTarget(uid);
+        }
 
         minds = EntityQueryEnumerator<MindContainerComponent>();
         while (players.Count + antagonists.Count < MaxTargets && minds.MoveNext(out var uid, out _))
+        {
+            rows++;
             AddTarget(uid);
+        }
 
+        SnapshotRows.Inc(rows);
         return new GhostWarpDetailsEvent(players, antagonists);
 
         void AddTarget(EntityUid uid)

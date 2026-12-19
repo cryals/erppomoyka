@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Linq;
+using Content.Arcane.Common.CCVar;
 using Content.Arcane.Server.ReadyManifest;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Administration.Managers;
@@ -52,6 +53,37 @@ public sealed class RoundstartJobsRegressionTest : GameTest
             set:
               Chef: 0
         """;
+
+    [Test]
+    public async Task UnreadyPlayerKeepsLobbyManifestAcrossTwoRounds()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var cfg = Server.ResolveDependency<IConfigurationManager>();
+            cfg.SetCVar(CCVars.GameLobbyEnabled, true);
+            cfg.SetCVar(ArcaneCCVars.LagDiagnostics, true);
+            cfg.SetCVar(CCVars.GameMap, "RoundstartSlotReductionTest");
+        });
+
+        for (var i = 0; i < 2; i++)
+        {
+            await Server.WaitAssertion(() =>
+            {
+                var ticker = SEntMan.System<ServerGameTicker>();
+                ticker.RestartRound();
+                ticker.PauseStart();
+                ticker.SetGamePreset("sandbox");
+                var player = ServerSession!;
+                ticker.ToggleReady(player, false);
+                Assert.That(ticker.PlayerGameStatuses[player.UserId], Is.EqualTo(PlayerGameStatus.NotReadyToPlay));
+                Assert.That(SEntMan.System<ReadyManifestSystem>().CurrentManifest, Is.Empty);
+                ticker.StartRound(force: true);
+                Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.InRound));
+            });
+            await Pair.RunUntilSynced();
+            await Server.WaitAssertion(() => Assert.That(ServerSession!.AttachedEntity, Is.Null));
+        }
+    }
 
     [Test]
     public async Task MapEffectsRemoveReservationsBeforePreSpawnSelection()
