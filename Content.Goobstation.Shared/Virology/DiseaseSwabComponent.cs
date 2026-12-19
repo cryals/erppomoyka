@@ -3,7 +3,7 @@
 
 namespace Content.Goobstation.Shared.Virology;
 
-[RegisterComponent] // Arcane-Edit: generated network state > server-owned sample
+[RegisterComponent, NetworkedComponent] // Arcane-Edit: NetworkedComponent, AutoGenerateComponentState > NetworkedComponent without replicated fields
 public sealed partial class DiseaseSwabComponent : Component
 {
     /// <summary>

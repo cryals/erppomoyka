@@ -229,6 +229,7 @@ public sealed partial class ServerGameTicker
     private void IncrementRoundNumber()
     {
         using var roundIdTimer = RoundIdWait.NewTimer(); // Arcane
+        using var roundRecordTimer = RoundTransitionTimeMetric.WithLabels("round_record").NewTimer(); // Arcane
         var playerIds = _playerGameStatuses.Keys.Select(player => player.UserId).ToArray();
 
         // TODO FIXME AAAAAAAAAAAAAAAAAAAH THIS IS BROKEN

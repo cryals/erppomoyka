@@ -60,6 +60,14 @@ public sealed partial class ServerGameTicker
     private static readonly Histogram RoundIdWait = Metrics.CreateHistogram(
         "arcane_round_id_wait_seconds", "Wall time the game ticker spends allocating a database round ID.",
         new HistogramConfiguration { Buckets = Histogram.ExponentialBuckets(0.01, 2, 15) });
+    private static readonly Histogram RoundTransitionTimeMetric = Metrics.CreateHistogram(
+        "ss14_round_transition_duration_seconds",
+        "Wall time spent in synchronous phases of the round transition.",
+        new HistogramConfiguration
+        {
+            LabelNames = new[] { "phase" },
+            Buckets = Histogram.ExponentialBuckets(0.005, 2, 15)
+        });
     // Arcane-End
 
 #if EXCEPTION_TOLERANCE
@@ -104,6 +112,7 @@ public sealed partial class ServerGameTicker
             return;
 
         using var mapLoadTimer = MapLoadDuration.NewTimer(); // Arcane
+        using var mapLoadTransitionTimer = RoundTransitionTimeMetric.WithLabels("map_load").NewTimer(); // Arcane
         AddGamePresetRules();
 
         var maps = new List<GameMapPrototype>();
@@ -422,9 +431,11 @@ public sealed partial class ServerGameTicker
         }
 
         // MapInitialize *before* spawning players, our codebase is too shit to do it afterwards...
-        Map.InitializeMap(DefaultMap);
+        using (RoundTransitionTimeMetric.WithLabels("map_initialize").NewTimer()) // Arcane
+            Map.InitializeMap(DefaultMap);
 
-        SpawnPlayers(readyPlayers, readyPlayerProfiles, force);
+        using (RoundTransitionTimeMetric.WithLabels("player_spawn").NewTimer()) // Arcane
+            SpawnPlayers(readyPlayers, readyPlayerProfiles, force);
 
         _roundStartDateTime = DateTime.UtcNow;
         RunLevel = GameRunLevel.InRound;
@@ -504,6 +515,7 @@ public sealed partial class ServerGameTicker
     public void ShowRoundEndScoreboard(string text = "")
     {
         using var scoreboardTimer = ScoreboardDuration.NewTimer(); // Arcane
+        using var scoreboardTransitionTimer = RoundTransitionTimeMetric.WithLabels("scoreboard").NewTimer(); // Arcane
         // Log end of round
         Admin.Add(LogType.EmergencyShuttle, LogImpact.High, $"Round ended, showing summary");
 
@@ -719,14 +731,26 @@ public sealed partial class ServerGameTicker
     /// </summary>
     private void ResettingCleanup()
     {
+        using var cleanupTimer = RoundTransitionTimeMetric.WithLabels("cleanup").NewTimer(); // Arcane
+
         // Move everybody currently in the server to lobby.
-        foreach (var player in _playerManager.Sessions)
+        var sessions = _playerManager.Sessions;
+        // Arcane-Start
+        var playerIds = sessions
+            .Where(player => player.Status == SessionStatus.InGame)
+            .Select(player => player.UserId.UserId)
+            .ToArray();
+        if (RoundId != 0 && playerIds.Length != 0)
+            _db.AddRoundPlayers(RoundId, playerIds);
+        // Arcane-End
+
+        foreach (var player in sessions)
         {
             // Arcane-Start
             if (player.Status != SessionStatus.InGame)
                 continue;
             // Arcane-End
-            PlayerJoinLobby(player);
+            PlayerJoinLobby(player, recordRound: false); // Arcane-Edit: PlayerJoinLobby(player) > round players already recorded in batch above
         }
 
         // <Trauma> - wrap these in try-catch and log exceptions

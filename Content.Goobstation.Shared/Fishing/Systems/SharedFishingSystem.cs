@@ -257,8 +257,14 @@ public abstract partial class SharedFishingSystem : EntitySystem
             ToggleFishingActions((ent, ent.Comp), fisher.Value, false);
         }
 
-        ent.Comp.FishingLure = null;
-        Dirty(ent, ent.Comp);
+        // Arcane-Edit-Start: FishingLure = null; Dirty(ent, ent.Comp) > clear only when set, skip dirty on terminating rod
+        if (ent.Comp.FishingLure != null)
+        {
+            ent.Comp.FishingLure = null;
+            if (!TerminatingOrDeleted(ent.Owner))
+                Dirty(ent, ent.Comp);
+        }
+        // Arcane-Edit-End
     }
 
     #region Terminating Events
@@ -272,7 +278,10 @@ public abstract partial class SharedFishingSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnLureTerminating(Entity<FishingLureComponent> ent, ref EntityTerminatingEvent args)
     {
-        StopFishing(ent.Comp.FishingRod, ent.Comp.Fisher);
+        // Arcane-Edit-Start: unconditional StopFishing > stop only if rod still references this lure
+        if (_rodQuery.TryComp(ent.Comp.FishingRod, out var rodComp) && rodComp.FishingLure == ent.Owner)
+            StopFishing(ent.Comp.FishingRod, ent.Comp.Fisher);
+        // Arcane-Edit-End
     }
 
     #endregion
