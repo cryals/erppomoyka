@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "base"
+    },
+    {
+      "name": "powered-idle",
+      "delays": [
+        [
+          0.11,
+          0.13,
+          0.12,
+          0.17,
+          0.12,
+          0.14
+        ]
+      ]
+    }
+  ]
+}

@@ -180,10 +180,18 @@ namespace Content.Server.Lathe
 
             if (quantity <= 0)
                 return false;
+            var requestedQuantity = quantity; // Arcane
             quantity = int.Min(quantity, MaxItemsPerRequest);
 
             if (!CanProduce(uid, recipe, quantity, component, GetAlertLevel(uid))) // Trauma - get alertLevel for the recipe
                 return false;
+
+            // Arcane-Start
+            var attempt = new BeforeLatheQueueEvent(recipe, requestedQuantity);
+            RaiseLocalEvent(uid, ref attempt);
+            if (attempt.Cancelled)
+                return false;
+            // Arcane-End
 
             foreach (var (mat, amount) in GetAdjustedAmount(component, recipe))
                 _materialStorage.TryChangeMaterialAmount(uid, mat, -amount * quantity);

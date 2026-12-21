@@ -1,0 +1,57 @@
+- type: entity
+  parent: [ BaseMachinePowered, ConstructibleMachine, BaseConstructibleMachineDestructible ]
+  id: ArcaneFishingWorkbench
+  categories: [ HideSpawnMenu ]
+  name: fishing tackle bench
+  description: A powered workshop for fabricating fishing tackle.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Structures/Machines/fishing_tackle_workbench.rsi
+    snapCardinals: true
+    layers:
+    - state: base
+    - state: powered-idle
+      visible: false
+      map: [ enum.PowerDeviceVisualLayers.Powered ]
+  - type: Transform
+    anchored: true
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeAabb
+          bounds: "-0.4,-0.4,0.4,0.4"
+        density: 190
+        mask:
+        - MachineMask
+        layer:
+        - MachineLayer
+  - type: Appearance
+  - type: Machine
+    board: ArcaneFishingWorkbenchBoard
+  - type: WiresPanel
+  - type: ActivatableUI
+    key: enum.LatheUiKey.Key
+  - type: ActivatableUIRequiresPower
+  - type: ActivatableUIRequiresPanel
+    requireOpen: false
+  - type: UserInterface
+    interfaces:
+      enum.LatheUiKey.Key:
+        type: LatheBoundUserInterface
+  - type: Pullable
+  - type: MaterialStorage
+    storageLimit: 10000
+    insertionTime: 0.39
+    whitelist:
+      tags:
+      - Sheet
+      - RawMaterial
+      - Ingot
+  - type: OreSiloClient
+  - type: ApcPowerReceiver
+    powerLoad: 150
+  - type: PowerState
+    idlePowerDraw: 150
+    workingPowerDraw: 700
+  - type: Lathe
+  - type: FishingWorkbench
