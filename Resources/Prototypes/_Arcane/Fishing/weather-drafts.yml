@@ -1,0 +1,574 @@
+# Calibration drafts, excluded from live forecast lookup.
+# Original weights and curves inspired by the documented regional patterns.
+
+# Temperate family: original calibration.
+# https://wiki.fishingplanet.com/Mudwater_River_-_Missouri
+- type: fishingWeather
+  id: MudwaterRiver
+  draft: true
+  cycleMinutes: 39
+  initialLocalMinute: 475
+  sunriseMinute: 370
+  sunsetMinute: 1190
+  weatherWindowMinutes: 240
+  weather:
+  - kind: Clear
+    weight: 42
+    dayBite: [0.84, 1.01, 1.31, 0.84, 1.12, 1.34, 0.95]
+    nightBite: [0.89, 0.63, 0.40, 0.55, 0.80]
+  - kind: PartlyCloudy
+    weight: 28
+    dayBite: [0.59, 0.84, 1.15, 1.42, 1.28, 0.96, 0.69]
+    nightBite: [0.93, 0.66, 0.42, 0.57, 0.83]
+  - kind: Overcast
+    weight: 30
+    dayBite: [0.56, 0.69, 0.86, 1.12, 1.40, 1.30, 0.89]
+    nightBite: [0.85, 0.60, 0.38, 0.52, 0.76]
+
+# Cold family: original calibration.
+# https://wiki.fishingplanet.com/Rocky_Lake_-_Colorado
+- type: fishingWeather
+  id: RockyLake
+  draft: true
+  cycleMinutes: 45
+  initialLocalMinute: 620
+  sunriseMinute: 415
+  sunsetMinute: 1120
+  weatherWindowMinutes: 180
+  weather:
+  - kind: Clear
+    weight: 47
+    dayBite: [0.60, 0.85, 1.18, 1.45, 1.30, 0.98, 0.71]
+    nightBite: [0.73, 0.45, 0.28, 0.40, 0.65]
+  - kind: PartlyCloudy
+    weight: 32
+    dayBite: [0.52, 0.66, 0.74, 0.89, 1.14, 1.46, 1.26]
+    nightBite: [0.92, 0.55, 0.29, 0.42, 0.68]
+  - kind: Overcast
+    weight: 21
+    dayBite: [0.52, 0.66, 0.74, 0.89, 1.14, 1.46, 1.26]
+    nightBite: [0.85, 0.51, 0.27, 0.38, 0.62]
+
+# Cold family: original calibration.
+# https://wiki.fishingplanet.com/Emerald_Lake_-_New_York
+- type: fishingWeather
+  id: EmeraldLake
+  draft: true
+  cycleMinutes: 47
+  initialLocalMinute: 665
+  sunriseMinute: 400
+  sunsetMinute: 1140
+  weatherWindowMinutes: 240
+  weather:
+  - kind: Clear
+    weight: 30
+    dayBite: [0.58, 0.72, 0.90, 1.17, 1.46, 1.35, 0.93]
+    nightBite: [0.73, 0.45, 0.28, 0.40, 0.65]
+  - kind: Overcast
+    weight: 44
+    dayBite: [0.87, 1.05, 1.36, 0.88, 1.17, 1.40, 0.99]
+    nightBite: [0.69, 0.43, 0.27, 0.38, 0.62]
+  - kind: Rain
+    weight: 26
+    dayBite: [1.10, 1.21, 1.20, 1.09, 1.14, 1.23, 1.07]
+    nightBite: [0.74, 0.46, 0.29, 0.41, 0.66]
+
+# Temperate family: original calibration.
+# https://wiki.fishingplanet.com/Neherrin_River_-_North_Carolina
+- type: fishingWeather
+  id: NeherrinRiver
+  draft: true
+  cycleMinutes: 42
+  initialLocalMinute: 365
+  sunriseMinute: 350
+  sunsetMinute: 1205
+  weatherWindowMinutes: 180
+  weather:
+  - kind: Clear
+    weight: 42
+    dayBite: [0.89, 1.07, 1.39, 0.90, 1.19, 1.43, 1.01]
+    nightBite: [0.89, 0.63, 0.40, 0.55, 0.80]
+  - kind: PartlyCloudy
+    weight: 29
+    dayBite: [1.50, 1.43, 1.18, 0.85, 0.69, 0.55, 0.45]
+    nightBite: [0.93, 0.66, 0.42, 0.57, 0.97]
+  - kind: Overcast
+    weight: 29
+    dayBite: [0.59, 0.73, 0.92, 1.19, 1.49, 1.38, 0.95]
+    nightBite: [0.85, 0.60, 0.38, 0.52, 0.76]
+
+# Maritime family: original calibration.
+# https://wiki.fishingplanet.com/Ghent-Terneuzen_Canal_-_Netherlands
+- type: fishingWeather
+  id: GhentTerneuzenCanal
+  draft: true
+  cycleMinutes: 51
+  initialLocalMinute: 570
+  sunriseMinute: 360
+  sunsetMinute: 1270
+  weatherWindowMinutes: 180
+  weather:
+  - kind: PartlyCloudy
+    weight: 27
+    dayBite: [1.37, 1.55, 0.89, 0.56, 0.76, 1.51, 1.32]
+    nightBite: [0.86, 0.75, 0.57, 0.66, 0.85]
+  - kind: Overcast
+    weight: 40
+    dayBite: [0.90, 1.09, 1.41, 0.92, 1.22, 1.46, 1.03]
+    nightBite: [0.79, 0.68, 0.52, 0.60, 0.78]
+  - kind: Rain
+    weight: 33
+    dayBite: [0.55, 0.70, 0.79, 0.95, 1.21, 1.55, 1.34]
+    nightBite: [1.01, 0.81, 0.56, 0.64, 0.84]
+
+# Temperate family: original calibration.
+# https://wiki.fishingplanet.com/Creuse_River_-_France
+- type: fishingWeather
+  id: CreuseRiver
+  draft: true
+  cycleMinutes: 46
+  initialLocalMinute: 355
+  sunriseMinute: 360
+  sunsetMinute: 1235
+  weatherWindowMinutes: 240
+  weather:
+  - kind: Clear
+    weight: 38
+    dayBite: [1.27, 1.43, 0.83, 0.52, 0.70, 1.39, 1.22]
+    nightBite: [0.89, 0.63, 0.40, 0.55, 0.80]
+  - kind: PartlyCloudy
+    weight: 35
+    dayBite: [1.21, 1.32, 1.00, 0.88, 1.01, 1.32, 1.15]
+    nightBite: [0.93, 0.66, 0.42, 0.57, 0.83]
+  - kind: Overcast
+    weight: 27
+    dayBite: [0.84, 1.01, 1.31, 0.84, 1.12, 1.34, 0.95]
+    nightBite: [0.85, 0.60, 0.38, 0.52, 0.76]
+
+# Cold family: original calibration.
+# https://wiki.fishingplanet.com/Falcon_Lake_-_Oregon
+- type: fishingWeather
+  id: FalconLake
+  draft: true
+  cycleMinutes: 44
+  initialLocalMinute: 540
+  sunriseMinute: 370
+  sunsetMinute: 1225
+  weatherWindowMinutes: 240
+  weather:
+  - kind: Clear
+    weight: 54
+    dayBite: [0.85, 1.03, 1.33, 0.86, 1.15, 1.37, 0.97]
+    nightBite: [0.73, 0.45, 0.28, 0.40, 0.65]
+  - kind: Overcast
+    weight: 46
+    dayBite: [0.60, 0.85, 1.18, 1.45, 1.30, 0.98, 0.71]
+    nightBite: [0.69, 0.43, 0.27, 0.38, 0.62]
+
+# Tropical family: original calibration.
+# https://wiki.fishingplanet.com/Everglades_-_Florida
+- type: fishingWeather
+  id: Everglades
+  draft: true
+  cycleMinutes: 38
+  initialLocalMinute: 400
+  sunriseMinute: 380
+  sunsetMinute: 1160
+  weatherWindowMinutes: 120
+  weather:
+  - kind: PartlyCloudy
+    weight: 42
+    dayBite: [1.32, 1.49, 0.86, 0.54, 0.73, 1.45, 1.27]
+    nightBite: [1.04, 0.85, 0.64, 0.73, 1.01]
+  - kind: Overcast
+    weight: 25
+    dayBite: [0.58, 0.72, 0.90, 1.17, 1.46, 1.35, 0.93]
+    nightBite: [0.95, 0.78, 0.59, 0.66, 0.92]
+  - kind: Rain
+    weight: 33
+    dayBite: [0.53, 0.67, 0.76, 0.91, 1.16, 1.49, 1.29]
+    nightBite: [1.18, 0.92, 0.63, 0.71, 0.99]
+
+# Temperate family: original calibration.
+# https://wiki.fishingplanet.com/Tiber_River_-_Italy
+- type: fishingWeather
+  id: TiberRiver
+  draft: true
+  cycleMinutes: 44
+  initialLocalMinute: 420
+  sunriseMinute: 345
+  sunsetMinute: 1215
+  weatherWindowMinutes: 240
+  weather:
+  - kind: Clear
+    weight: 58
+    dayBite: [1.35, 1.52, 0.88, 0.55, 0.74, 1.48, 1.30]
+    nightBite: [0.89, 0.63, 0.40, 0.55, 0.80]
+  - kind: PartlyCloudy
+    weight: 29
+    dayBite: [0.89, 1.07, 1.39, 0.90, 1.19, 1.43, 1.01]
+    nightBite: [0.93, 0.66, 0.42, 0.57, 0.83]
+  - kind: Overcast
+    weight: 13
+    dayBite: [0.62, 0.89, 1.22, 1.51, 1.36, 1.02, 0.73]
+    nightBite: [0.85, 0.60, 0.38, 0.52, 0.76]
+
+# Winter family: original calibration.
+# https://wiki.fishingplanet.com/White_Moose_Lake_-_Alberta
+- type: fishingWeather
+  id: WhiteMooseLake
+  draft: true
+  cycleMinutes: 58
+  initialLocalMinute: 570
+  sunriseMinute: 505
+  sunsetMinute: 995
+  weatherWindowMinutes: 180
+  weather:
+  - kind: Clear
+    weight: 28
+    dayBite: [0.60, 0.75, 0.94, 1.22, 1.52, 1.40, 0.97]
+    nightBite: [0.55, 0.32, 0.20, 0.27, 0.46]
+  - kind: Overcast
+    weight: 34
+    dayBite: [0.63, 0.90, 1.25, 1.54, 1.38, 1.04, 0.75]
+    nightBite: [0.52, 0.30, 0.19, 0.26, 0.44]
+  - kind: Snow
+    weight: 38
+    dayBite: [1.37, 1.55, 0.89, 0.56, 0.76, 1.51, 1.32]
+    nightBite: [0.48, 0.28, 0.18, 0.24, 0.40]
+
+# Tropical family: original calibration.
+# https://wiki.fishingplanet.com/Quanchkin_Lake_-_Louisiana
+- type: fishingWeather
+  id: QuanchkinLake
+  draft: true
+  cycleMinutes: 40
+  initialLocalMinute: 370
+  sunriseMinute: 365
+  sunsetMinute: 1195
+  weatherWindowMinutes: 180
+  weather:
+  - kind: Clear
+    weight: 42
+    dayBite: [0.51, 0.64, 0.73, 0.87, 1.11, 1.43, 1.24]
+    nightBite: [1.16, 0.90, 0.62, 0.70, 0.97]
+  - kind: PartlyCloudy
+    weight: 31
+    dayBite: [1.27, 1.43, 0.83, 0.52, 0.70, 1.39, 1.22]
+    nightBite: [1.04, 0.85, 0.64, 0.73, 1.01]
+  - kind: Overcast
+    weight: 27
+    dayBite: [1.10, 1.41, 1.28, 0.84, 0.60, 0.54, 0.50]
+    nightBite: [0.95, 0.78, 0.59, 0.66, 1.06]
+
+# Cold family: original calibration.
+# https://wiki.fishingplanet.com/Saint-Croix_Lake_-_Michigan
+- type: fishingWeather
+  id: SaintCroixLake
+  draft: true
+  cycleMinutes: 48
+  initialLocalMinute: 440
+  sunriseMinute: 355
+  sunsetMinute: 1260
+  weatherWindowMinutes: 240
+  weather:
+  - kind: Clear
+    weight: 43
+    dayBite: [1.29, 1.46, 0.84, 0.53, 0.72, 1.42, 1.24]
+    nightBite: [0.73, 0.45, 0.28, 0.40, 0.65]
+  - kind: PartlyCloudy
+    weight: 34
+    dayBite: [0.85, 1.03, 1.33, 0.86, 1.15, 1.37, 0.97]
+    nightBite: [0.76, 0.47, 0.29, 0.42, 0.68]
+  - kind: Overcast
+    weight: 23
+    dayBite: [0.60, 0.85, 1.18, 1.45, 1.30, 0.98, 0.71]
+    nightBite: [0.69, 0.43, 0.27, 0.38, 0.62]
+
+# Maritime family: original calibration.
+# https://wiki.fishingplanet.com/San_Joaquin_Delta_-_California
+- type: fishingWeather
+  id: SanJoaquinDelta
+  draft: true
+  cycleMinutes: 39
+  initialLocalMinute: 430
+  sunriseMinute: 370
+  sunsetMinute: 1230
+  weatherWindowMinutes: 180
+  weather:
+  - kind: Clear
+    weight: 65
+    dayBite: [0.87, 1.05, 1.36, 0.88, 1.17, 1.40, 0.99]
+    nightBite: [0.83, 0.72, 0.55, 0.63, 0.82]
+  - kind: PartlyCloudy
+    weight: 23
+    dayBite: [0.53, 0.67, 0.76, 0.91, 1.16, 1.49, 1.29]
+    nightBite: [1.02, 0.83, 0.57, 0.66, 0.85]
+  - kind: Overcast
+    weight: 12
+    dayBite: [1.47, 1.40, 1.16, 0.83, 0.68, 0.54, 0.44]
+    nightBite: [0.79, 0.68, 0.52, 0.60, 0.92]
+
+# Cold family: original calibration.
+# https://wiki.fishingplanet.com/Kaniq_Creek_-_Alaska
+- type: fishingWeather
+  id: KaniqCreek
+  draft: true
+  cycleMinutes: 59
+  initialLocalMinute: 395
+  sunriseMinute: 260
+  sunsetMinute: 1310
+  weatherWindowMinutes: 240
+  weather:
+  - kind: Clear
+    weight: 33
+    dayBite: [1.35, 1.52, 0.88, 0.55, 0.74, 1.48, 1.30]
+    nightBite: [0.73, 0.45, 0.28, 0.40, 0.65]
+  - kind: PartlyCloudy
+    weight: 36
+    dayBite: [1.17, 1.50, 1.36, 0.89, 0.63, 0.57, 0.53]
+    nightBite: [0.76, 0.47, 0.29, 0.42, 0.82]
+  - kind: Overcast
+    weight: 31
+    dayBite: [0.54, 0.68, 0.78, 0.93, 1.18, 1.52, 1.32]
+    nightBite: [0.85, 0.51, 0.27, 0.38, 0.62]
+
+# Cold family: original calibration.
+# https://wiki.fishingplanet.com/Sander_Baggersee_Lake_-_Germany
+- type: fishingWeather
+  id: SanderBaggerseeLake
+  draft: true
+  cycleMinutes: 48
+  initialLocalMinute: 550
+  sunriseMinute: 340
+  sunsetMinute: 1250
+  weatherWindowMinutes: 180
+  weather:
+  - kind: Clear
+    weight: 30
+    dayBite: [1.37, 1.55, 0.89, 0.56, 0.76, 1.51, 1.32]
+    nightBite: [0.73, 0.45, 0.28, 0.40, 0.65]
+  - kind: PartlyCloudy
+    weight: 40
+    dayBite: [1.31, 1.44, 1.08, 0.96, 1.09, 1.44, 1.25]
+    nightBite: [0.76, 0.47, 0.29, 0.42, 0.68]
+  - kind: Overcast
+    weight: 30
+    dayBite: [0.60, 0.75, 0.94, 1.22, 1.52, 1.40, 0.97]
+    nightBite: [0.69, 0.43, 0.27, 0.38, 0.62]
+
+# Temperate family: original calibration.
+# https://wiki.fishingplanet.com/Dnipro_River_-_Ukraine
+- type: fishingWeather
+  id: DniproRiver
+  draft: true
+  cycleMinutes: 45
+  initialLocalMinute: 455
+  sunriseMinute: 350
+  sunsetMinute: 1245
+  weatherWindowMinutes: 240
+  weather:
+  - kind: Clear
+    weight: 44
+    dayBite: [0.59, 0.84, 1.15, 1.42, 1.28, 0.96, 0.69]
+    nightBite: [0.89, 0.63, 0.40, 0.55, 0.80]
+  - kind: PartlyCloudy
+    weight: 31
+    dayBite: [1.10, 1.41, 1.28, 0.84, 0.60, 0.54, 0.50]
+    nightBite: [0.93, 0.66, 0.42, 0.57, 0.97]
+  - kind: Overcast
+    weight: 25
+    dayBite: [1.27, 1.43, 0.83, 0.52, 0.70, 1.39, 1.22]
+    nightBite: [0.85, 0.60, 0.38, 0.52, 0.76]
+
+# Winter family: original calibration.
+# https://wiki.fishingplanet.com/Selenge_River_-_Mongolia
+- type: fishingWeather
+  id: SelengeRiver
+  draft: true
+  cycleMinutes: 52
+  initialLocalMinute: 510
+  sunriseMinute: 390
+  sunsetMinute: 1150
+  weatherWindowMinutes: 180
+  weather:
+  - kind: Clear
+    weight: 53
+    dayBite: [0.52, 0.66, 0.74, 0.89, 1.14, 1.46, 1.26]
+    nightBite: [0.71, 0.40, 0.20, 0.27, 0.46]
+  - kind: PartlyCloudy
+    weight: 24
+    dayBite: [0.85, 1.03, 1.33, 0.86, 1.15, 1.37, 0.97]
+    nightBite: [0.57, 0.33, 0.21, 0.28, 0.48]
+  - kind: Overcast
+    weight: 20
+    dayBite: [0.60, 0.85, 1.18, 1.45, 1.30, 0.98, 0.71]
+    nightBite: [0.52, 0.30, 0.19, 0.26, 0.44]
+  - kind: Snow
+    weight: 3
+    dayBite: [0.60, 0.85, 1.18, 1.45, 1.30, 0.98, 0.71]
+    nightBite: [0.48, 0.28, 0.18, 0.24, 0.40]
+
+# Maritime family: original calibration.
+# https://wiki.fishingplanet.com/Weeping_Willow_Fishery_-_United_Kingdom
+- type: fishingWeather
+  id: WeepingWillowFishery
+  draft: true
+  cycleMinutes: 50
+  initialLocalMinute: 565
+  sunriseMinute: 330
+  sunsetMinute: 1270
+  weatherWindowMinutes: 240
+  weather:
+  - kind: Clear
+    weight: 20
+    dayBite: [0.87, 1.05, 1.36, 0.88, 1.17, 1.40, 0.99]
+    nightBite: [0.83, 0.72, 0.55, 0.63, 0.82]
+  - kind: Overcast
+    weight: 80
+    dayBite: [0.58, 0.72, 0.90, 1.17, 1.46, 1.35, 0.93]
+    nightBite: [0.79, 0.68, 0.52, 0.60, 0.78]
+
+# Tropical family: original calibration.
+# https://wiki.fishingplanet.com/Blue_Crab_Island_-_Mississippi
+- type: fishingWeather
+  id: BlueCrabIsland
+  draft: true
+  cycleMinutes: 42
+  initialLocalMinute: 440
+  sunriseMinute: 370
+  sunsetMinute: 1180
+  weatherWindowMinutes: 120
+  weather:
+  - kind: Clear
+    weight: 37
+    dayBite: [1.35, 1.52, 0.88, 0.55, 0.74, 1.48, 1.30]
+    nightBite: [1.00, 0.82, 0.62, 0.70, 0.97]
+  - kind: PartlyCloudy
+    weight: 30
+    dayBite: [0.54, 0.68, 0.78, 0.93, 1.18, 1.52, 1.32]
+    nightBite: [1.20, 0.93, 0.64, 0.73, 1.01]
+  - kind: Rain
+    weight: 33
+    dayBite: [0.54, 0.68, 0.78, 0.93, 1.18, 1.52, 1.32]
+    nightBite: [1.18, 0.92, 0.63, 0.71, 0.99]
+
+# Tropical family: original calibration.
+# https://wiki.fishingplanet.com/Maku-Maku_Lake_-_Peru
+- type: fishingWeather
+  id: MakuMakuLake
+  draft: true
+  cycleMinutes: 43
+  initialLocalMinute: 365
+  sunriseMinute: 365
+  sunsetMinute: 1090
+  weatherWindowMinutes: 180
+  weather:
+  - kind: Clear
+    weight: 38
+    dayBite: [1.37, 1.55, 0.89, 0.56, 0.76, 1.51, 1.32]
+    nightBite: [1.00, 0.82, 0.62, 0.70, 0.97]
+  - kind: Overcast
+    weight: 27
+    dayBite: [0.90, 1.09, 1.41, 0.92, 1.22, 1.46, 1.03]
+    nightBite: [0.95, 0.78, 0.59, 0.66, 0.92]
+  - kind: Rain
+    weight: 35
+    dayBite: [0.55, 0.70, 0.79, 0.95, 1.21, 1.55, 1.34]
+    nightBite: [1.18, 0.92, 0.63, 0.71, 0.99]
+
+# Tropical family: original calibration.
+# https://wiki.fishingplanet.com/Marron_River_-_Bolivia
+- type: fishingWeather
+  id: MarronRiver
+  draft: true
+  cycleMinutes: 41
+  initialLocalMinute: 345
+  sunriseMinute: 345
+  sunsetMinute: 1110
+  weatherWindowMinutes: 180
+  weather:
+  - kind: Clear
+    weight: 36
+    dayBite: [1.10, 1.41, 1.28, 0.84, 0.60, 0.54, 0.50]
+    nightBite: [1.00, 0.82, 0.62, 0.70, 1.11]
+  - kind: PartlyCloudy
+    weight: 29
+    dayBite: [1.41, 1.34, 1.11, 0.80, 0.65, 0.52, 0.42]
+    nightBite: [1.04, 0.85, 0.64, 0.73, 1.15]
+  - kind: Rain
+    weight: 35
+    dayBite: [1.27, 1.43, 0.83, 0.52, 0.70, 1.39, 1.22]
+    nightBite: [1.02, 0.84, 0.63, 0.71, 0.99]
+
+# Tropical family: original calibration.
+# https://wiki.fishingplanet.com/Amazonian_Maze_-_Brazil
+- type: fishingWeather
+  id: AmazonianMaze
+  draft: true
+  cycleMinutes: 44
+  initialLocalMinute: 440
+  sunriseMinute: 355
+  sunsetMinute: 1095
+  weatherWindowMinutes: 120
+  weather:
+  - kind: PartlyCloudy
+    weight: 35
+    dayBite: [0.52, 0.66, 0.74, 0.89, 1.14, 1.46, 1.26]
+    nightBite: [1.20, 0.93, 0.64, 0.73, 1.01]
+  - kind: Overcast
+    weight: 26
+    dayBite: [0.60, 0.85, 1.18, 1.45, 1.30, 0.98, 0.71]
+    nightBite: [0.95, 0.78, 0.59, 0.66, 0.92]
+  - kind: Rain
+    weight: 39
+    dayBite: [0.52, 0.66, 0.74, 0.89, 1.14, 1.46, 1.26]
+    nightBite: [1.18, 0.92, 0.63, 0.71, 0.99]
+
+# Tropical family: original calibration.
+# https://wiki.fishingplanet.com/Congo_River_-_Congo
+- type: fishingWeather
+  id: CongoRiver
+  draft: true
+  cycleMinutes: 46
+  initialLocalMinute: 375
+  sunriseMinute: 355
+  sunsetMinute: 1095
+  weatherWindowMinutes: 120
+  weather:
+  - kind: Clear
+    weight: 38
+    dayBite: [1.32, 1.49, 0.86, 0.54, 0.73, 1.45, 1.27]
+    nightBite: [1.00, 0.82, 0.62, 0.70, 0.97]
+  - kind: PartlyCloudy
+    weight: 30
+    dayBite: [0.61, 0.87, 1.20, 1.48, 1.33, 1.00, 0.72]
+    nightBite: [1.04, 0.85, 0.64, 0.73, 1.01]
+  - kind: Rain
+    weight: 32
+    dayBite: [0.53, 0.67, 0.76, 0.91, 1.16, 1.49, 1.29]
+    nightBite: [1.18, 0.92, 0.63, 0.71, 0.99]
+
+# Maritime family: original calibration.
+# https://wiki.fishingplanet.com/Kaiji_No_Ri_-_Japan
+- type: fishingWeather
+  id: KaijiNoRi
+  draft: true
+  cycleMinutes: 47
+  initialLocalMinute: 360
+  sunriseMinute: 325
+  sunsetMinute: 1175
+  weatherWindowMinutes: 180
+  weather:
+  - kind: Clear
+    weight: 36
+    dayBite: [0.62, 0.89, 1.22, 1.51, 1.36, 1.02, 0.73]
+    nightBite: [0.83, 0.72, 0.55, 0.63, 0.82]
+  - kind: PartlyCloudy
+    weight: 27
+    dayBite: [1.29, 1.41, 1.06, 0.94, 1.07, 1.41, 1.22]
+    nightBite: [0.86, 0.75, 0.57, 0.66, 0.85]
+  - kind: Overcast
+    weight: 37
+    dayBite: [1.50, 1.43, 1.18, 0.85, 0.69, 0.55, 0.45]
+    nightBite: [0.79, 0.68, 0.52, 0.60, 0.92]
