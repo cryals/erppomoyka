@@ -18,3 +18,14 @@ public record struct UnmodifiedWorldWheelEvent(Vector2 Delta)
     public bool Claimed;
 }
 // Arcane-End
+
+// Arcane-Start
+/// <summary>
+/// Allows a local feature to suppress wheel camera zoom without capturing scrolling.
+/// </summary>
+[ByRefEvent]
+public record struct WheelZoomAttemptEvent(EntityUid Actor)
+{
+    public bool Cancelled;
+}
+// Arcane-End

@@ -3,6 +3,7 @@ using Content.Arcane.Common.CCVar;
 using Content.Arcane.Common.Input;
 using Content.Arcane.Shared.Fishing;
 using Content.Client.Gameplay;
+using Content.Goobstation.Shared.Fishing.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Trauma.Common.MouseWheel;
 using Robust.Client.Graphics;
@@ -36,6 +37,7 @@ public sealed partial class FloatCycleClientSystem
     private void InitializeInput()
     {
         SubscribeLocalEvent<UnmodifiedWorldWheelEvent>(OnWheel);
+        SubscribeLocalEvent<WheelZoomAttemptEvent>(OnWheelZoomAttempt);
         _clyde.OnWindowFocused += OnWindowFocused;
         var context = _input.Contexts.GetContext("human");
         context.AddFunction(ArcaneKeyFunctions.FishingPull);
@@ -76,6 +78,31 @@ public sealed partial class FloatCycleClientSystem
 
         view = current;
         return true;
+    }
+
+    private void OnWheelZoomAttempt(ref WheelZoomAttemptEvent args)
+    {
+        if (CurrentView is { } view && GetNetEntity(args.Actor) == view.Actor &&
+            TryGetEntity(view.Rod, out var viewRod) && viewRod is { } activeRod &&
+            _hands.IsHolding(args.Actor, activeRod))
+        {
+            args.Cancelled = true;
+            return;
+        }
+
+        // A stock cast has no float-cycle snapshot, but its lure and holder are replicated.
+        foreach (var held in _hands.EnumerateHeld(args.Actor))
+        {
+            if (!TryComp<FishingRodComponent>(held, out var rod) || rod.FishingLure is not { } lure ||
+                !TryComp<FishingLureComponent>(lure, out var fishingLure) || fishingLure.Fisher != args.Actor ||
+                fishingLure.FishingRod != held)
+            {
+                continue;
+            }
+
+            args.Cancelled = true;
+            return;
+        }
     }
 
     private void OnWheel(ref UnmodifiedWorldWheelEvent args)

@@ -86,6 +86,13 @@ public sealed partial class MouseWheelSystem : CommonMouseWheelSystem
         if (_player.LocalEntity is not { } player || !TryComp(player, out ContentEyeComponent? eye))
             return;
 
+        // Arcane-Start
+        var attempt = new WheelZoomAttemptEvent(player);
+        RaiseLocalEvent(ref attempt);
+        if (attempt.Cancelled)
+            return;
+        // Arcane-End
+
         RaisePredictiveEvent(new SharedContentEyeSystem.RequestTargetZoomEvent
         {
             TargetZoom = eye.TargetZoom - new Vector2(delta.Y * 0.1f) / SharedContentEyeSystem.ZoomMod,
