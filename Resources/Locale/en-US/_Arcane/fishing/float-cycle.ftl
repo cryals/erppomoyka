@@ -6,6 +6,7 @@ float-fishing-casting = Float in the air
 float-fishing-waiting = Waiting for a bite
 float-fishing-bite = Bite
 float-fishing-strike-accepted = Hook set
+float-fishing-strike-unbound = Not bound
 float-fishing-playing = Fish on the line
 float-fishing-high-tension = High tension
 float-fishing-low-tension = Slack line

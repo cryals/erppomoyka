@@ -63,11 +63,14 @@ internal sealed class FloatReelDial : Control
         return resources.GetResource<TextureResource>(Art + file, useFallback: false).Texture;
     }
 
+    public Texture? Keycap { get; private set; }
+
     public void SetTheme(string? theme)
     {
         var art = theme == null ? default : FindThemeArt(theme);
         _dial = art.Dial ?? FindThemeArt(DefaultTheme).Dial;
         _zone = art.Zone ?? _defaultZone;
+        Keycap = art.Keycap ?? FindThemeArt(DefaultTheme).Keycap;
     }
 
     private ThemeArt FindThemeArt(string theme)
@@ -75,7 +78,9 @@ internal sealed class FloatReelDial : Control
         if (_themeArt.TryGetValue(theme, out var art))
             return art;
 
-        art = new ThemeArt(FindThemeTexture($"{theme}.png"), FindThemeTexture($"{theme}-zone.png"));
+        art = new ThemeArt(FindThemeTexture($"{theme}.png"),
+            FindThemeTexture($"{theme}-zone.png"),
+            FindThemeTexture($"{theme}-keycap.png"));
         _themeArt.Add(theme, art);
         return art;
     }
@@ -179,7 +184,7 @@ internal sealed class FloatReelDial : Control
         handle.DrawTextureRect(texture, UIBox2.FromDimensions(upperLeft, size), color);
     }
 
-    private readonly record struct ThemeArt(Texture? Dial, Texture? Zone);
+    private readonly record struct ThemeArt(Texture? Dial, Texture? Zone, Texture? Keycap);
 
     private enum DialMode : byte
     {

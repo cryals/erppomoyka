@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Numerics;
 using Content.Arcane.Shared.Fishing;
 using Content.Client.Gameplay;
+using Content.Client.Localizations;
 using Content.Client.UserInterface.Systems.Hotbar.Widgets;
 using Content.Shared.HUD;
 using Content.Shared.Input;
@@ -31,6 +33,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     [Dependency] private IConfigurationManager _configuration = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private IInputManager _input = default!;
+    [Dependency] private DynamicLocalizationManager _localization = default!;
     [Dependency] private IResourceCache _resources = default!;
     [UISystemDependency] private readonly FloatCycleClientSystem? _fishing = default!;
     [UISystemDependency] private readonly AudioSystem? _audio = default!;
@@ -46,8 +49,11 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     private Label _phase = default!;
     private Label _reading = default!;
     private Label _percent = default!;
-    private Label _centerBind = default!;
-    private Label _footerBind = default!;
+    private FloatKeycapLabel _centerBind = default!;
+    private FloatKeycapLabel _footerBind = default!;
+    private Texture _fallbackKeycap = default!;
+    private StyleBoxTexture _keycapArt = default!;
+    private bool _requiresFooter;
     private PanelContainer _centerKeycap = default!;
     private PanelContainer _footerKeycap = default!;
     private TextureRect _strikeCue = default!;
@@ -71,12 +77,18 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         _percent.VerticalAlignment = Control.VAlignment.Center;
         _percent.ClipText = false;
         _dial = new FloatReelDial(_resources);
-        _configuration.OnValueChanged(CVars.InterfaceTheme, OnThemeChanged, true);
-
-        _centerBind = MakeLabel();
-        _footerBind = MakeLabel(contrast: true);
-        _centerBind.ClipText = false;
-        _footerBind.ClipText = false;
+        _fallbackKeycap = FloatReelDial.Load(_resources, "strike_keycap.png");
+        _keycapArt = new StyleBoxTexture
+        {
+            Texture = _fallbackKeycap,
+            ContentMarginLeftOverride = 4,
+            ContentMarginRightOverride = 4,
+            ContentMarginTopOverride = 0,
+            ContentMarginBottomOverride = 0,
+        };
+        _keycapArt.SetPatchMargin(StyleBox.Margin.All, 4f);
+        _centerBind = new FloatKeycapLabel();
+        _footerBind = new FloatKeycapLabel();
         _centerKeycap = MakeKeycap(_centerBind);
         _footerKeycap = MakeKeycap(_footerBind);
 
@@ -111,6 +123,11 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             Children = { _phase, dialArea, footer },
         };
         UIManager.PopupRoot.AddChild(_panel);
+        _configuration.OnValueChanged(CVars.InterfaceTheme, OnThemeChanged, true);
+        _input.OnKeyBindingAdded += OnKeyBindingChanged;
+        _input.OnKeyBindingRemoved += OnKeyBindingChanged;
+        _input.OnInputModeChanged += UpdateBinding;
+        _localization.CultureChanged += OnCultureChanged;
         UpdateBinding();
         LayoutContainer.SetAnchorPreset(_panel, LayoutContainer.LayoutPreset.CenterBottom);
         LayoutContainer.SetMarginLeft(_panel, -123);
@@ -124,6 +141,10 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     public void OnStateExited(GameplayState state)
     {
         _configuration.UnsubValueChanged(CVars.InterfaceTheme, OnThemeChanged);
+        _input.OnKeyBindingAdded -= OnKeyBindingChanged;
+        _input.OnKeyBindingRemoved -= OnKeyBindingChanged;
+        _input.OnInputModeChanged -= UpdateBinding;
+        _localization.CultureChanged -= OnCultureChanged;
         _panel?.Dispose();
         _panel = null;
         _shown = null;
@@ -212,7 +233,6 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         };
         _percent.Text = Loc.GetString("float-fishing-tension-short", ("tension", (int) view.TensionPercent));
         _reading.Text = Loc.GetString("float-fishing-distance", ("distance", view.DistanceTenths / 10.0));
-        UpdateBinding();
     }
 
     private void OnThemeChanged(string selected)
@@ -221,18 +241,31 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             ? FloatReelDial.DefaultTheme
             : _prototypes.TryIndex<HudThemePrototype>(selected, out var known) ? known.ID : null;
         _dial.SetTheme(theme);
+        _keycapArt.Texture = _dial.Keycap ?? _fallbackKeycap;
     }
+
+    private void OnKeyBindingChanged(IKeyBinding binding)
+    {
+        if (binding.Function == ContentKeyFunctions.UseItemInHand)
+            UpdateBinding();
+    }
+
+    private void OnCultureChanged(CultureInfo before, CultureInfo after) => UpdateBinding();
 
     private void UpdateBinding()
     {
-        var binding = _input.GetKeyFunctionButtonString(ContentKeyFunctions.UseItemInHand);
+        // The native lookup uses the first registered binding when an action has multiple keys.
+        var hasBinding = _input.TryGetKeyBinding(ContentKeyFunctions.UseItemInHand, out var primary);
+        var binding = hasBinding && primary is not null ? primary.GetKeyString() : null;
+        _requiresFooter = string.IsNullOrWhiteSpace(binding);
+        if (_requiresFooter)
+            binding = Loc.GetString("float-fishing-strike-unbound");
+
         if (_centerBind.Text == binding)
             return;
 
         _centerBind.Text = binding;
         _footerBind.Text = binding;
-        // Keep the full native chord, but put wider bindings below the dial, clear of the track.
-        _centerBind.Measure(new Vector2(float.PositiveInfinity));
     }
 
     private void UpdateStrikeFeedback(FloatCycleViewEvent view, TimeSpan? acceptedAt)
@@ -255,7 +288,8 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         else if (!strike)
             _dial.ShowIdle();
 
-        var wideBinding = _centerBind.DesiredSize.X > 22f;
+        // A wide chord belongs in the existing footer and must not cover the active arc.
+        var wideBinding = _requiresFooter || _centerBind.InkSize.X > 30f;
         _centerKeycap.Modulate = strike && !wideBinding ? Color.White : Color.Transparent;
         _footerKeycap.Modulate = strike && wideBinding ? Color.White : Color.Transparent;
         _strikeCue.Modulate = cue ? Color.White : Color.Transparent;
@@ -263,18 +297,8 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         _reading.Modulate = tension ? Color.White : Color.Transparent;
     }
 
-    private PanelContainer MakeKeycap(Label label)
+    private PanelContainer MakeKeycap(FloatKeycapLabel label)
     {
-        var art = new StyleBoxTexture
-        {
-            Texture = FloatReelDial.Load(_resources, "strike_keycap.png"),
-            ContentMarginLeftOverride = 7,
-            ContentMarginRightOverride = 7,
-            ContentMarginTopOverride = 1,
-            ContentMarginBottomOverride = 2,
-        };
-        art.SetPatchMargin(StyleBox.Margin.All, 4f);
-
         return new PanelContainer
         {
             MinWidth = 24f,
@@ -282,7 +306,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             HorizontalAlignment = Control.HAlignment.Center,
             VerticalAlignment = Control.VAlignment.Center,
             MouseFilter = Control.MouseFilterMode.Ignore,
-            PanelOverride = art,
+            PanelOverride = _keycapArt,
             Children = { label },
         };
     }

@@ -6,6 +6,7 @@ float-fishing-casting = Поплавок в воздухе
 float-fishing-waiting = Ждём поклёвку
 float-fishing-bite = Поклёвка
 float-fishing-strike-accepted = Рыба подсечена
+float-fishing-strike-unbound = Не назначено
 float-fishing-playing = Рыба на крючке
 float-fishing-high-tension = Высокое натяжение
 float-fishing-low-tension = Леска провисла
