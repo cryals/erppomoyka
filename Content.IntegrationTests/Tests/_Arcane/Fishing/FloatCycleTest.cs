@@ -140,9 +140,8 @@ public sealed class FloatCycleTest : GameTest
 
                 Assert.That(Cycle.TryIntent(_actor, nonce, FloatIntent.Pull), Is.False);
                 var state = Cycle.GetState(_actor)!.Value;
-                var position = FloatStrikeTiming.Sample(Server.ResolveDependency<IGameTiming>().CurTime,
-                    state.NibbleStartedAt, state.NibbleEndsAt).Position;
-                Assert.That(FloatStrikeTiming.IsInside(position, state.StrikeZoneMin, state.StrikeZoneMax), Is.False);
+                var early = SampleStrike(state, Server.ResolveDependency<IGameTiming>().CurTime);
+                Assert.That(early.Inside, Is.False);
                 Assert.That(Hands.TryUseItemInHand(_actor), Is.True);
                 Assert.That(Cycle.GetState(_actor)?.Phase, Is.EqualTo(FloatPhase.Nibble));
                 Assert.That(Rewards(), Is.Empty);
@@ -153,13 +152,11 @@ public sealed class FloatCycleTest : GameTest
             {
                 var timing = Server.ResolveDependency<IGameTiming>();
                 var state = Cycle.GetState(_actor)!.Value;
-                var now = FloatStrikeTiming.Sample(timing.CurTime, state.NibbleStartedAt, state.NibbleEndsAt);
+                var now = SampleStrike(state, timing.CurTime);
                 Assert.That(now.MovingRight, Is.EqualTo(!longCast));
-                Assert.That(FloatStrikeTiming.IsInside(now.Position, state.StrikeZoneMin, state.StrikeZoneMax), Is.True);
-                var before = FloatStrikeTiming.Sample(timing.CurTime - timing.TickPeriod,
-                    state.NibbleStartedAt, state.NibbleEndsAt);
-                Assert.That(FloatStrikeTiming.IsInside(before.Position, state.StrikeZoneMin, state.StrikeZoneMax),
-                    Is.False, "Must use the first valid tick of this pass.");
+                Assert.That(now.Inside, Is.True);
+                var before = SampleStrike(state, timing.CurTime - timing.TickPeriod);
+                Assert.That(before.Inside, Is.False, "Must use the first valid tick of this pass.");
                 Assert.That(Cycle.TryIntent(_actor, nonce, FloatIntent.Strike), Is.False);
                 Assert.That(Hands.TryUseItemInHand(_actor), Is.True);
                 Assert.That(Cycle.GetState(_actor)?.Phase, Is.EqualTo(FloatPhase.Strike));
@@ -574,6 +571,14 @@ public sealed class FloatCycleTest : GameTest
         SEntMan.EventBus.RaiseLocalEvent(_rod, action);
     }
 
+    private static (bool Inside, bool MovingRight) SampleStrike(FloatCycleSnapshot state, TimeSpan now)
+    {
+        var (position, movingRight) = FloatStrikeTiming.Sample(now, state.NibbleStartedAt, state.NibbleEndsAt);
+        var (min, max) = FloatStrikeTiming.SampleZone(now, state.NibbleStartedAt,
+            state.StrikeZoneMin, state.StrikeZoneMax);
+        return (FloatStrikeTiming.IsInside(position, min, max), movingRight);
+    }
+
     private async Task UseRodImmediatelyBeforeTargetEntry(bool returnPass)
     {
         for (var i = 0; i < 80; i++)
@@ -587,25 +592,21 @@ public sealed class FloatCycleTest : GameTest
                 Assert.That(state.Phase, Is.EqualTo(FloatPhase.Nibble));
                 Assert.That(timing.CurTime, Is.LessThan(state.NibbleEndsAt));
 
-                var now = FloatStrikeTiming.Sample(timing.CurTime, state.NibbleStartedAt, state.NibbleEndsAt);
-                var next = FloatStrikeTiming.Sample(timing.CurTime + timing.TickPeriod,
-                    state.NibbleStartedAt, state.NibbleEndsAt);
-                if (now.MovingRight == returnPass ||
-                    FloatStrikeTiming.IsInside(now.Position, state.StrikeZoneMin, state.StrikeZoneMax) ||
-                    !FloatStrikeTiming.IsInside(next.Position, state.StrikeZoneMin, state.StrikeZoneMax))
+                var now = SampleStrike(state, timing.CurTime);
+                var next = SampleStrike(state, timing.CurTime + timing.TickPeriod);
+                if (now.MovingRight == returnPass || now.Inside || !next.Inside)
                 {
                     // Advance in wider steps only if the intended target entry is not in this span.
-                    var later = FloatStrikeTiming.Sample(timing.CurTime + 8 * timing.TickPeriod,
-                        state.NibbleStartedAt, state.NibbleEndsAt);
-                    if (later.MovingRight == returnPass ||
-                        !FloatStrikeTiming.IsInside(later.Position, state.StrikeZoneMin, state.StrikeZoneMax))
-                    {
+                    var later = SampleStrike(state, timing.CurTime + 8 * timing.TickPeriod);
+                    if (later.MovingRight == returnPass || !later.Inside)
                         advance = 8;
-                    }
 
                     return;
                 }
 
+                var (position, _) = FloatStrikeTiming.Sample(timing.CurTime, state.NibbleStartedAt, state.NibbleEndsAt);
+                Assert.That(FloatStrikeTiming.IsInside(position, state.StrikeZoneMin, state.StrikeZoneMax), Is.True,
+                    "The former fixed target would incorrectly accept this press.");
                 Assert.That(SEntMan.HasComponent<UseDelayComponent>(_rod), Is.True,
                     "Use the inherited rod cooldown, not a fixture without one.");
                 Assert.That(Hands.TryUseItemInHand(_actor), Is.True);
@@ -631,9 +632,7 @@ public sealed class FloatCycleTest : GameTest
             {
                 var state = Cycle.GetState(_actor)!.Value;
                 Assert.That(state.Phase, Is.EqualTo(FloatPhase.Nibble));
-                var (position, _) = FloatStrikeTiming.Sample(Server.ResolveDependency<IGameTiming>().CurTime,
-                    state.NibbleStartedAt, state.NibbleEndsAt);
-                inside = FloatStrikeTiming.IsInside(position, state.StrikeZoneMin, state.StrikeZoneMax);
+                inside = SampleStrike(state, Server.ResolveDependency<IGameTiming>().CurTime).Inside;
             });
             if (inside)
                 return;

@@ -1,6 +1,8 @@
+using System.Numerics;
 using Content.Arcane.Shared.Fishing;
 using Content.Client.Gameplay;
 using Content.Client.UserInterface.Systems.Hotbar.Widgets;
+using Content.Shared.HUD;
 using Content.Shared.Input;
 using Robust.Client.Audio;
 using Robust.Client.Graphics;
@@ -9,10 +11,13 @@ using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controllers;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared;
 using Robust.Shared.Audio;
+using Robust.Shared.Configuration;
 using Robust.Shared.Localization;
 using Robust.Shared.Maths;
 using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Arcane.Client.Fishing;
@@ -23,6 +28,8 @@ namespace Content.Arcane.Client.Fishing;
 public sealed partial class FloatCycleHudController : UIController, IOnStateEntered<GameplayState>, IOnStateExited<GameplayState>
 {
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IConfigurationManager _configuration = default!;
+    [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private IInputManager _input = default!;
     [Dependency] private IResourceCache _resources = default!;
     [UISystemDependency] private readonly FloatCycleClientSystem? _fishing = default!;
@@ -35,14 +42,17 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     private static readonly SoundPathSpecifier ReadySound = new("/Audio/Machines/quickbeep.ogg");
     private static readonly SoundPathSpecifier LostSound = new("/Audio/Effects/double_beep.ogg");
 
-    private PanelContainer? _panel;
+    private BoxContainer? _panel;
     private Label _phase = default!;
     private Label _reading = default!;
-    private FloatTensionMeter _tension = default!;
-    private BoxContainer _strikeRow = default!;
-    private FloatStrikeMeter _strikeMeter = default!;
-    private Label _strikeBind = default!;
-    private BoxContainer _strikeCue = default!;
+    private Label _percent = default!;
+    private Label _centerBind = default!;
+    private Label _footerBind = default!;
+    private PanelContainer _centerKeycap = default!;
+    private PanelContainer _footerKeycap = default!;
+    private TextureRect _strikeCue = default!;
+    private FloatReelDial _dial = default!;
+    private string _phaseKey = "float-fishing-casting";
     private uint? _playedStrikeNonce;
     private FloatCycleViewEvent? _shown;
     private FloatOutcome? _previousOutcome;
@@ -52,86 +62,59 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
 
     public void OnStateEntered(GameplayState state)
     {
-        _phase = MakeLabel();
-        _phase.Text = Loc.GetString("float-fishing-casting");
-        _reading = MakeLabel();
-        _reading.Text = Loc.GetString("float-fishing-readout", ("tension", 0), ("distance", 0f));
-        _tension = new FloatTensionMeter(_resources);
+        _phase = MakeLabel("float-fishing-casting", contrast: true);
+        _reading = MakeLabel(contrast: true);
+        _reading.Text = Loc.GetString("float-fishing-distance", ("distance", 0f));
+        _percent = MakeLabel();
+        _percent.Text = Loc.GetString("float-fishing-tension-short", ("tension", 0));
+        _percent.HorizontalAlignment = Control.HAlignment.Center;
+        _percent.VerticalAlignment = Control.VAlignment.Center;
+        _percent.ClipText = false;
+        _dial = new FloatReelDial(_resources);
+        _configuration.OnValueChanged(CVars.InterfaceTheme, OnThemeChanged, true);
 
-        _strikeMeter = new FloatStrikeMeter(_resources);
-        _strikeBind = MakeLabel();
-        _strikeBind.ClipText = false;
-        _strikeBind.Text = _input.GetKeyFunctionButtonString(ContentKeyFunctions.UseItemInHand);
-        _strikeRow = new BoxContainer
-        {
-            MouseFilter = Control.MouseFilterMode.Ignore,
-            Orientation = BoxContainer.LayoutOrientation.Horizontal,
-            SeparationOverride = 8,
-            Modulate = Color.Transparent,
-            Children = { _strikeMeter, MakeKeycap() },
-        };
+        _centerBind = MakeLabel();
+        _footerBind = MakeLabel(contrast: true);
+        _centerBind.ClipText = false;
+        _footerBind.ClipText = false;
+        _centerKeycap = MakeKeycap(_centerBind);
+        _footerKeycap = MakeKeycap(_footerBind);
 
-        var strikeText = MakeLabel();
-        strikeText.ClipText = false;
-        strikeText.Text = Loc.GetString("float-fishing-strike-accepted");
-        _strikeCue = new BoxContainer
+        _strikeCue = new TextureRect
         {
-            Orientation = BoxContainer.LayoutOrientation.Horizontal,
+            Texture = FloatReelDial.Load(_resources, "strike_check.png"),
+            Stretch = TextureRect.StretchMode.Keep,
             HorizontalAlignment = Control.HAlignment.Center,
-            SeparationOverride = 6,
+            VerticalAlignment = Control.VAlignment.Center,
             MouseFilter = Control.MouseFilterMode.Ignore,
             Modulate = Color.Transparent,
-            Children =
-            {
-                new TextureRect
-                {
-                    Texture = FloatStrikeMeter.Load(_resources, "strike_check.png"),
-                    Stretch = TextureRect.StretchMode.KeepCentered,
-                    MouseFilter = Control.MouseFilterMode.Ignore,
-                },
-                strikeText,
-            },
+        };
+        var dialArea = new Control
+        {
+            MouseFilter = Control.MouseFilterMode.Ignore,
+            Children = { _dial, _centerKeycap, _percent, _strikeCue },
+        };
+        var footer = new Control
+        {
+            MouseFilter = Control.MouseFilterMode.Ignore,
+            Children = { _reading, _footerKeycap },
         };
 
-        // Keep both alternatives measured/arranged before a phase arrives mid-frame.
-        var heading = new Control
-        {
-            MouseFilter = Control.MouseFilterMode.Ignore,
-            Children = { _phase, _strikeCue },
-        };
-        var meter = new Control
-        {
-            MouseFilter = Control.MouseFilterMode.Ignore,
-            Children = { _tension, _strikeRow },
-        };
-        var body = new BoxContainer
-        {
-            MouseFilter = Control.MouseFilterMode.Ignore,
-            Orientation = BoxContainer.LayoutOrientation.Vertical,
-            SeparationOverride = 4,
-            Children = { heading, meter, _reading },
-        };
-        _panel = new PanelContainer
+        // The circular instrument and its alternatives occupy the same slots in all phases.
+        _panel = new BoxContainer
         {
             Visible = false,
-            MinWidth = 390,
+            MinWidth = 246,
             MouseFilter = Control.MouseFilterMode.Ignore,
-            PanelOverride = new StyleBoxFlat
-            {
-                BackgroundColor = Color.FromHex("#10242FF5"),
-                BorderColor = Color.FromHex("#72BFCC"),
-                BorderThickness = new Thickness(1),
-                ContentMarginLeftOverride = 12,
-                ContentMarginRightOverride = 12,
-                ContentMarginTopOverride = 8,
-                ContentMarginBottomOverride = 8,
-            },
-            Children = { body },
+            Orientation = BoxContainer.LayoutOrientation.Vertical,
+            SeparationOverride = 2,
+            Children = { _phase, dialArea, footer },
         };
         UIManager.PopupRoot.AddChild(_panel);
+        UpdateBinding();
         LayoutContainer.SetAnchorPreset(_panel, LayoutContainer.LayoutPreset.CenterBottom);
-        LayoutContainer.SetMarginLeft(_panel, -195);
-        LayoutContainer.SetMarginRight(_panel, 195);
+        LayoutContainer.SetMarginLeft(_panel, -123);
+        LayoutContainer.SetMarginRight(_panel, 123);
         LayoutContainer.SetGrowHorizontal(_panel, LayoutContainer.GrowDirection.Both);
         LayoutContainer.SetGrowVertical(_panel, LayoutContainer.GrowDirection.Begin);
         _bottomGap = -1;
@@ -140,6 +123,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
 
     public void OnStateExited(GameplayState state)
     {
+        _configuration.UnsubValueChanged(CVars.InterfaceTheme, OnThemeChanged);
         _panel?.Dispose();
         _panel = null;
         _shown = null;
@@ -168,11 +152,12 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
 
         _shown = null;
         _playedStrikeNonce = null;
-        _phase.Modulate = Color.White;
-        _strikeRow.Modulate = Color.Transparent;
-        _strikeCue.Modulate = Color.Transparent;
-        _tension.Modulate = Color.Transparent;
+        _dial.ShowIdle();
+        _centerKeycap.Modulate = Color.Transparent;
+        _footerKeycap.Modulate = Color.Transparent;
+        _percent.Modulate = Color.Transparent;
         _reading.Modulate = Color.Transparent;
+        _strikeCue.Modulate = Color.Transparent;
         var outcome = _fishing.LastOutcome;
         if (outcome != null && _previousOutcome != outcome)
         {
@@ -205,7 +190,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         if (_shown?.Nonce != view.Nonce || view.TensionPercent < 60)
             _warnedHigh = false;
 
-        var high = view.TensionPercent >= 73;
+        var high = view.TensionPercent >= FloatReelDial.HighTensionPercent;
         var low = view.TensionPercent <= 24;
         if (view.Phase == FloatPhase.Fight && high && !_warnedHigh)
         {
@@ -215,7 +200,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
 
         _shown = view;
         _previousOutcome = null;
-        _phase.Text = Loc.GetString(view.Phase switch
+        _phaseKey = view.Phase switch
         {
             FloatPhase.Cast => "float-fishing-casting",
             FloatPhase.Settled => "float-fishing-waiting",
@@ -224,46 +209,66 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             _ when high => "float-fishing-high-tension",
             _ when low => "float-fishing-low-tension",
             _ => "float-fishing-playing",
-        });
-        var nibble = view.Phase == FloatPhase.Nibble;
-        _tension.Modulate = nibble ? Color.Transparent : Color.White;
-        _reading.Modulate = nibble ? Color.Transparent : Color.White;
-        // Update the measured keycap in earlier states so the first bite frame needs no layout pass.
-        var binding = _input.GetKeyFunctionButtonString(ContentKeyFunctions.UseItemInHand);
-        if (_strikeBind.Text != binding)
-            _strikeBind.Text = binding;
+        };
+        _percent.Text = Loc.GetString("float-fishing-tension-short", ("tension", (int) view.TensionPercent));
+        _reading.Text = Loc.GetString("float-fishing-distance", ("distance", view.DistanceTenths / 10.0));
+        UpdateBinding();
+    }
 
-        if (!nibble)
-        {
-            _tension.Value = view.TensionPercent;
-            _reading.Text = Loc.GetString("float-fishing-readout", ("tension", (int) view.TensionPercent),
-                ("distance", view.DistanceTenths / 10.0));
-        }
+    private void OnThemeChanged(string selected)
+    {
+        var theme = !string.IsNullOrWhiteSpace(selected) &&
+            _prototypes.TryIndex<HudThemePrototype>(selected, out var known)
+            ? known.ID
+            : FloatReelDial.DefaultTheme;
+        _dial.SetTheme(theme);
+    }
+
+    private void UpdateBinding()
+    {
+        var binding = _input.GetKeyFunctionButtonString(ContentKeyFunctions.UseItemInHand);
+        if (_centerBind.Text == binding)
+            return;
+
+        _centerBind.Text = binding;
+        _footerBind.Text = binding;
+        // Keep the full native chord, but put wider bindings below the dial, clear of the track.
+        _centerBind.Measure(new Vector2(float.PositiveInfinity));
     }
 
     private void UpdateStrikeFeedback(FloatCycleViewEvent view, TimeSpan? acceptedAt)
     {
-        var timeLeft = acceptedAt is { } time && _timing.RealTime - time < StrikeCueDuration;
-        _phase.Modulate = timeLeft ? Color.Transparent : Color.White;
-        _strikeCue.Modulate = timeLeft ? Color.White : Color.Transparent;
-        if (timeLeft && _playedStrikeNonce != view.Nonce)
+        var cue = acceptedAt is { } time && _timing.RealTime - time < StrikeCueDuration;
+        var header = Loc.GetString(cue ? "float-fishing-strike-accepted" : _phaseKey);
+        if (_phase.Text != header)
+            _phase.Text = header;
+        if (cue && _playedStrikeNonce != view.Nonce)
         {
             _playedStrikeNonce = view.Nonce;
             PlayCue(StrikeSound);
         }
 
-        // Do not display a strike window after an accepted rod use while the next view is in flight.
-        _strikeRow.Modulate = view.Phase == FloatPhase.Nibble && acceptedAt == null &&
-            _strikeMeter.SetTiming(_timing.CurTime, view)
-            ? Color.White
-            : Color.Transparent;
+        var strike = view.Phase == FloatPhase.Nibble && acceptedAt == null &&
+            _dial.ShowStrike(_timing.CurTime, view);
+        var tension = view.Phase is FloatPhase.Strike or FloatPhase.Fight or FloatPhase.Ready;
+        if (tension)
+            _dial.ShowTension(view.TensionPercent);
+        else if (!strike)
+            _dial.ShowIdle();
+
+        var wideBinding = _centerBind.DesiredSize.X > 22f;
+        _centerKeycap.Modulate = strike && !wideBinding ? Color.White : Color.Transparent;
+        _footerKeycap.Modulate = strike && wideBinding ? Color.White : Color.Transparent;
+        _strikeCue.Modulate = cue ? Color.White : Color.Transparent;
+        _percent.Modulate = tension && !cue ? Color.White : Color.Transparent;
+        _reading.Modulate = tension ? Color.White : Color.Transparent;
     }
 
-    private PanelContainer MakeKeycap()
+    private PanelContainer MakeKeycap(Label label)
     {
         var art = new StyleBoxTexture
         {
-            Texture = FloatStrikeMeter.Load(_resources, "strike_keycap.png"),
+            Texture = FloatReelDial.Load(_resources, "strike_keycap.png"),
             ContentMarginLeftOverride = 7,
             ContentMarginRightOverride = 7,
             ContentMarginTopOverride = 1,
@@ -275,13 +280,15 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         {
             MinWidth = 24f,
             MinHeight = 18f,
+            HorizontalAlignment = Control.HAlignment.Center,
+            VerticalAlignment = Control.VAlignment.Center,
             MouseFilter = Control.MouseFilterMode.Ignore,
             PanelOverride = art,
-            Children = { _strikeBind },
+            Children = { label },
         };
     }
 
-    private void PlaceAboveHands(PanelContainer panel)
+    private void PlaceAboveHands(Control panel)
     {
         const float spacing = 10f;
         var gap = 78f;
@@ -307,9 +314,19 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         LayoutContainer.SetMarginBottom(panel, -gap);
     }
 
-    private static Label MakeLabel()
+    private static Label MakeLabel(string? key = null, bool contrast = false)
     {
-        return new Label { MouseFilter = Control.MouseFilterMode.Ignore, Align = Label.AlignMode.Center, ClipText = true };
+        return new Label
+        {
+            Text = key == null ? string.Empty : Loc.GetString(key),
+            MouseFilter = Control.MouseFilterMode.Ignore,
+            Align = Label.AlignMode.Center,
+            ClipText = true,
+            FontColorOverride = Color.FromHex("#F8EBD6"),
+            // Outline only glyphs: no empty panel or shape is drawn behind the reel.
+            OutlineThicknessOverride = contrast ? 1.35f : null,
+            OutlineColorOverride = contrast ? Color.FromHex("#14181B") : null,
+        };
     }
 
     private void PlayCue(SoundSpecifier sound)

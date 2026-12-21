@@ -8,6 +8,8 @@ public static class FloatStrikeTiming
     private const float NearEdge = 0.08f;
     private const float FarEdge = 0.92f;
     private const double MarkerTravel = 1.85;
+    private const double ZonePeriodSeconds = 4.8;
+    private const float ZoneAmplitude = 0.064f;
 
     public static readonly TimeSpan NibbleDuration = TimeSpan.FromSeconds(5.55);
 
@@ -42,6 +44,17 @@ public static class FloatStrikeTiming
         var movingRight = travel < 1;
         var fraction = movingRight ? travel : 2 - travel;
         return (NearEdge + (FarEdge - NearEdge) * (float) fraction, movingRight);
+    }
+
+    /// <summary>
+    /// Samples both bounds of the moving target on an absolute clock, independent of fish pace.
+    /// </summary>
+    public static (float Min, float Max) SampleZone(TimeSpan now, TimeSpan nibbleStartedAt,
+        float baseMin, float baseMax)
+    {
+        var elapsed = Math.Max(0, (now - nibbleStartedAt).TotalSeconds);
+        var offset = ZoneAmplitude * (float) Math.Sin(Math.Tau * elapsed / ZonePeriodSeconds);
+        return (baseMin + offset, baseMax + offset);
     }
 
     /// <summary>

@@ -483,8 +483,10 @@ public sealed partial class FloatCycleSystem : EntitySystem
         if (session.Phase == FloatPhase.Nibble)
         {
             var (position, _) = FloatStrikeTiming.Sample(now, session.NibbleStartedAt, session.NibbleEndsAt);
+            var (min, max) = FloatStrikeTiming.SampleZone(now, session.NibbleStartedAt,
+                session.StrikeZoneMin, session.StrikeZoneMax);
             if (now >= session.NibbleEndsAt ||
-                !FloatStrikeTiming.IsInside(position, session.StrikeZoneMin, session.StrikeZoneMax) ||
+                !FloatStrikeTiming.IsInside(position, min, max) ||
                 !StillValid(session, out _))
             {
                 return;
