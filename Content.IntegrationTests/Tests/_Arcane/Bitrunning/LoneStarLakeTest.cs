@@ -9,8 +9,11 @@ using Content.Arcane.Shared.Fishing;
 using Content.Goobstation.Shared.Fishing.Components;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Atmos.EntitySystems;
+using Content.Server.Power.Components;
+using Content.Server.Power.EntitySystems;
 using Content.Shared.Atmos;
 using Content.Shared.Gravity;
+using Content.Shared.Light.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -49,12 +52,32 @@ public sealed class LoneStarLakeTest : GameTest
                 var grid = connection.DomainGridUid!.Value;
                 Assert.That(connection.SpawnCoordinates, Is.EqualTo(At(grid, 10.5f, 21.5f)));
                 Assert.That(connection.ExitCoordinates, Is.EqualTo(At(grid, 10.5f, 23.5f)));
-                Assert.That(connection.CacheCoordinates, Is.EqualTo(At(grid, 12.5f, 22.5f)));
+                Assert.That(connection.CacheCoordinates, Is.EqualTo(At(grid, 5.5f, 19.5f)));
                 Assert.That(connection.HasExplicitCacheMarker, Is.True);
+
+                var deliveries = SEntMan.AllEntityQueryEnumerator<BitrunningObjectiveDeliveryPointComponent, TransformComponent>();
+                var deliveryPositions = new List<EntityCoordinates>();
+                while (deliveries.MoveNext(out _, out _, out var delivery))
+                {
+                    if (delivery.GridUid == grid)
+                        deliveryPositions.Add(delivery.Coordinates);
+                }
+                Assert.That(deliveryPositions, Is.EquivalentTo(new[] { At(grid, 5.5f, 21.5f), At(grid, 6.5f, 21.5f) }));
+
+                quantum.AddObjectiveProgress(server, 5);
+                Assert.That(connection.ObjectiveCompleted, Is.True);
+                var entities = SEntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
+                var rewards = new List<EntityCoordinates>();
+                while (entities.MoveNext(out _, out var metadata, out var entity))
+                {
+                    if (entity.GridUid == grid && metadata.EntityPrototype?.ID == connection.CompletionRewardCachePrototype.Id)
+                        rewards.Add(entity.Coordinates);
+                }
+                Assert.That(rewards, Is.EqualTo(new[] { At(grid, 5.5f, 19.5f) }));
 
                 var atmos = SEntMan.System<AtmosphereSystem>();
                 Assert.That(SComp<GravityComponent>(grid).Enabled, Is.True);
-                foreach (var tile in new[] { (10.5f, 21.5f), (10.5f, 13.5f), (28.5f, 13.5f), (10.5f, 23.5f) })
+                foreach (var tile in new[] { (10.5f, 21.5f), (10.5f, 13.5f), (28.5f, 13.5f), (6.5f, 18.5f), (8.5f, 20.5f), (5.5f, 19.5f), (10.5f, 23.5f) })
                 {
                     var air = atmos.GetTileMixture(Probe(tile.Item1, tile.Item2));
                     Assert.That(air, Is.Not.Null);
@@ -132,6 +155,67 @@ public sealed class LoneStarLakeTest : GameTest
                 quantum.StopDomain((server, connection), immediate: true);
             }
         });
+    }
+
+    [Test]
+    public async Task DebugApcPowersBothCabinLightsAfterColdBoot()
+    {
+        await Pair.CreateTestMap();
+        var quantum = SEntMan.System<QuantumServerSystem>();
+        EntityUid server = default;
+        QuantumServerComponent? connection = null;
+
+        try
+        {
+            await Server.WaitAssertion(() =>
+            {
+                server = SSpawnAtPosition(null, TestMap!.GridCoords);
+                connection = SEntMan.AddComponent<QuantumServerComponent>(server);
+                Assert.That(quantum.TryColdBoot(server, LoneStar.Id), Is.True);
+            });
+            await Pair.RunTicksSync(180);
+
+            await Server.WaitAssertion(() =>
+            {
+                var grid = connection!.DomainGridUid!.Value;
+                var power = SEntMan.System<PowerReceiverSystem>();
+                ApcPowerProviderComponent? provider = null;
+                var providers = SEntMan.AllEntityQueryEnumerator<ApcPowerProviderComponent, TransformComponent, MetaDataComponent>();
+                while (providers.MoveNext(out _, out var candidate, out var xform, out var metadata))
+                {
+                    if (xform.GridUid != grid || metadata.EntityPrototype?.ID != "DebugAPCRecharging")
+                        continue;
+
+                    Assert.That(provider, Is.Null);
+                    Assert.That(xform.Coordinates, Is.EqualTo(At(grid, 6.5f, 26.5f)));
+                    provider = candidate;
+                }
+                Assert.That(provider?.Net, Is.Not.Null);
+
+                var lamps = SEntMan.AllEntityQueryEnumerator<PoweredLightComponent, TransformComponent>();
+                var lampPositions = new List<EntityCoordinates>();
+                while (lamps.MoveNext(out var uid, out var lamp, out var xform))
+                {
+                    if (xform.GridUid != grid)
+                        continue;
+
+                    var receiver = SComp<ApcPowerReceiverComponent>(uid);
+                    Assert.That(receiver.NeedsPower, Is.True);
+                    Assert.That(receiver.Provider?.Net, Is.SameAs(provider!.Net));
+                    Assert.That(receiver.PowerReceived, Is.GreaterThan(0));
+                    Assert.That(power.IsPowered(uid, receiver), Is.True);
+                    Assert.That(lamp.CurrentLit, Is.True);
+                    lampPositions.Add(xform.Coordinates);
+                }
+
+                Assert.That(lampPositions, Is.EquivalentTo(new[] { At(grid, 5.5f, 21.5f), At(grid, 6.5f, 21.5f) }));
+            });
+        }
+        finally
+        {
+            if (connection is not null)
+                await Server.WaitPost(() => quantum.StopDomain((server, connection), immediate: true));
+        }
     }
 
     private static EntityCoordinates At(EntityUid grid, float x, float y) => new(grid, new Vector2(x, y));
