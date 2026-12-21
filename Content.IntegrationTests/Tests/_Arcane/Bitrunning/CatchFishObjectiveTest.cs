@@ -58,6 +58,10 @@ public sealed class CatchFishObjectiveTest : GameTest
                 Assert.That(objective.ObjectivePoints, Is.EqualTo(4));
                 Assert.That(objective.ObjectiveCompleted, Is.False);
 
+                CatchFish(avatar, coordinates, "ScrapBucket");
+                Assert.That(objective.ObjectivePoints, Is.EqualTo(4), "Fishing scrap is not a fish.");
+                Assert.That(objective.ObjectiveCompleted, Is.False);
+
                 CatchFish(avatar, coordinates);
 
                 Assert.That(objective.ObjectivePoints, Is.EqualTo(5));
@@ -76,9 +80,9 @@ public sealed class CatchFishObjectiveTest : GameTest
         });
     }
 
-    private void CatchFish(EntityUid fisher, EntityCoordinates coordinates)
+    private void CatchFish(EntityUid fisher, EntityCoordinates coordinates, string prototype = "FishBass")
     {
-        var fish = SSpawnAtPosition("FishBass", coordinates);
+        var fish = SSpawnAtPosition(prototype, coordinates);
         var ev = new FishCaughtEvent(fish, fisher);
         SEntMan.EventBus.RaiseLocalEvent(fish, ref ev);
     }

@@ -1402,7 +1402,7 @@ entities:
     - type: Transform
       pos: 8.717941,-2.4002705
       parent: 1
-- proto: ArcaneFishingZone
+- proto: ArcaneBreezeBayFishingZone
   entities:
   - uid: 3
     components:

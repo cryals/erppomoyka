@@ -5,6 +5,7 @@ using Content.Shared.Throwing;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics.Components;
+using Robust.Shared.Timing;
 
 namespace Content.Arcane.Server.Fishing;
 
@@ -14,9 +15,11 @@ namespace Content.Arcane.Server.Fishing;
 public sealed partial class FishingZoneSystem : EntitySystem
 {
     private const float SettledSpeedSquared = 0.01f;
+    private static readonly TimeSpan SettlementTimeout = TimeSpan.FromSeconds(8);
 
     [Dependency] private SharedFishingSystem _fishing = default!;
     [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     public override void Initialize()
@@ -29,9 +32,16 @@ public sealed partial class FishingZoneSystem : EntitySystem
     {
         base.Update(frameTime);
 
+        var now = _timing.CurTime;
         var pending = EntityQueryEnumerator<PendingFishingZoneLandingComponent, FishingLureComponent, PhysicsComponent>();
         while (pending.MoveNext(out var uid, out var landing, out var lure, out var body))
         {
+            if (now >= landing.ExpiresAt)
+            {
+                RemCompDeferred(uid, landing);
+                continue;
+            }
+
             if (HasComp<ThrownItemComponent>(uid) || !IsSettled(body))
                 continue;
 
@@ -53,7 +63,7 @@ public sealed partial class FishingZoneSystem : EntitySystem
         // Stopping a throw ends its airborne phase, but the object can still slide on the ground.
         if (!IsSettled(body))
         {
-            EnsureComp<PendingFishingZoneLandingComponent>(lure);
+            EnsureComp<PendingFishingZoneLandingComponent>(lure).ExpiresAt = _timing.CurTime + SettlementTimeout;
             return;
         }
 

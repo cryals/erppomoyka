@@ -19,8 +19,9 @@ namespace Content.IntegrationTests.Tests._Arcane.Fishing;
 [TestOf(typeof(FishingZoneSystem))]
 public sealed class FishingZoneTest : GameTest
 {
-    [Test]
-    public async Task SettledFloatUsesTheBreezeBayZone()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task SettledFloatUsesTheBreezeBayZoneUnlessTheWaitExpired(bool expired)
     {
         await Pair.CreateTestMap();
 
@@ -79,10 +80,19 @@ public sealed class FishingZoneTest : GameTest
                 SEntMan.System<ThrownItemSystem>().StopThrow(lure, thrown);
                 Assert.That(SEntMan.HasComponent<ActiveFishingRodComponent>(rod), Is.False,
                     "A sliding float has not settled.");
-                Assert.That(SEntMan.HasComponent<PendingFishingZoneLandingComponent>(lure), Is.True);
+                var pending = SComp<PendingFishingZoneLandingComponent>(lure);
+                Assert.That(pending.ExpiresAt, Is.GreaterThan(SGameTiming.CurTime));
+                if (expired)
+                    pending.ExpiresAt = SGameTiming.CurTime;
 
                 physics.SetLinearVelocity(lure, Vector2.Zero);
                 zones.Update(0f);
+                if (expired)
+                {
+                    Assert.That(SEntMan.HasComponent<ActiveFishingRodComponent>(rod), Is.False);
+                    return;
+                }
+
                 var active = SComp<ActiveFishingRodComponent>(rod);
                 Assert.That(active.Fish, Is.Not.Null);
                 Assert.That(active.FishingStartTime, Is.Not.Null);

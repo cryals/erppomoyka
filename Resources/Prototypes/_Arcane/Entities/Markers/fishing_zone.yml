@@ -1,6 +1,7 @@
 - type: entity
   parent: MarkerBase
   id: ArcaneFishingZone
+  abstract: true
   name: fishing zone
   description: A fishing area for a settled float on designated water.
   components:
@@ -8,9 +9,14 @@
     layers:
     - state: blue
   - type: FishingZone
+
+- type: entity
+  parent: ArcaneFishingZone
+  id: ArcaneBreezeBayFishingZone
+  components:
   - type: FishingSpot
     fishList: !type:NestedSelector
-      tableId: WaterFishingLootTable
+      tableId: ArcaneBreezeBayFishTable
     fishDefaultTimer: 20.0
     fishTimerVariety: 15.0
 
@@ -20,3 +26,14 @@
   components:
   - type: FishingSpot
     zoneWater: true
+
+
+- type: entityTable
+  id: ArcaneBreezeBayFishTable
+  table: !type:GroupSelector
+    children:
+    - id: FishBass
+    - id: FishBlueFintuna
+    - id: FishCat
+    - id: FishSilver
+    - id: FishTropical

@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Trauma.Common.Effects;
+using Content.Goobstation.Shared.Fishing.Components;
 using Content.Goobstation.Shared.Fishing.Events;
 using Content.Arcane.Shared.Bitrunning;
 using Content.Arcane.Shared.Bitrunning.Components;
@@ -202,7 +203,9 @@ public sealed partial class BitrunningObjectiveSystem : EntitySystem
 
     private void OnFishCaught(Entity<TransformComponent> fish, ref FishCaughtEvent args)
     {
-        if (!TryComp<AvatarConnectionComponent>(args.User, out var connection)
+        if (fish.Owner != args.Fish
+            || !HasComp<FishComponent>(fish)
+            || !TryComp<AvatarConnectionComponent>(args.User, out var connection)
             || connection.Disconnecting
             || connection.Server is not { } serverUid
             || !TryComp<QuantumServerComponent>(serverUid, out var server)
