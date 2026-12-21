@@ -29,6 +29,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
     private static readonly TimeSpan InputLease = TimeSpan.FromMilliseconds(600);
     private static readonly TimeSpan InputInterval = TimeSpan.FromMilliseconds(160);
     private static readonly TimeSpan ViewInterval = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan ViewHeartbeat = TimeSpan.FromSeconds(1);
     private const float LandingDistance = 3f;
     private const float ReelSpeed = 1.7f;
 
@@ -288,7 +289,16 @@ public sealed partial class FloatCycleSystem : EntitySystem
 
         var now = _timing.CurTime;
         if (now < session.NextInput)
+        {
+            // A reversal must not leave the previous direction running while the rate limit is closed.
+            if (message.Intent == FloatIntent.Pull && session.Intent == FloatIntent.Release ||
+                message.Intent == FloatIntent.Release && session.Intent == FloatIntent.Pull)
+            {
+                TryIntent(actor, message.Nonce, FloatIntent.Neutral);
+            }
+
             return;
+        }
 
         session.NextInput = now + InputInterval;
         TryIntent(actor, message.Nonce, message.Intent);
@@ -340,7 +350,8 @@ public sealed partial class FloatCycleSystem : EntitySystem
         var tension = (byte) Math.Clamp((int) MathF.Round(session.Tension * 100f), 0, 100);
         var tenths = (ushort) Math.Clamp((int) MathF.Round(distance * 10f), 0, ushort.MaxValue);
         if (session.LastViewPhase == session.Phase &&
-            (now < session.NextView || session.LastTension == tension && session.LastDistance == tenths))
+            (now < session.NextView ||
+             session.LastTension == tension && session.LastDistance == tenths && now < session.LastViewAt + ViewHeartbeat))
         {
             return;
         }
@@ -348,6 +359,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
         session.LastViewPhase = session.Phase;
         session.LastTension = tension;
         session.LastDistance = tenths;
+        session.LastViewAt = now;
         session.NextView = now + ViewInterval;
         RaiseNetworkEvent(new FloatCycleViewEvent(session.Nonce, GetNetEntity(session.Actor), GetNetEntity(session.Rod),
             session.Phase, tension, tenths), session.Plan.Player.Channel);
@@ -505,6 +517,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
         public TimeSpan IntentUntil;
         public TimeSpan LastStep;
         public TimeSpan NextInput;
+        public TimeSpan LastViewAt;
         public TimeSpan NextView;
         public FloatPhase? LastViewPhase;
         public byte LastTension;

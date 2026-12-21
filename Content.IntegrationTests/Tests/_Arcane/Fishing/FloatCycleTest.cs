@@ -338,31 +338,83 @@ public sealed class FloatCycleTest : GameTest
             await Server.WaitAssertion(() => Cast(_target));
             await WaitFor(FloatPhase.Nibble);
             await Pair.RunTicksSync(6);
+            var first = await ReadClientBite();
 
-            uint nonce = 0;
-            await Client.WaitAssertion(() =>
+            await Server.WaitAssertion(() =>
             {
-                var system = CEntMan.System<FloatCycleClientSystem>();
-                Assert.That(system.CurrentView, Is.Not.Null);
-                var view = system.CurrentView!;
-                Assert.That(view.Phase, Is.EqualTo(FloatPhase.Nibble));
-                Assert.That(view.TensionPercent, Is.EqualTo(35));
-                Assert.That(view.DistanceTenths, Is.GreaterThan(0));
-                nonce = view.Nonce;
-                CEntMan.EntityNetManager.SendSystemNetworkMessage(new FloatCycleInputEvent(nonce + 1, FloatIntent.Strike));
+                var cancel = new PullFishingLureActionEvent { Performer = _actor };
+                SEntMan.EventBus.RaiseLocalEvent(_rod, cancel);
+                Assert.That(Cycle.GetState(_actor), Is.Null);
             });
 
             await Pair.RunTicksSync(6);
+            await Client.WaitAssertion(() =>
+            {
+                var system = CEntMan.System<FloatCycleClientSystem>();
+                Assert.That(system.CurrentView, Is.Null);
+                Assert.That(system.LastOutcome, Is.EqualTo(FloatOutcome.Cancelled));
+            });
+
+            await Server.WaitAssertion(() => Cast(_target));
+            await WaitFor(FloatPhase.Nibble);
+            await Pair.RunTicksSync(6);
+            var second = await ReadClientBite();
+            Assert.That(second, Is.Not.EqualTo(first));
+
+            await Client.WaitPost(() => SendClientInput(first, FloatIntent.Strike));
+            await Pair.RunTicksSync(6);
             await Server.WaitAssertion(() => Assert.That(Cycle.GetState(_actor)?.Phase, Is.EqualTo(FloatPhase.Nibble)));
-            await Client.WaitPost(() => CEntMan.EntityNetManager.SendSystemNetworkMessage(
-                new FloatCycleInputEvent(nonce, FloatIntent.Strike)));
+            await Client.WaitPost(() => SendClientInput(second, FloatIntent.Strike));
             await WaitFor(FloatPhase.Fight);
-            await Server.WaitAssertion(() => Assert.That(Rewards(), Is.Empty));
+
+            // Two packets in the same rate window cannot move the float in the older direction.
+            await Pair.RunTicksSync(16);
+            var lineBefore = 0f;
+            var tensionBefore = 0f;
+            await Server.WaitAssertion(() =>
+            {
+                var state = Cycle.GetState(_actor)!.Value;
+                lineBefore = state.ReelRemaining;
+                tensionBefore = state.Tension;
+            });
+            await Client.WaitPost(() =>
+            {
+                SendClientInput(second, FloatIntent.Pull);
+                SendClientInput(second, FloatIntent.Release);
+            });
+            await Pair.RunTicksSync(12);
+            await Server.WaitAssertion(() =>
+            {
+                var state = Cycle.GetState(_actor)!.Value;
+                Assert.That(state.ReelRemaining, Is.EqualTo(lineBefore));
+                Assert.That(state.Tension, Is.LessThan(tensionBefore));
+                Assert.That(Rewards(), Is.Empty);
+            });
         }
         finally
         {
             await Cleanup();
         }
+    }
+
+    private async Task<uint> ReadClientBite()
+    {
+        uint nonce = 0;
+        await Client.WaitAssertion(() =>
+        {
+            var view = CEntMan.System<FloatCycleClientSystem>().CurrentView;
+            Assert.That(view, Is.Not.Null);
+            Assert.That(view!.Phase, Is.EqualTo(FloatPhase.Nibble));
+            Assert.That(view.TensionPercent, Is.EqualTo(35));
+            Assert.That(view.DistanceTenths, Is.GreaterThan(0));
+            nonce = view.Nonce;
+        });
+        return nonce;
+    }
+
+    private void SendClientInput(uint nonce, FloatIntent intent)
+    {
+        CEntMan.EntityNetManager.SendSystemNetworkMessage(new FloatCycleInputEvent(nonce, intent));
     }
 
     private FloatCycleSystem Cycle => SEntMan.System<FloatCycleSystem>();
