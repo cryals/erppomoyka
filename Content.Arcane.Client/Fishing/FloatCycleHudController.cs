@@ -53,18 +53,21 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     public void OnStateEntered(GameplayState state)
     {
         _phase = MakeLabel();
+        _phase.Text = Loc.GetString("float-fishing-casting");
         _reading = MakeLabel();
+        _reading.Text = Loc.GetString("float-fishing-readout", ("tension", 0), ("distance", 0f));
         _tension = new FloatTensionMeter(_resources);
 
         _strikeMeter = new FloatStrikeMeter(_resources);
         _strikeBind = MakeLabel();
         _strikeBind.ClipText = false;
+        _strikeBind.Text = _input.GetKeyFunctionButtonString(ContentKeyFunctions.UseItemInHand);
         _strikeRow = new BoxContainer
         {
             MouseFilter = Control.MouseFilterMode.Ignore,
             Orientation = BoxContainer.LayoutOrientation.Horizontal,
             SeparationOverride = 8,
-            Visible = false,
+            Modulate = Color.Transparent,
             Children = { _strikeMeter, MakeKeycap() },
         };
 
@@ -77,7 +80,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             HorizontalAlignment = Control.HAlignment.Center,
             SeparationOverride = 6,
             MouseFilter = Control.MouseFilterMode.Ignore,
-            Visible = false,
+            Modulate = Color.Transparent,
             Children =
             {
                 new TextureRect
@@ -90,12 +93,23 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             },
         };
 
+        // Keep both alternatives measured/arranged before a phase arrives mid-frame.
+        var heading = new Control
+        {
+            MouseFilter = Control.MouseFilterMode.Ignore,
+            Children = { _phase, _strikeCue },
+        };
+        var meter = new Control
+        {
+            MouseFilter = Control.MouseFilterMode.Ignore,
+            Children = { _tension, _strikeRow },
+        };
         var body = new BoxContainer
         {
             MouseFilter = Control.MouseFilterMode.Ignore,
             Orientation = BoxContainer.LayoutOrientation.Vertical,
             SeparationOverride = 4,
-            Children = { _phase, _strikeCue, _strikeRow, _tension, _reading },
+            Children = { heading, meter, _reading },
         };
         _panel = new PanelContainer
         {
@@ -154,9 +168,11 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
 
         _shown = null;
         _playedStrikeNonce = null;
-        _phase.Visible = true;
-        _strikeRow.Visible = false;
-        _strikeCue.Visible = false;
+        _phase.Modulate = Color.White;
+        _strikeRow.Modulate = Color.Transparent;
+        _strikeCue.Modulate = Color.Transparent;
+        _tension.Modulate = Color.Transparent;
+        _reading.Modulate = Color.Transparent;
         var outcome = _fishing.LastOutcome;
         if (outcome != null && _previousOutcome != outcome)
         {
@@ -169,8 +185,6 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
                 FloatOutcome.Escaped => "float-fishing-escaped",
                 _ => "float-fishing-cancelled",
             });
-            _tension.Visible = false;
-            _reading.Visible = false;
             if (outcome is FloatOutcome.Escaped or FloatOutcome.MissedBite)
                 PlayCue(LostSound);
         }
@@ -212,13 +226,14 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             _ => "float-fishing-playing",
         });
         var nibble = view.Phase == FloatPhase.Nibble;
-        _tension.Visible = !nibble;
-        _reading.Visible = !nibble;
-        if (nibble)
-        {
-            _strikeBind.Text = _input.GetKeyFunctionButtonString(ContentKeyFunctions.UseItemInHand);
-        }
-        else
+        _tension.Modulate = nibble ? Color.Transparent : Color.White;
+        _reading.Modulate = nibble ? Color.Transparent : Color.White;
+        // Update the measured keycap in earlier states so the first bite frame needs no layout pass.
+        var binding = _input.GetKeyFunctionButtonString(ContentKeyFunctions.UseItemInHand);
+        if (_strikeBind.Text != binding)
+            _strikeBind.Text = binding;
+
+        if (!nibble)
         {
             _tension.Value = view.TensionPercent;
             _reading.Text = Loc.GetString("float-fishing-readout", ("tension", (int) view.TensionPercent),
@@ -229,8 +244,8 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     private void UpdateStrikeFeedback(FloatCycleViewEvent view, TimeSpan? acceptedAt)
     {
         var timeLeft = acceptedAt is { } time && _timing.RealTime - time < StrikeCueDuration;
-        _phase.Visible = !timeLeft;
-        _strikeCue.Visible = timeLeft;
+        _phase.Modulate = timeLeft ? Color.Transparent : Color.White;
+        _strikeCue.Modulate = timeLeft ? Color.White : Color.Transparent;
         if (timeLeft && _playedStrikeNonce != view.Nonce)
         {
             _playedStrikeNonce = view.Nonce;
@@ -238,8 +253,10 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         }
 
         // Do not display a strike window after an accepted rod use while the next view is in flight.
-        _strikeRow.Visible = view.Phase == FloatPhase.Nibble && acceptedAt == null &&
-            _strikeMeter.SetTiming(_timing.CurTime, view);
+        _strikeRow.Modulate = view.Phase == FloatPhase.Nibble && acceptedAt == null &&
+            _strikeMeter.SetTiming(_timing.CurTime, view)
+            ? Color.White
+            : Color.Transparent;
     }
 
     private PanelContainer MakeKeycap()

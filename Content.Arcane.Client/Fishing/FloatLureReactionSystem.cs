@@ -52,7 +52,7 @@ public sealed partial class FloatLureReactionSystem : EntitySystem
             _nonce = view.Nonce;
         }
 
-        var now = _timing.CurTime;
+        var now = _timing.RealTime;
         if (view.Phase == FloatPhase.Nibble)
             _dipAt ??= now;
 
