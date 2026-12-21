@@ -28,6 +28,7 @@ public sealed class JointVisualsOverlay : Overlay
         var xformSystem = _entManager.System<SharedTransformSystem>();
         var joints = _entManager.EntityQueryEnumerator<JointVisualsComponent, TransformComponent>();
         var xformQuery = _entManager.GetEntityQuery<TransformComponent>();
+        var renderOffsets = _entManager.GetEntityQuery<JointVisualsRenderOffsetComponent>(); // Arcane
 
         args.DrawingHandle.SetTransform(Matrix3x2.Identity);
 
@@ -57,6 +58,13 @@ public sealed class JointVisualsOverlay : Overlay
             coordsB = coordsB.Offset(rotB.RotateVec(visuals.OffsetB));
 
             var posA = xformSystem.ToMapCoordinates(coordsA).Position;
+            // Arcane-Start: Use the viewport's actual rotation, exactly as NoRotation sprites do.
+            if (renderOffsets.TryGetComponent(xform.Owner, out var renderOffset))
+            {
+                var eyeRotation = args.Viewport.Eye?.Rotation ?? default;
+                posA += (-eyeRotation).RotateVec(renderOffset.SpriteDisplacement);
+            }
+            // Arcane-End
             var posB = xformSystem.ToMapCoordinates(coordsB).Position;
             var diff = posB - posA;
             var length = diff.Length();

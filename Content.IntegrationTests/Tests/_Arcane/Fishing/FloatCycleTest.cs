@@ -55,6 +55,27 @@ public sealed class FloatCycleTest : GameTest
     fishTimerVariety: 0
 
 - type: entity
+  id: TestExternalFloatRareWater
+  parent: TestExternalFloatWater
+  components:
+  - type: FishingSpot
+    fishList: !type:NestedSelector
+      tableId: TestExternalFloatRareReward
+
+- type: entity
+  id: TestExternalFloatRareFish
+  parent: FishBass
+  components:
+  - type: FloatStrikeFish
+    rarity: Rare
+
+- type: entityTable
+  id: TestExternalFloatRareReward
+  table: !type:GroupSelector
+    children:
+    - id: TestExternalFloatRareFish
+
+- type: entity
   id: TestExternalFloatBass
   parent: FishBass
   components:
@@ -442,7 +463,38 @@ public sealed class FloatCycleTest : GameTest
         }
     }
 
-    private async Task<uint> ReadClientBite()
+    [TestCase(false, 5550)]
+    [TestCase(true, 5250)]
+    public async Task SelectedFishPaceIsAuthoritativeWithoutChangingTheTarget(bool rare, int expectedMilliseconds)
+    {
+        await Pair.CreateTestMap();
+        try
+        {
+            await Arrange(rareReward: rare);
+            await Server.WaitAssertion(() => Cast(_target));
+            await WaitFor(FloatPhase.Nibble);
+            var expected = TimeSpan.FromMilliseconds(expectedMilliseconds);
+            await Server.WaitAssertion(() =>
+            {
+                var state = Cycle.GetState(_actor)!.Value;
+                Assert.That(state.NibbleEndsAt - state.NibbleStartedAt, Is.EqualTo(expected));
+                Assert.That(state.StrikeZoneMin, Is.EqualTo(0.325f));
+                Assert.That(state.StrikeZoneMax, Is.EqualTo(0.675f));
+            });
+
+            await Pair.RunTicksSync(6);
+            await ReadClientBite(expected);
+            await WaitForStrikeWindow();
+            await Server.WaitAssertion(() => Hands.TryUseItemInHand(_actor));
+            await WaitFor(FloatPhase.Fight);
+        }
+        finally
+        {
+            await Cleanup();
+        }
+    }
+
+    private async Task<uint> ReadClientBite(TimeSpan? expectedDuration = null)
     {
         uint nonce = 0;
         await Client.WaitAssertion(() =>
@@ -452,7 +504,8 @@ public sealed class FloatCycleTest : GameTest
             Assert.That(view!.Phase, Is.EqualTo(FloatPhase.Nibble));
             Assert.That(view.TensionPercent, Is.EqualTo(35));
             Assert.That(view.DistanceTenths, Is.GreaterThan(0));
-            Assert.That(view.NibbleEndsAt - view.NibbleStartedAt, Is.EqualTo(FloatStrikeTiming.NibbleDuration));
+            Assert.That(view.NibbleEndsAt - view.NibbleStartedAt,
+                Is.EqualTo(expectedDuration ?? FloatStrikeTiming.NibbleDuration));
             Assert.That(view.StrikeZoneMin, Is.LessThan(0.5f));
             Assert.That(view.StrikeZoneMax, Is.GreaterThan(0.5f));
             nonce = view.Nonce;
@@ -468,7 +521,7 @@ public sealed class FloatCycleTest : GameTest
     private FloatCycleSystem Cycle => SEntMan.System<FloatCycleSystem>();
     private SharedHandsSystem Hands => SEntMan.System<SharedHandsSystem>();
 
-    private Task Arrange(bool longCast = false)
+    private Task Arrange(bool longCast = false, bool rareReward = false)
     {
         return Server.WaitAssertion(() =>
         {
@@ -492,7 +545,8 @@ public sealed class FloatCycleTest : GameTest
                 }
                 Assert.That(old, Is.Not.Null);
                 SEntMan.DeleteEntity(old!.Value);
-                SSpawnAtPosition("TestExternalFloatWater", new EntityCoordinates(grid, new Vector2(x + 0.5f, 11.5f)));
+                SSpawnAtPosition(rareReward ? "TestExternalFloatRareWater" : "TestExternalFloatWater",
+                    new EntityCoordinates(grid, new Vector2(x + 0.5f, 11.5f)));
             }
             var origin = new EntityCoordinates(grid, new Vector2(longCast ? 7.5f : 10.5f, 11.5f));
             _actor = SSpawnAtPosition("MobHuman", origin);

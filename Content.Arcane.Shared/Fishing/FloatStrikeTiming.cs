@@ -7,9 +7,24 @@ public static class FloatStrikeTiming
 {
     private const float NearEdge = 0.08f;
     private const float FarEdge = 0.92f;
-    private const double LegSeconds = 3.0;
+    private const double MarkerTravel = 1.85;
 
     public static readonly TimeSpan NibbleDuration = TimeSpan.FromSeconds(5.55);
+
+    /// <summary>
+    /// Gets the duration for two strikes at the same target width, with unconfigured fish using the original pace.
+    /// </summary>
+    public static TimeSpan DurationFor(FloatStrikeRarity rarity)
+    {
+        return rarity switch
+        {
+            FloatStrikeRarity.Rare => TimeSpan.FromMilliseconds(5250),
+            FloatStrikeRarity.Epic => TimeSpan.FromMilliseconds(4950),
+            FloatStrikeRarity.Mythic => TimeSpan.FromMilliseconds(4650),
+            FloatStrikeRarity.Legendary => TimeSpan.FromMilliseconds(4350),
+            _ => NibbleDuration,
+        };
+    }
 
     /// <summary>
     /// Samples the outbound and return legs on the synchronized simulation clock.
@@ -17,10 +32,15 @@ public static class FloatStrikeTiming
     public static (float Position, bool MovingRight) Sample(TimeSpan now, TimeSpan nibbleStartedAt,
         TimeSpan nibbleEndsAt)
     {
-        var duration = Math.Max(0, (nibbleEndsAt - nibbleStartedAt).TotalSeconds);
-        var elapsed = Math.Clamp((now - nibbleStartedAt).TotalSeconds, 0, Math.Min(duration, 2 * LegSeconds));
-        var movingRight = elapsed < LegSeconds;
-        var fraction = movingRight ? elapsed / LegSeconds : (2 * LegSeconds - elapsed) / LegSeconds;
+        var duration = (nibbleEndsAt - nibbleStartedAt).Ticks;
+        if (duration <= 0)
+            return (NearEdge, true);
+
+        // Preserve the original travel (5.55 seconds / 3 seconds per leg) at every pace.
+        var elapsed = (now - nibbleStartedAt).Ticks;
+        var travel = Math.Clamp((double) elapsed / duration, 0, 1) * MarkerTravel;
+        var movingRight = travel < 1;
+        var fraction = movingRight ? travel : 2 - travel;
         return (NearEdge + (FarEdge - NearEdge) * (float) fraction, movingRight);
     }
 

@@ -221,6 +221,9 @@ public sealed partial class FloatCycleSystem : EntitySystem
         RemComp<ItemComponent>(lure);
         RemComp<PullableComponent>(lure);
         session.Fish = fish.Current;
+        session.NibbleDuration = prototype.TryComp<FloatStrikeFishComponent>(out var strikeFish, Factory)
+            ? FloatStrikeTiming.DurationFor(strikeFish.Rarity)
+            : FloatStrikeTiming.NibbleDuration;
         session.ReelRemaining = Math.Max(distance, 0.5f);
         session.Tension = 0.35f;
         var delay = Math.Clamp(water.Comp.FishDefaultTimer, 0.1f, 45f);
@@ -314,7 +317,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
             {
                 session.Phase = FloatPhase.Nibble;
                 session.NibbleStartedAt = now;
-                session.NibbleEndsAt = now + FloatStrikeTiming.NibbleDuration;
+                session.NibbleEndsAt = now + session.NibbleDuration;
                 session.Deadline = session.NibbleEndsAt;
             }
             else if (now >= session.Deadline)
@@ -534,6 +537,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
         public FloatPhase Phase = FloatPhase.Cast;
         public FloatIntent Intent;
         public TimeSpan Deadline = deadline;
+        public TimeSpan NibbleDuration = FloatStrikeTiming.NibbleDuration;
         public TimeSpan NibbleStartedAt;
         public TimeSpan NibbleEndsAt;
         public readonly float StrikeZoneMin = 0.325f - 0.049f * plan.Skill;
