@@ -1,0 +1,469 @@
+using Content.Arcane.Shared.Fishing;
+using Content.Goobstation.Shared.Fishing.Components;
+using Content.Goobstation.Shared.Fishing.Events;
+using Content.Goobstation.Shared.Fishing.Systems;
+using Content.Shared.ActionBlocker;
+using Content.Shared.EntityTable;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction;
+using Content.Shared.Item;
+using Content.Shared.Mind;
+using Content.Shared.Movement.Pulling.Components;
+using Content.Trauma.Common.Knowledge.Systems;
+using Content.Trauma.Shared.Knowledge.Systems;
+using Robust.Shared.Enums;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Player;
+using Robust.Shared.Timing;
+
+namespace Content.Arcane.Server.Fishing;
+
+/// <summary>
+/// Owns opt-in, server-authoritative float sessions. Existing fishing uses its own unchanged cycle.
+/// </summary>
+public sealed partial class FloatCycleSystem : EntitySystem
+{
+    private static readonly EntProtoId ThrowingKnowledge = "ThrowingKnowledge";
+    private static readonly TimeSpan CastTimeout = TimeSpan.FromSeconds(8);
+    private static readonly TimeSpan InputLease = TimeSpan.FromMilliseconds(600);
+    private const float LandingDistance = 3f;
+    private const float ReelSpeed = 1.7f;
+
+    [Dependency] private ActionBlockerSystem _actions = default!;
+    [Dependency] private EntityTableSystem _tables = default!;
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IPrototypeManager _prototypes = default!;
+    [Dependency] private SharedFishingSystem _fishing = default!;
+    [Dependency] private SharedFishingWaterSystem _water = default!;
+    [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private SharedInteractionSystem _interaction = default!;
+    [Dependency] private SharedKnowledgeSystem _knowledge = default!;
+    [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private SharedMindSystem _minds = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+
+    private readonly Dictionary<EntityUid, Session> _sessions = new();
+    private uint _nonce;
+
+    /// <inheritdoc/>
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<FishingRodComponent, ExternalFishingCastAttemptEvent>(OnCastAttempt);
+        SubscribeLocalEvent<FishingRodComponent, ExternalFishingCastEvent>(OnCast);
+        SubscribeLocalEvent<FishingRodComponent, ExternalFishingRodActionEvent>(OnRodAction);
+        SubscribeLocalEvent<PlayerDetachedEvent>(OnDetached);
+    }
+
+    private void OnCastAttempt(Entity<FishingRodComponent> rod, ref ExternalFishingCastAttemptEvent args)
+    {
+        args.Allowed = TryPlanCast(rod, args.Actor, args.Target, out _);
+    }
+
+    private void OnCast(Entity<FishingRodComponent> rod, ref ExternalFishingCastEvent args)
+    {
+        if (!TryPlanCast(rod, args.Actor, args.Target, out var plan))
+        {
+            _fishing.EndExternalFishing(rod, args.Lure, args.Actor);
+            return;
+        }
+
+        if (_sessions.TryGetValue(args.Actor, out var old))
+            Abort(old);
+
+        _sessions.Add(args.Actor, new Session(args.Actor, rod, args.Lure, plan, ++_nonce, _timing.CurTime + CastTimeout));
+    }
+
+    private bool TryPlanCast(Entity<FishingRodComponent> rod, EntityUid actor, EntityCoordinates target, out CastPlan plan)
+    {
+        plan = default;
+        if (!rod.Comp.ExternalCycle || !CanUseRod(actor, rod, out var player) ||
+            Transform(actor).GridUid is not { } grid ||
+            !TryComp<MapGridComponent>(grid, out var gridComp))
+        {
+            return false;
+        }
+
+        var from = _transform.GetMapCoordinates(actor);
+        var to = _transform.ToMapCoordinates(target);
+        var castDistance = (from.Position - to.Position).LengthSquared();
+        var skill = GetThrowingBonus(actor);
+        var castLimit = 7f + 2f * skill;
+        if (from.MapId == MapId.Nullspace || from.MapId != to.MapId ||
+            !float.IsFinite(castDistance) || castDistance < 0.25f || castDistance > castLimit * castLimit ||
+            !_map.TryFindGridAt(to.MapId, to.Position, out var targetGrid, out _) || targetGrid != grid ||
+            !TryGetProfile((grid, gridComp), target, out var water))
+        {
+            return false;
+        }
+
+        plan = new CastPlan(player, GetMind(actor), from.MapId, grid, MetaData(water.Owner).EntityPrototype!.ID,
+            castLimit + 1f, skill);
+        return true;
+    }
+
+    private float GetThrowingBonus(EntityUid actor)
+    {
+        if (!_knowledge.SkillsEnabled || _knowledge.GetContainer(actor) == null)
+            return 0f;
+
+        var multiplier = CommonKnowledgeSystem.SkillMultiplier(_knowledge.GetKnowledgeLevel(actor, ThrowingKnowledge));
+        return Math.Clamp((multiplier - 1f) * 2f, 0f, 1f);
+    }
+
+    private bool TryGetProfile(Entity<MapGridComponent> grid, EntityCoordinates coordinates,
+        out Entity<FishingSpotComponent> water)
+    {
+        return TryGetProfile(grid, _map.TileIndicesFor(grid.Owner, grid.Comp, coordinates), out water);
+    }
+
+    private bool TryGetProfile(Entity<MapGridComponent> grid, Vector2i tile, out Entity<FishingSpotComponent> water)
+    {
+        water = default;
+        if (!_water.TryGetWater(grid, tile, out var uid, out var profile) || profile?.ExternalCycle != true ||
+            !TryComp<FishingSpotComponent>(uid, out var spot) || !spot.ZoneWater)
+        {
+            return false;
+        }
+
+        water = (uid, spot);
+        return true;
+    }
+
+    private bool CanUseRod(EntityUid actor, EntityUid rod, out ICommonSession player)
+    {
+        player = default!;
+        if (TerminatingOrDeleted(actor) || TerminatingOrDeleted(rod) ||
+            !TryComp<ActorComponent>(actor, out var owner) || owner.PlayerSession.AttachedEntity != actor ||
+            owner.PlayerSession.Status is not (SessionStatus.Connected or SessionStatus.InGame) ||
+            !_hands.TryGetActiveItem(actor, out var active) || active != rod || !_actions.CanInteract(actor, rod))
+        {
+            return false;
+        }
+
+        player = owner.PlayerSession;
+        return true;
+    }
+
+    private EntityUid? GetMind(EntityUid actor)
+    {
+        return _minds.TryGetMind(actor, out var mind, out _) ? mind : null;
+    }
+
+    private bool StillValid(Session session, out float distance)
+    {
+        distance = 0f;
+        if (!CanUseRod(session.Actor, session.Rod, out var player) || !ReferenceEquals(session.Plan.Player, player) ||
+            GetMind(session.Actor) != session.Plan.Mind || TerminatingOrDeleted(session.Lure) || TerminatingOrDeleted(session.Plan.Grid) ||
+            !TryComp<FishingRodComponent>(session.Rod, out var rod) || rod.FishingLure != session.Lure ||
+            !TryComp<FishingLureComponent>(session.Lure, out var lure) || !lure.ExternalCycle ||
+            lure.Fisher != session.Actor || lure.FishingRod != session.Rod || lure.AttachedEntity != null ||
+            Transform(session.Actor).GridUid != session.Plan.Grid)
+        {
+            return false;
+        }
+
+        var actor = _transform.GetMapCoordinates(session.Actor);
+        var lurePos = _transform.GetMapCoordinates(session.Lure);
+        distance = (actor.Position - lurePos.Position).Length();
+        if (actor.MapId != session.Plan.Map || lurePos.MapId != session.Plan.Map ||
+            !float.IsFinite(distance) || distance > session.Plan.BreakDistance)
+        {
+            return false;
+        }
+
+        if (session.Phase == FloatPhase.Cast)
+            return true;
+
+        var xform = Transform(session.Lure);
+        return xform.ParentUid == session.Plan.Grid &&
+               TryComp<MapGridComponent>(session.Plan.Grid, out var grid) &&
+               TryGetProfile((session.Plan.Grid, grid), xform.Coordinates, out var water) &&
+               MetaData(water.Owner).EntityPrototype?.ID == session.Plan.Profile;
+    }
+
+    /// <summary>
+    /// Accepts only the physical settlement reported by the existing fishing-zone system.
+    /// </summary>
+    public void OnSettled(Entity<FishingLureComponent> lure)
+    {
+        if (!_sessions.TryGetValue(lure.Comp.Fisher, out var session) || session.Lure != lure.Owner ||
+            session.Phase != FloatPhase.Cast)
+        {
+            return;
+        }
+
+        var xform = Transform(lure);
+        var now = _timing.CurTime;
+        if (!StillValid(session, out var distance) || now >= session.Deadline ||
+            xform.GridUid != session.Plan.Grid || !TryComp<MapGridComponent>(session.Plan.Grid, out var grid) ||
+            !TryGetProfile((session.Plan.Grid, grid), xform.Coordinates, out var water) ||
+            MetaData(water.Owner).EntityPrototype?.ID != session.Plan.Profile)
+        {
+            Abort(session);
+            return;
+        }
+
+        // Draw once from the same weighted loot source as ordinary fishing; never replicate this result.
+        using var fish = _tables.GetSpawns(water.Comp.FishList).GetEnumerator();
+        if (!fish.MoveNext() || !_prototypes.TryIndex(fish.Current, out EntityPrototype? prototype) ||
+            !prototype.TryComp<FishComponent>(out _, Factory))
+        {
+            Abort(session);
+            return;
+        }
+
+        RemComp<ItemComponent>(lure);
+        RemComp<PullableComponent>(lure);
+        session.Fish = fish.Current;
+        session.ReelRemaining = Math.Max(distance, 0.5f);
+        session.Tension = 0.35f;
+        var delay = Math.Clamp(water.Comp.FishDefaultTimer, 0.1f, 45f);
+        session.Phase = FloatPhase.Settled;
+        session.Deadline = now + TimeSpan.FromSeconds(delay);
+    }
+
+    /// <summary>
+    /// Indicates the current authoritative state without exposing the selected fish.
+    /// </summary>
+    public FloatCycleSnapshot? GetState(EntityUid actor)
+    {
+        return _sessions.TryGetValue(actor, out var session)
+            ? new FloatCycleSnapshot(session.Nonce, session.Phase, session.Tension, session.ReelRemaining)
+            : null;
+    }
+
+    /// <summary>
+    /// Accepts intent from a trusted server caller. A future input adapter must resolve its sender first.
+    /// </summary>
+    public bool TryIntent(EntityUid actor, uint nonce, FloatIntent intent)
+    {
+        if (!_sessions.TryGetValue(actor, out var session) || nonce != session.Nonce ||
+            !StillValid(session, out _) || _timing.CurTime >= session.Deadline)
+        {
+            return false;
+        }
+
+        var now = _timing.CurTime;
+        if (intent == FloatIntent.Strike && session.Phase == FloatPhase.Nibble)
+        {
+            session.Phase = FloatPhase.Strike;
+            session.Deadline = now + TimeSpan.FromSeconds(20);
+            session.Tension += 0.1f + 0.1f * session.Plan.Skill;
+            session.LastStep = now;
+            return true;
+        }
+
+        if (session.Phase is not (FloatPhase.Strike or FloatPhase.Fight) ||
+            intent is not (FloatIntent.Pull or FloatIntent.Release or FloatIntent.Neutral))
+        {
+            return false;
+        }
+
+        // Renewing intent changes no progress; only the bounded tick step moves the line.
+        session.Intent = intent;
+        session.IntentUntil = now + InputLease;
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public override void Update(float frameTime)
+    {
+        var now = _timing.CurTime;
+        foreach (var session in _sessions.Values)
+        {
+            if (!StillValid(session, out var distance))
+            {
+                Abort(session);
+                continue;
+            }
+
+            if (session.Phase == FloatPhase.Settled && now >= session.Deadline)
+            {
+                session.Phase = FloatPhase.Nibble;
+                session.Deadline = now + TimeSpan.FromSeconds(1.5 + 0.5 * session.Plan.Skill);
+                continue;
+            }
+
+            if (now >= session.Deadline)
+            {
+                Abort(session);
+                continue;
+            }
+
+            if (session.Phase == FloatPhase.Strike)
+                session.Phase = FloatPhase.Fight;
+
+            if (session.Phase == FloatPhase.Fight)
+                AdvanceFight(session, now, distance);
+        }
+    }
+
+    private void AdvanceFight(Session session, TimeSpan now, float distance)
+    {
+        var step = (float) Math.Clamp((now - session.LastStep).TotalSeconds, 0, 0.15);
+        session.LastStep = now;
+        switch (now < session.IntentUntil ? session.Intent : FloatIntent.Neutral)
+        {
+            case FloatIntent.Pull:
+                if (step > 0f && !TryReel(session, step, ref distance))
+                {
+                    Abort(session);
+                    return;
+                }
+
+                session.Tension += 0.38f * step;
+                session.ReelRemaining = Math.Max(0f, session.ReelRemaining - ReelSpeed * step);
+                break;
+            case FloatIntent.Release:
+                session.Tension -= 0.5f * step;
+                session.ReelRemaining += 0.15f * step;
+                break;
+            default:
+                session.Tension -= 0.15f * step;
+                break;
+        }
+
+        if (session.Tension is < 0.05f or > 0.95f || session.ReelRemaining > session.Plan.BreakDistance)
+        {
+            Abort(session);
+            return;
+        }
+
+        if (session.ReelRemaining <= 0.2f && distance <= LandingDistance && HasClearFishingLine(session))
+        {
+            session.Phase = FloatPhase.Ready;
+            session.Deadline = now + TimeSpan.FromSeconds(4);
+            session.Intent = FloatIntent.Neutral;
+        }
+    }
+
+    private bool HasClearFishingLine(Session session)
+    {
+        return _interaction.InRangeUnobstructed(_transform.GetMapCoordinates(session.Actor),
+            _transform.GetMapCoordinates(session.Lure), session.Plan.BreakDistance,
+            predicate: uid => uid == session.Actor || uid == session.Lure);
+    }
+
+    private bool TryReel(Session session, float step, ref float distance)
+    {
+        if (!HasClearFishingLine(session))
+            return false;
+        if (distance <= LandingDistance)
+            return true;
+        if (!TryComp<MapGridComponent>(session.Plan.Grid, out var gridComp))
+            return false;
+
+        var grid = (session.Plan.Grid, gridComp);
+        var position = Transform(session.Lure).Coordinates;
+        var playerPosition = _transform.GetMapCoordinates(session.Actor).Position;
+        var playerLocal = Vector2.Transform(playerPosition, _transform.GetInvWorldMatrix(session.Plan.Grid));
+        var direction = Vector2.Normalize(playerLocal - position.Position);
+        // Keep the lure over water. Only the caught fish is thrown across the shoreline by the reward bridge.
+        var next = position.Offset(direction * Math.Min(ReelSpeed * step, distance - LandingDistance + 0.02f));
+        var fromTile = _map.TileIndicesFor(grid.Item1, gridComp, position);
+        var toTile = _map.TileIndicesFor(grid.Item1, gridComp, next);
+        if (!MatchesProfile(grid, toTile, session.Plan.Profile))
+            return false;
+
+        // A diagonal step cannot cut across the corner of dry or differently profiled cells.
+        if (fromTile.X != toTile.X && fromTile.Y != toTile.Y &&
+            (!MatchesProfile(grid, new Vector2i(fromTile.X, toTile.Y), session.Plan.Profile) ||
+             !MatchesProfile(grid, new Vector2i(toTile.X, fromTile.Y), session.Plan.Profile)))
+        {
+            return false;
+        }
+
+        // Check the travelled segment as well as the line to the player. A moved or rotated grid stays grid-local.
+        var nextWorld = _transform.ToMapCoordinates(next);
+        if (!_interaction.InRangeUnobstructed(_transform.ToMapCoordinates(position), nextWorld,
+                predicate: uid => uid == session.Actor || uid == session.Lure))
+        {
+            return false;
+        }
+
+        _transform.SetCoordinates(session.Lure, next);
+        distance = (nextWorld.Position - playerPosition).Length();
+        return true;
+    }
+
+    private bool MatchesProfile(Entity<MapGridComponent> grid, Vector2i tile, string profile)
+    {
+        return TryGetProfile(grid, tile, out var water) && MetaData(water.Owner).EntityPrototype?.ID == profile;
+    }
+
+    private void OnRodAction(Entity<FishingRodComponent> rod, ref ExternalFishingRodActionEvent action)
+    {
+        if (!_sessions.TryGetValue(action.Actor, out var session) || session.Rod != rod.Owner)
+            return;
+
+        if (action.Cancel)
+        {
+            Abort(session);
+            return;
+        }
+
+        if (session.Phase != FloatPhase.Ready || _timing.CurTime >= session.Deadline ||
+            !StillValid(session, out var distance) || distance > LandingDistance || !HasClearFishingLine(session) ||
+            session.Fish is not { } fish)
+        {
+            return;
+        }
+
+        _sessions.Remove(session.Actor);
+        _fishing.EndExternalFishing(session.Rod, session.Lure, session.Actor, fish);
+    }
+
+    private void OnDetached(PlayerDetachedEvent args)
+    {
+        if (_sessions.TryGetValue(args.Entity, out var session) && ReferenceEquals(session.Plan.Player, args.Player))
+            Abort(session);
+    }
+
+    private void Abort(Session session)
+    {
+        _sessions.Remove(session.Actor);
+        _fishing.EndExternalFishing(session.Rod, session.Lure, session.Actor);
+    }
+
+    private readonly record struct CastPlan(ICommonSession Player, EntityUid? Mind, MapId Map, EntityUid Grid, string Profile,
+        float BreakDistance, float Skill);
+
+    private sealed class Session(EntityUid actor, EntityUid rod, EntityUid lure, CastPlan plan, uint nonce, TimeSpan deadline)
+    {
+        public readonly EntityUid Actor = actor;
+        public readonly EntityUid Rod = rod;
+        public readonly EntityUid Lure = lure;
+        public readonly CastPlan Plan = plan;
+        public readonly uint Nonce = nonce;
+        public FloatPhase Phase = FloatPhase.Cast;
+        public FloatIntent Intent;
+        public TimeSpan Deadline = deadline;
+        public TimeSpan IntentUntil;
+        public TimeSpan LastStep;
+        public EntProtoId? Fish;
+        public float Tension;
+        public float ReelRemaining;
+    }
+}
+
+public enum FloatPhase : byte
+{
+    Cast,
+    Settled,
+    Nibble,
+    Strike,
+    Fight,
+    Ready,
+}
+
+public enum FloatIntent : byte
+{
+    Neutral,
+    Strike,
+    Pull,
+    Release,
+}
+
+public readonly record struct FloatCycleSnapshot(uint Nonce, FloatPhase Phase, float Tension, float ReelRemaining);

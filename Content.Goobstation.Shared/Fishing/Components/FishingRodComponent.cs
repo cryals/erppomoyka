@@ -6,6 +6,14 @@ namespace Content.Goobstation.Shared.Fishing.Components;
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class FishingRodComponent : Component
 {
+    // Arcane-Start
+    /// <summary>
+    /// Opt-in prototype flag for server-owned fishing instead of the legacy cycle.
+    /// </summary>
+    [DataField]
+    public bool ExternalCycle;
+    // Arcane-End
+
     /// <summary>
     /// Higher value will make every interact more productive.
     /// </summary>

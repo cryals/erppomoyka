@@ -123,7 +123,7 @@ public abstract partial class SharedFishingSystem : EntitySystem
         var fishingLures = EntityQueryEnumerator<FishingLureComponent, TransformComponent>();
         while (fishingLures.MoveNext(out var fishingLure, out var lureComp, out var xform))
         {
-            if (now < lureComp.NextUpdate)
+            if (lureComp.ExternalCycle || now < lureComp.NextUpdate) // Arcane-Edit: External lures have their own lifecycle.
                 continue;
 
             lureComp.NextUpdate = now + lureComp.UpdateInterval;
@@ -185,7 +185,7 @@ public abstract partial class SharedFishingSystem : EntitySystem
     /// <summary>
     /// Sets up fishing lure and throws it
     /// </summary>
-    private void SpawnLure(Entity<FishingRodComponent> ent, EntityUid player, EntityCoordinates target)
+    private EntityUid? SpawnLure(Entity<FishingRodComponent> ent, EntityUid player, EntityCoordinates target, bool external = false) // Arcane-Edit
     {
         var (uid, comp) = ent;
         var targetCoords = _transform.ToMapCoordinates(target);
@@ -200,8 +200,20 @@ public abstract partial class SharedFishingSystem : EntitySystem
         if (direction == Vector2.Zero)
             direction = Vector2.UnitX; // If the user somehow manages to click directly in the center of themself, just toss it to the right i guess.
 
+        // Arcane-Start: Classify the authoritative lure before any shared contact handling.
+        if (external)
+            EnsureComp<FishingLureComponent>(lure).ExternalCycle = true;
+        // Arcane-End
+
         // Yeet
-        _throwing.TryThrow(lure, direction, 15f, player, 2f, null, true);
+        var thrown = _throwing.TryThrow(lure, direction, 15f, player, 2f, null, true); // Arcane-Edit: Check the external launch result.
+        // Arcane-Start
+        if (external && !thrown)
+        {
+            EndExternalFishing(uid, lure, player);
+            return null;
+        }
+        // Arcane-End
 
         // Set up lure component
         var lureComp = EnsureComp<FishingLureComponent>(lure);
@@ -216,6 +228,7 @@ public abstract partial class SharedFishingSystem : EntitySystem
         visuals.OffsetB = comp.RopeUserOffset;
         visuals.Target = uid;
         Dirty(lure, visuals);
+        return lure; // Arcane
     }
 
     /// <summary>
@@ -223,7 +236,13 @@ public abstract partial class SharedFishingSystem : EntitySystem
     /// </summary>
     private void ThrowFishReward(EntProtoId fishId, EntityUid lure, EntityUid target)
     {
-        var position = Transform(lure).Coordinates;
+        // Arcane-Edit-Start: Allow the authoritative cycle to save the position before retiring its session.
+        ThrowFishReward(fishId, Transform(lure).Coordinates, target);
+    }
+
+    private void ThrowFishReward(EntProtoId fishId, EntityCoordinates position, EntityUid target)
+    {
+        // Arcane-Edit-End
         var fish = PredictedSpawnAtPosition(fishId, position);
 
         var ev = new FishCaughtEvent(fish, target);
@@ -275,6 +294,17 @@ public abstract partial class SharedFishingSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnLureTerminating(Entity<FishingLureComponent> ent, ref EntityTerminatingEvent args)
     {
+        // Arcane-Start: A queued old lure must not end a newer cast.
+        if (!_rodQuery.TryComp(ent.Comp.FishingRod, out var rod) || rod.FishingLure != ent.Owner)
+            return;
+
+        if (ent.Comp.ExternalCycle)
+        {
+            EndExternalFishing(ent.Comp.FishingRod, ent.Owner, ent.Comp.Fisher);
+            return;
+        }
+
+        // Arcane-End
         StopFishing(ent.Comp.FishingRod, ent.Comp.Fisher);
     }
 
@@ -293,6 +323,14 @@ public abstract partial class SharedFishingSystem : EntitySystem
             return;
 
         var player = args.Performer;
+        // Arcane-Start
+        if (ent.Comp.ExternalCycle)
+        {
+            TryExternalCast(ent, player, args.Target);
+            return;
+        }
+
+        // Arcane-End
         SpawnLure(ent, player, args.Target);
         ToggleFishingActions(ent, player, true);
     }
@@ -308,6 +346,18 @@ public abstract partial class SharedFishingSystem : EntitySystem
         var player = args.Performer;
         var (uid, comp) = ent;
 
+        // Arcane-Start
+        if (comp.ExternalCycle)
+        {
+            if (!_net.IsClient)
+            {
+                var action = new ExternalFishingRodActionEvent(player, true);
+                RaiseLocalEvent(ent, ref action);
+            }
+            return;
+        }
+
+        // Arcane-End
         if (comp.FishingLure == null)
         {
             ToggleFishingActions(ent, player, true);
@@ -351,6 +401,11 @@ public abstract partial class SharedFishingSystem : EntitySystem
         if (TerminatingOrDeleted(ent) || !Exists(args.Transform.ParentUid))
             return;
 
+        // Arcane-Start: External lifecycle validates the current active hand.
+        if (ent.Comp.ExternalCycle)
+            return;
+        // Arcane-End
+
         // Anything that is an active fisher should be fine.
         if (!_fisherQuery.HasComp(args.Transform.ParentUid))
         {
@@ -370,6 +425,19 @@ public abstract partial class SharedFishingSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnRodUseInHand(Entity<FishingRodComponent> ent, ref UseInHandEvent args)
     {
+        // Arcane-Start
+        if (!args.Handled && ent.Comp.ExternalCycle)
+        {
+            args.Handled = true;
+            if (!_net.IsClient)
+            {
+                var action = new ExternalFishingRodActionEvent(args.User, false);
+                RaiseLocalEvent(ent, ref action);
+            }
+            return;
+        }
+
+        // Arcane-End
         if (args.Handled || !_fisherQuery.TryComp(args.User, out var fisherComp))
             return;
 
@@ -384,6 +452,11 @@ public abstract partial class SharedFishingSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnLureCollide(Entity<FishingLureComponent> ent, ref StartCollideEvent args)
     {
+        // Arcane-Start: Only a settled position can start an external fishing session.
+        if (ent.Comp.ExternalCycle)
+            return;
+
+        // Arcane-End
         // TODO: make it so this can collide with any unacnchored objects (items, mobs, etc) but not the player casting it (get parent of rod?)
         // Fishing spot logic
         var attachedEnt = args.OtherEntity;

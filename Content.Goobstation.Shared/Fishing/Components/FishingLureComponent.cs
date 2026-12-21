@@ -8,6 +8,14 @@ namespace Content.Goobstation.Shared.Fishing.Components;
 [AutoGenerateComponentState, AutoGenerateComponentPause]
 public sealed partial class FishingLureComponent : Component
 {
+    // Arcane-Start
+    /// <summary>
+    /// Replicated classification of a server-accepted external cast.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public bool ExternalCycle;
+    // Arcane-End
+
     [DataField, AutoNetworkedField]
     public EntityUid FishingRod;
 

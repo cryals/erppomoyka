@@ -18,6 +18,7 @@ public sealed partial class FishingZoneSystem : EntitySystem
     private static readonly TimeSpan SettlementTimeout = TimeSpan.FromSeconds(8);
 
     [Dependency] private SharedFishingSystem _fishing = default!;
+    [Dependency] private FloatCycleSystem _floatCycle = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedFishingWaterSystem _water = default!;
     [Dependency] private IGameTiming _timing = default!;
@@ -79,6 +80,12 @@ public sealed partial class FishingZoneSystem : EntitySystem
 
     private void ResolveSettledLure(Entity<FishingLureComponent> lure)
     {
+        if (lure.Comp.ExternalCycle)
+        {
+            _floatCycle.OnSettled(lure);
+            return;
+        }
+
         if (TryGetZone(lure.Owner, out var zone))
             _fishing.TryStartZoneFishing(lure, zone.Comp);
     }
