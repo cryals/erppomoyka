@@ -105,8 +105,73 @@ public sealed class FishingZoneTest : GameTest
         });
     }
 
-    [Test]
-    public async Task RodActionDoesNotRequireATargetEntity()
+    [TestCase("FloorWaterEntity", true)]
+    [TestCase("FishingSpotWater", true)]
+    [TestCase("FloorWaterEntity", false)]
+    [TestCase("FishingSpotWater", false)]
+    public async Task LegacyCollisionOnlyStartsFishingOnUnmigratedGrids(string prototype, bool migrated)
+    {
+        await Pair.CreateTestMap();
+        var domain = MapId.Nullspace;
+        var rod = EntityUid.Invalid;
+        var water = EntityUid.Invalid;
+
+        try
+        {
+            await Server.WaitAssertion(() =>
+            {
+                var maps = SEntMan.System<SharedMapSystem>();
+                maps.CreateMap(out domain, runMapInit: true);
+                var loader = SEntMan.System<MapLoaderSystem>();
+                var path = new ResPath("/Maps/_Arcane/Bitrun/fishing/lone-star-lake.yml");
+                Assert.That(loader.TryLoadGrid(domain, path, out var loadedGrid), Is.True);
+                var grid = loadedGrid!.Value.Owner;
+                if (!migrated)
+                    SEntMan.RemoveComponent<FishingWaterProfileGridComponent>(grid);
+
+                var origin = new EntityCoordinates(grid, new Vector2(9.5f, 21.5f));
+                var target = origin.Offset(new Vector2(2f, 0f));
+                water = SSpawnAtPosition(prototype, target);
+                var fisher = SSpawnAtPosition("MobHuman", origin);
+                rod = SSpawnAtPosition("FishingRod", origin);
+                Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(
+                    fisher, rod, checkActionBlocker: false, animate: false), Is.True);
+
+                var action = new ThrowFishingLureActionEvent { Performer = fisher, Target = target };
+                SEntMan.EventBus.RaiseLocalEvent(rod, action);
+                var lure = SComp<FishingRodComponent>(rod).FishingLure;
+                Assert.That(lure, Is.Not.Null);
+                SComp<FishingLureComponent>(lure!.Value).NextUpdate = TimeSpan.MaxValue;
+            });
+
+            await Pair.RunTicksSync(240);
+            await Server.WaitAssertion(() =>
+            {
+                var lure = SComp<FishingRodComponent>(rod).FishingLure!.Value;
+                var attached = SComp<FishingLureComponent>(lure).AttachedEntity;
+                if (migrated)
+                {
+                    Assert.That(attached, Is.Null);
+                    Assert.That(SEntMan.HasComponent<ActiveFishingRodComponent>(rod), Is.False);
+                }
+                else
+                {
+                    Assert.That(attached, Is.EqualTo(water));
+                    Assert.That(SEntMan.HasComponent<ActiveFishingRodComponent>(rod), Is.True);
+                }
+            });
+        }
+        finally
+        {
+            if (domain != MapId.Nullspace)
+                await Server.WaitPost(() => SEntMan.System<SharedMapSystem>().DeleteMap(domain));
+        }
+    }
+
+    [TestCase("breeze-bay.yml", 6.5f, -11.5f, 2f, null)]
+    [TestCase("fishing/lone-star-lake.yml", 10.5f, 11.5f, -2f, "FishBass")]
+    [TestCase("fishing/lone-star-lake.yml", 29.5f, 13.5f, -3f, "FishCat")]
+    public async Task RodActionDoesNotRequireATargetEntity(string map, float x, float y, float offset, string? fish)
     {
         await Pair.CreateTestMap();
         var domain = MapId.Nullspace;
@@ -119,10 +184,10 @@ public sealed class FishingZoneTest : GameTest
                 var maps = SEntMan.System<SharedMapSystem>();
                 maps.CreateMap(out domain, runMapInit: true);
                 var loader = SEntMan.System<MapLoaderSystem>();
-                var path = new ResPath("/Maps/_Arcane/Bitrun/breeze-bay.yml");
+                var path = new ResPath($"/Maps/_Arcane/Bitrun/{map}");
                 Assert.That(loader.TryLoadGrid(domain, path, out var loadedGrid), Is.True);
                 var grid = loadedGrid!.Value.Owner;
-                var origin = new EntityCoordinates(grid, new Vector2(6.5f, -11.5f));
+                var origin = new EntityCoordinates(grid, new Vector2(x, y));
                 var fisher = SSpawnAtPosition("MobHuman", origin);
                 rod = SSpawnAtPosition("FishingRod", origin);
                 Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(
@@ -131,7 +196,7 @@ public sealed class FishingZoneTest : GameTest
                 var action = new ThrowFishingLureActionEvent
                 {
                     Performer = fisher,
-                    Target = origin.Offset(new Vector2(2f, 0f)),
+                    Target = origin.Offset(new Vector2(offset, 0f)),
                 };
                 SEntMan.EventBus.RaiseLocalEvent(rod, action);
                 var lure = SComp<FishingRodComponent>(rod).FishingLure;
@@ -148,7 +213,10 @@ public sealed class FishingZoneTest : GameTest
                 var lure = SComp<FishingRodComponent>(rod).FishingLure!.Value;
                 Assert.That(SEntMan.HasComponent<ThrownItemComponent>(lure), Is.False);
                 Assert.That(SComp<FishingLureComponent>(lure).AttachedEntity, Is.Null);
-                Assert.That(SComp<ActiveFishingRodComponent>(rod).Fish, Is.Not.Null);
+                var caught = SComp<ActiveFishingRodComponent>(rod).Fish;
+                Assert.That(caught, Is.Not.Null);
+                if (fish is not null)
+                    Assert.That(caught.ToString(), Is.EqualTo(fish));
             });
         }
         finally

@@ -19,6 +19,7 @@ public sealed partial class FishingZoneSystem : EntitySystem
 
     [Dependency] private SharedFishingSystem _fishing = default!;
     [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private SharedFishingWaterSystem _water = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
@@ -96,17 +97,21 @@ public sealed partial class FishingZoneSystem : EntitySystem
         }
 
         var tile = _map.TileIndicesFor(gridUid, grid, xform.Coordinates);
-        var zoneWater = false;
-        foreach (var candidate in _map.GetAnchoredEntities(gridUid, grid, tile))
+        if (!_water.TryGetWater((gridUid, grid), tile, out var water, out var profile))
+            return false;
+
+        if (profile is not null)
         {
-            if (TryComp<FishingSpotComponent>(candidate, out var spot) && spot.ZoneWater)
-            {
-                zoneWater = true;
-                break;
-            }
+            if (!TryComp<FishingSpotComponent>(water, out var profiledSpot) || !profiledSpot.ZoneWater)
+                return false;
+
+            zone = (water, profiledSpot);
+            return true;
         }
 
-        if (!zoneWater)
+        // Old maps can still use their rectangular zones. Clearing a cell on a migrated map
+        // must not silently restore either rectangle or collision-based fishing.
+        if (HasComp<FishingWaterProfileGridComponent>(gridUid))
             return false;
 
         var position = _transform.GetWorldPosition(xform);

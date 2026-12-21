@@ -1,14 +1,21 @@
 using Content.Arcane.Shared.Fishing;
 using Content.Client.Markers;
 using Robust.Shared.Enums;
+using Robust.Shared.Map.Components;
 
 namespace Content.Arcane.Client.Fishing;
 
 public sealed partial class FishingZoneOverlay(
     IEntityManager entities,
     MarkerSystem markers,
-    SharedTransformSystem transform) : Overlay
+    SharedTransformSystem transform,
+    SharedMapSystem maps,
+    SharedFishingWaterSystem water,
+    Texture badge,
+    Texture rim) : Overlay
 {
+    private readonly List<Entity<MapGridComponent>> _grids = new();
+
     public override OverlaySpace Space => OverlaySpace.WorldSpace;
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
@@ -17,6 +24,38 @@ public sealed partial class FishingZoneOverlay(
     }
 
     protected override void Draw(in OverlayDrawArgs args)
+    {
+        DrawProfileCells(args);
+        DrawLegacyZones(args);
+    }
+
+    private void DrawProfileCells(in OverlayDrawArgs args)
+    {
+        _grids.Clear();
+        var grids = _grids;
+        maps.FindGridsIntersecting(args.MapId, args.WorldAABB, ref grids);
+        var handle = args.WorldHandle;
+
+        foreach (var grid in grids)
+        {
+            var cells = maps.GetTilesIntersecting(grid.Owner, grid.Comp, args.WorldAABB);
+            handle.SetTransform(transform.GetWorldMatrix(grid.Owner));
+            while (cells.MoveNext(out var cell))
+            {
+                if (!water.TryGetWater(grid, cell.GridIndices, out _, out var profile) || profile is null)
+                    continue;
+
+                var size = new Vector2(grid.Comp.TileSize);
+                var rect = Box2.FromDimensions((Vector2) cell.GridIndices * size, size);
+                handle.DrawTextureRect(badge, rect);
+                handle.DrawTextureRect(rim, rect, profile.RimColor);
+            }
+        }
+
+        handle.SetTransform(Matrix3x2.Identity);
+    }
+
+    private void DrawLegacyZones(in OverlayDrawArgs args)
     {
         var handle = args.WorldHandle;
         // Mappers can inspect zones before the map has been initialized or unpaused.

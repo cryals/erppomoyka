@@ -5,12 +5,15 @@ using Content.Arcane.Server.Fishing;
 using Content.Arcane.Shared.Bitrunning;
 using Content.Arcane.Shared.Bitrunning.Components;
 using Content.Arcane.Shared.Bitrunning.Prototypes;
+using Content.Arcane.Shared.Fishing;
+using Content.Goobstation.Shared.Fishing.Components;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Atmos.EntitySystems;
 using Content.Shared.Atmos;
 using Content.Shared.Gravity;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
@@ -60,17 +63,61 @@ public sealed class LoneStarLakeTest : GameTest
                 }
 
                 var zones = SEntMan.System<FishingZoneSystem>();
-                AssertBank(8.5f, 11.5f, "ArcaneLoneStarCoveFishingZone");
-                AssertBank(26.5f, 13.5f, "ArcaneLoneStarDamFishingZone");
+                var profileWater = SEntMan.System<SharedFishingWaterSystem>();
+                Assert.That(SEntMan.HasComponent<FishingWaterProfileGridComponent>(grid), Is.True);
+                var gridComp = SComp<MapGridComponent>(grid);
+                var tiles = SEntMan.System<SharedMapSystem>()
+                    .GetLocalTilesIntersecting(grid, gridComp, new Box2(0, 0, 41, 28));
+                var coveCount = 0;
+                var damCount = 0;
+                var plainCount = 0;
+                while (tiles.MoveNext(out var tile))
+                {
+                    if (!profileWater.TryGetWater((grid, gridComp), tile.GridIndices, out var water, out var profile))
+                        continue;
+
+                    Assert.That(SComp<FishingSpotComponent>(water).ZoneWater, Is.True,
+                        "Designated water cannot start collision-based fishing.");
+                    if (profile is null)
+                    {
+                        plainCount++;
+                        continue;
+                    }
+
+                    switch (profile.Sector.Id)
+                    {
+                        case "fishing-water-sector-brushy-cove":
+                            coveCount++;
+                            break;
+                        case "fishing-water-sector-earthen-dam":
+                            damCount++;
+                            break;
+                        default:
+                            Assert.Fail($"Unexpected sector {profile.Sector}.");
+                            break;
+                    }
+                }
+                Assert.That((coveCount, damCount, plainCount), Is.EqualTo((89, 176, 1)));
+
+                AssertBank(8.5f, 11.5f, "ArcaneLoneStarCoveFishingWater");
+                AssertBank(26.5f, 13.5f, "ArcaneLoneStarDamFishingWater");
 
                 Assert.That(zones.TryGetZone(Probe(10.5f, 13.5f), out _), Is.False, "The wooden pier is dry.");
                 Assert.That(zones.TryGetZone(Probe(29.5f, 13.5f), out _), Is.False, "The dam is dry.");
-                Assert.That(zones.TryGetZone(Probe(15.5f, 3.5f), out _), Is.False, "Water outside the cove bounds has no catch.");
+                var unmarked = Probe(15.5f, 3.5f);
+                SSpawnAtPosition("ArcaneBreezeBayFishingZone", At(grid, 15.5f, 3.5f));
+                Assert.That(zones.TryGetZone(unmarked, out _), Is.False,
+                    "Unmarked water on a migrated grid cannot use even an overlapping legacy zone.");
+
+                var duplicate = SSpawnAtPosition("ArcaneLoneStarDamFishingWater", At(grid, 8.5f, 11.5f));
+                Assert.That(zones.TryGetZone(Probe(8.5f, 11.5f), out _), Is.False, "Stacked water is ambiguous.");
+                SEntMan.DeleteEntity(duplicate);
+
 
                 var transform = SEntMan.System<SharedTransformSystem>();
                 transform.SetLocalRotation(grid, Angle.FromDegrees(90));
-                AssertBank(8.5f, 11.5f, "ArcaneLoneStarCoveFishingZone");
-                AssertBank(26.5f, 13.5f, "ArcaneLoneStarDamFishingZone");
+                AssertBank(8.5f, 11.5f, "ArcaneLoneStarCoveFishingWater");
+                AssertBank(26.5f, 13.5f, "ArcaneLoneStarDamFishingWater");
 
                 EntityUid Probe(float x, float y) => SSpawnAtPosition(null, At(grid, x, y));
 

@@ -39,22 +39,36 @@
     - id: FishTropical
 
 - type: entity
-  parent: ArcaneFishingZone
-  id: ArcaneLoneStarCoveFishingZone
+  parent: ArcaneFishingZoneWater
+  id: ArcaneLoneStarCoveFishingWater
+  name: Texas · Brushy Cove
+  description: A fishing water tile for this lake sector.
   components:
+  - type: FishingWaterProfile
+    region: fishing-water-region-texas
+    sector: fishing-water-sector-brushy-cove
+    rimColor: "#D59A42"
   - type: FishingSpot
     fishList: !type:NestedSelector
       tableId: ArcaneLoneStarCoveFishTable
+    zoneWater: true
     fishDefaultTimer: 20.0
     fishTimerVariety: 15.0
 
 - type: entity
-  parent: ArcaneFishingZone
-  id: ArcaneLoneStarDamFishingZone
+  parent: ArcaneFishingZoneWater
+  id: ArcaneLoneStarDamFishingWater
+  name: Texas · Earthen Dam
+  description: A fishing water tile for this lake sector.
   components:
+  - type: FishingWaterProfile
+    region: fishing-water-region-texas
+    sector: fishing-water-sector-earthen-dam
+    rimColor: "#D59A42"
   - type: FishingSpot
     fishList: !type:NestedSelector
       tableId: ArcaneLoneStarDamFishTable
+    zoneWater: true
     fishDefaultTimer: 20.0
     fishTimerVariety: 15.0
 

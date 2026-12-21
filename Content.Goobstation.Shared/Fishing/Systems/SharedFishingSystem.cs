@@ -401,6 +401,14 @@ public abstract partial class SharedFishingSystem : EntitySystem
         if (spotComp.ZoneWater)
             return;
 
+        if (Transform(attachedEnt).GridUid is { } grid)
+        {
+            var attempt = new FishingSpotCollisionAttemptEvent();
+            RaiseLocalEvent(grid, ref attempt);
+            if (attempt.Cancelled)
+                return;
+        }
+
         // Arcane-End
         // Anchor fishing float on an entity
         Anchor(ent, attachedEnt);
