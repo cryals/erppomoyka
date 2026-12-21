@@ -1,0 +1,30 @@
+- type: entity
+  parent: FishingRod
+  id: ArcaneDevFloatRod
+  name: B2 playtest fishing rod
+  categories: [ DoNotMap ]
+  components:
+  - type: FishingRod
+    externalCycle: true
+
+- type: entity
+  parent: ArcaneLoneStarCoveFishingWater
+  id: ArcaneDevFloatCoveWater
+  name: B2 playtest water · Brushy Cove
+  components:
+  - type: FishingWaterProfile
+    region: fishing-water-region-texas
+    sector: fishing-water-sector-brushy-cove
+    rimColor: "#D59A42"
+    externalCycle: true
+
+- type: entity
+  parent: ArcaneLoneStarDamFishingWater
+  id: ArcaneDevFloatDamWater
+  name: B2 playtest water · Earthen Dam
+  components:
+  - type: FishingWaterProfile
+    region: fishing-water-region-texas
+    sector: fishing-water-sector-earthen-dam
+    rimColor: "#D59A42"
+    externalCycle: true
