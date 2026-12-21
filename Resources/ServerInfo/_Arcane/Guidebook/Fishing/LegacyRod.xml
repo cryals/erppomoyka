@@ -1,0 +1,15 @@
+<Document>
+# Basic fishing rods
+
+The ordinary, makeshift and golden rods use the same controls. You can make a makeshift rod or order an ordinary one from Cargo.
+
+## Cast and reel
+
+- Hold the rod in your active hand. Use the rod's [bold]Throw fishing lure[/bold] action, then pick a spot within reach. Try a fishing pool or a fishable water tile.
+- Wait for a bite. Once the fish starts struggling, repeatedly press [keybind="ActivateItemInHand"/] while holding the rod. The catch comes out of the fishing spot if you reel it in successfully.
+- Use the rod's [bold]Reel fishing rod[/bold] action to retrieve the lure or abandon a cast. This action is not the repeated in-hand input used to land a fish.
+
+## What you can catch
+
+Different spots offer different catches, often fish and sometimes other items. The parent [bold]Fishing[/bold] article shows more spots and examples of loot. Fish can be cut up; some rare catches yield additional items.
+</Document>

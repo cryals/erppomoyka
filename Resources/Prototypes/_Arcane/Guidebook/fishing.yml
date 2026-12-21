@@ -1,0 +1,4 @@
+- type: guideEntry
+  id: ArcaneFishingLegacyRod
+  name: guide-entry-arcane-fishing-legacy-rod
+  text: /ServerInfo/_Arcane/Guidebook/Fishing/LegacyRod.xml

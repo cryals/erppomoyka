@@ -19,3 +19,7 @@
   id: Fishing
   name: guide-entry-fishing
   text: "/ServerInfo/_Trauma/Guidebook/Civilian/Fishing.xml"
+  # Arcane-Start
+  children:
+  - ArcaneFishingLegacyRod
+  # Arcane-End

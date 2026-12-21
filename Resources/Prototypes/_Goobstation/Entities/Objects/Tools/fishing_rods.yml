@@ -22,6 +22,12 @@
       types:
         Piercing: 4
   - type: FishingRod
+  # Arcane-Start
+  - type: GuideHelp
+    guides:
+    - ArcaneFishingLegacyRod
+    - Fishing
+  # Arcane-End
 
 # Variation of a normal rod
 - type: entity
