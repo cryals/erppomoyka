@@ -66,10 +66,11 @@ public sealed class BitrunningDomainListing
     public int Cost;
     public string Reward;
     public BitrunningDifficulty Difficulty;
+    public bool IsFishing;
     public bool IsModular;
     public bool HasSecondaryObjectives;
 
-    public BitrunningDomainListing(string id, string name, string description, int cost, string reward, BitrunningDifficulty difficulty, bool isModular, bool hasSecondaryObjectives)
+    public BitrunningDomainListing(string id, string name, string description, int cost, string reward, BitrunningDifficulty difficulty, bool isModular, bool hasSecondaryObjectives, bool isFishing)
     {
         Id = id;
         Name = name;
@@ -77,6 +78,7 @@ public sealed class BitrunningDomainListing
         Cost = cost;
         Reward = reward;
         Difficulty = difficulty;
+        IsFishing = isFishing;
         IsModular = isModular;
         HasSecondaryObjectives = hasSecondaryObjectives;
     }

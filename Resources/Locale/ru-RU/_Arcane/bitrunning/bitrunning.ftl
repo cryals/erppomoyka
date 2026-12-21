@@ -77,6 +77,7 @@ bitrunning-ui-no-clients = Нет активных подключений ава
 bitrunning-ui-client-nohit = Без урона
 bitrunning-ui-client-standard = Стандарт
 bitrunning-ui-difficulty-peaceful = Мирный
+bitrunning-ui-category-fishing = Рыбалка
 bitrunning-ui-difficulty-easy = Лёгкий
 bitrunning-ui-difficulty-medium = Средний
 bitrunning-ui-difficulty-hard = Сложный

@@ -183,7 +183,8 @@ public sealed partial class QuantumConsoleSystem : EntitySystem
                 _domains.GetDisplayReward(domain, server.ScannerTier, server.Points),
                 domain.Difficulty,
                 domain.IsModular,
-                domain.HasSecondaryObjectives));
+                domain.HasSecondaryObjectives,
+                domain.IsFishing && domain.Difficulty == BitrunningDifficulty.Peaceful));
         }
 
         _occupantBuffer.Clear();

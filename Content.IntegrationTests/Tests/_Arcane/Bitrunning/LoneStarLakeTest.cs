@@ -39,6 +39,8 @@ public sealed class LoneStarLakeTest : GameTest
             var texas = SProtoMan.Index(LoneStar);
             Assert.That(texas.Difficulty, Is.EqualTo(BitrunningDifficulty.Peaceful));
             Assert.That(texas.Cost, Is.Zero);
+            Assert.That(texas.IsFishing, Is.True);
+            Assert.That(SProtoMan.Index<BitrunningVirtualDomainPrototype>("BreezeBay").IsFishing, Is.False);
 
             var quantum = SEntMan.System<QuantumServerSystem>();
             var server = SSpawnAtPosition(null, TestMap!.GridCoords);

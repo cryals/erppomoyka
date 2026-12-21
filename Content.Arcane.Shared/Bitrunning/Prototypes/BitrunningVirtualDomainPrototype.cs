@@ -28,6 +28,12 @@ public sealed partial class BitrunningVirtualDomainPrototype : IPrototype
     public BitrunningDifficulty Difficulty { get; private set; } = BitrunningDifficulty.Easy;
 
     /// <summary>
+    /// Include this peaceful domain in the console's Fishing view.
+    /// </summary>
+    [DataField]
+    public bool IsFishing { get; private set; }
+
+    /// <summary>
     /// Optional loot tier override used when selecting delivery reward loot tables.
     /// </summary>
     [DataField]

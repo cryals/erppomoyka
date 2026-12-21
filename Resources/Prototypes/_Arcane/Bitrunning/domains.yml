@@ -30,6 +30,7 @@
   name: bitrunning-domain-lone-star-lake-name
   description: bitrunning-domain-lone-star-lake-desc
   difficulty: Peaceful
+  isFishing: true
   cost: 0
   serverRewardPoints: 1
   bitrunningRewardPoints: 60

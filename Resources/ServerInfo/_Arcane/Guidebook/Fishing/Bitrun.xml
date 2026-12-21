@@ -1,0 +1,21 @@
+<Document>
+# Bitrunning: Fishing
+
+The Fishing list in the quantum console shows peaceful fishing destinations. It does not change the normal domain lists.
+
+## Start a trip
+
+- In [bold]Virtual Domains[/bold], select [bold]Fishing[/bold].
+- Choose [bold]Lone Star Lake — Texas[/bold]. It costs [bold]0 §[/bold] to deploy, so the trip does not deduct any of the quantum server's shared points.
+- Once the server is ready, use [bold]Deploy[/bold]. Enter the domain through your avatar using a connected pod.
+
+## Lone Star Lake
+
+The lake has two places to cast: the brushy cove by the wooden dock and the deeper water by the earthen dam. Aim at the water, not the boards of the pier.
+
+Catch [bold]five fish in total[/bold] during this domain run. Fish caught by the participating avatars count toward the same objective. Picking up a fish already lying on the ground does not count.
+
+Use the ordinary rod's cast action. Once a fish begins to fight, repeatedly use the rod in your active hand with [keybind="ActivateItemInHand"/]. The [bold]Basic fishing rods[/bold] article explains casting and retrieving the lure.
+
+Completing the objective awards the usual Bitrunning rewards during the current shift. The § shown next to a trip's cost comes from the shared quantum server balance, not from any player's personal Bitrunning points.
+</Document>

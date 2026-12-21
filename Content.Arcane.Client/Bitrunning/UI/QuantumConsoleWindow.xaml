@@ -13,6 +13,7 @@
                 <BoxContainer Orientation="Horizontal" SeparationOverride="6">
                     <Label Name="VirtualDomainsHeader" HorizontalExpand="True" Text="{Loc 'bitrunning-ui-virtual-domains'}"/>
                     <BoxContainer Orientation="Horizontal" SeparationOverride="4">
+                        <Button Name="FishingButton" Visible="False" Text="{Loc 'bitrunning-ui-category-fishing'}"/>
                         <Button Name="RandomButton" Text="{Loc 'bitrunning-ui-button-random-short'}"/>
                         <PanelContainer Name="PointsBadge">
                             <Label Name="PointsValue" Margin="6 1 6 1" Text="0"/>

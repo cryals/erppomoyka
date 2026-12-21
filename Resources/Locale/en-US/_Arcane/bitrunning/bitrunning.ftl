@@ -85,6 +85,7 @@ bitrunning-ui-client-nohit = No-Hit
 bitrunning-ui-client-standard = Standard
 
 bitrunning-ui-difficulty-peaceful = Peaceful
+bitrunning-ui-category-fishing = Fishing
 bitrunning-ui-difficulty-easy = Easy
 bitrunning-ui-difficulty-medium = Medium
 bitrunning-ui-difficulty-hard = Hard
