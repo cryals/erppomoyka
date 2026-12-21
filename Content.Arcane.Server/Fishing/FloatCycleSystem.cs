@@ -27,6 +27,8 @@ public sealed partial class FloatCycleSystem : EntitySystem
     private static readonly EntProtoId ThrowingKnowledge = "ThrowingKnowledge";
     private static readonly TimeSpan CastTimeout = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan InputLease = TimeSpan.FromMilliseconds(600);
+    private static readonly TimeSpan InputInterval = TimeSpan.FromMilliseconds(160);
+    private static readonly TimeSpan ViewInterval = TimeSpan.FromMilliseconds(250);
     private const float LandingDistance = 3f;
     private const float ReelSpeed = 1.7f;
 
@@ -54,6 +56,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
         SubscribeLocalEvent<FishingRodComponent, ExternalFishingCastEvent>(OnCast);
         SubscribeLocalEvent<FishingRodComponent, ExternalFishingRodActionEvent>(OnRodAction);
         SubscribeLocalEvent<PlayerDetachedEvent>(OnDetached);
+        SubscribeNetworkEvent<FloatCycleInputEvent>(OnNetworkInput);
     }
 
     private void OnCastAttempt(Entity<FishingRodComponent> rod, ref ExternalFishingCastAttemptEvent args)
@@ -235,7 +238,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
     }
 
     /// <summary>
-    /// Accepts intent from a trusted server caller. A future input adapter must resolve its sender first.
+    /// Accepts intent after the network adapter or a trusted server caller resolves the fisherman.
     /// </summary>
     public bool TryIntent(EntityUid actor, uint nonce, FloatIntent intent)
     {
@@ -267,6 +270,30 @@ public sealed partial class FloatCycleSystem : EntitySystem
         return true;
     }
 
+    private void OnNetworkInput(FloatCycleInputEvent message, EntitySessionEventArgs args)
+    {
+        if (args.SenderSession.AttachedEntity is not { } actor ||
+            !_sessions.TryGetValue(actor, out var session) || session.Nonce != message.Nonce ||
+            !ReferenceEquals(session.Plan.Player, args.SenderSession) || message.Intent > FloatIntent.Release)
+        {
+            return;
+        }
+
+        if (message.Intent == FloatIntent.Neutral)
+        {
+            if (session.Intent != FloatIntent.Neutral)
+                TryIntent(actor, message.Nonce, message.Intent);
+            return;
+        }
+
+        var now = _timing.CurTime;
+        if (now < session.NextInput)
+            return;
+
+        session.NextInput = now + InputInterval;
+        TryIntent(actor, message.Nonce, message.Intent);
+    }
+
     /// <inheritdoc/>
     public override void Update(float frameTime)
     {
@@ -283,24 +310,57 @@ public sealed partial class FloatCycleSystem : EntitySystem
             {
                 session.Phase = FloatPhase.Nibble;
                 session.Deadline = now + TimeSpan.FromSeconds(1.5 + 0.5 * session.Plan.Skill);
-                continue;
             }
-
-            if (now >= session.Deadline)
+            else if (now >= session.Deadline)
             {
-                Abort(session);
+                Abort(session, session.Phase switch
+                {
+                    FloatPhase.Nibble => FloatOutcome.MissedBite,
+                    FloatPhase.Fight or FloatPhase.Ready => FloatOutcome.Escaped,
+                    _ => FloatOutcome.Cancelled,
+                });
                 continue;
             }
+            else
+            {
+                if (session.Phase == FloatPhase.Strike)
+                    session.Phase = FloatPhase.Fight;
 
-            if (session.Phase == FloatPhase.Strike)
-                session.Phase = FloatPhase.Fight;
+                if (session.Phase == FloatPhase.Fight)
+                    AdvanceFight(session, now, ref distance);
+            }
 
-            if (session.Phase == FloatPhase.Fight)
-                AdvanceFight(session, now, distance);
+            if (_sessions.ContainsKey(session.Actor))
+                PublishView(session, now, distance);
         }
     }
 
-    private void AdvanceFight(Session session, TimeSpan now, float distance)
+    private void PublishView(Session session, TimeSpan now, float distance)
+    {
+        var tension = (byte) Math.Clamp((int) MathF.Round(session.Tension * 100f), 0, 100);
+        var tenths = (ushort) Math.Clamp((int) MathF.Round(distance * 10f), 0, ushort.MaxValue);
+        if (session.LastViewPhase == session.Phase &&
+            (now < session.NextView || session.LastTension == tension && session.LastDistance == tenths))
+        {
+            return;
+        }
+
+        session.LastViewPhase = session.Phase;
+        session.LastTension = tension;
+        session.LastDistance = tenths;
+        session.NextView = now + ViewInterval;
+        RaiseNetworkEvent(new FloatCycleViewEvent(session.Nonce, GetNetEntity(session.Actor), GetNetEntity(session.Rod),
+            session.Phase, tension, tenths), session.Plan.Player.Channel);
+    }
+
+    private void PublishEnd(Session session, FloatOutcome outcome)
+    {
+        var player = session.Plan.Player;
+        if (player.AttachedEntity == session.Actor && player.Status is SessionStatus.Connected or SessionStatus.InGame)
+            RaiseNetworkEvent(new FloatCycleEndedEvent(session.Nonce, outcome), player.Channel);
+    }
+
+    private void AdvanceFight(Session session, TimeSpan now, ref float distance)
     {
         var step = (float) Math.Clamp((now - session.LastStep).TotalSeconds, 0, 0.15);
         session.LastStep = now;
@@ -309,7 +369,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
             case FloatIntent.Pull:
                 if (step > 0f && !TryReel(session, step, ref distance))
                 {
-                    Abort(session);
+                    Abort(session, FloatOutcome.Escaped);
                     return;
                 }
 
@@ -327,7 +387,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
 
         if (session.Tension is < 0.05f or > 0.95f || session.ReelRemaining > session.Plan.BreakDistance)
         {
-            Abort(session);
+            Abort(session, FloatOutcome.Escaped);
             return;
         }
 
@@ -412,6 +472,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
         }
 
         _sessions.Remove(session.Actor);
+        PublishEnd(session, FloatOutcome.Landed);
         _fishing.EndExternalFishing(session.Rod, session.Lure, session.Actor, fish);
     }
 
@@ -421,9 +482,10 @@ public sealed partial class FloatCycleSystem : EntitySystem
             Abort(session);
     }
 
-    private void Abort(Session session)
+    private void Abort(Session session, FloatOutcome outcome = FloatOutcome.Cancelled)
     {
         _sessions.Remove(session.Actor);
+        PublishEnd(session, outcome);
         _fishing.EndExternalFishing(session.Rod, session.Lure, session.Actor);
     }
 
@@ -442,28 +504,15 @@ public sealed partial class FloatCycleSystem : EntitySystem
         public TimeSpan Deadline = deadline;
         public TimeSpan IntentUntil;
         public TimeSpan LastStep;
+        public TimeSpan NextInput;
+        public TimeSpan NextView;
+        public FloatPhase? LastViewPhase;
+        public byte LastTension;
+        public ushort LastDistance;
         public EntProtoId? Fish;
         public float Tension;
         public float ReelRemaining;
     }
-}
-
-public enum FloatPhase : byte
-{
-    Cast,
-    Settled,
-    Nibble,
-    Strike,
-    Fight,
-    Ready,
-}
-
-public enum FloatIntent : byte
-{
-    Neutral,
-    Strike,
-    Pull,
-    Release,
 }
 
 public readonly record struct FloatCycleSnapshot(uint Nonce, FloatPhase Phase, float Tension, float ReelRemaining);

@@ -1,7 +1,9 @@
 #nullable enable
 using System.Linq;
 using System.Numerics;
+using Content.Arcane.Client.Fishing;
 using Content.Arcane.Server.Fishing;
+using Content.Arcane.Shared.Fishing;
 using Content.Goobstation.Shared.Fishing.Components;
 using Content.Goobstation.Shared.Fishing.Events;
 using Content.IntegrationTests.Fixtures;
@@ -318,6 +320,44 @@ public sealed class FloatCycleTest : GameTest
                 Hands.TryUseItemInHand(_actor);
                 Assert.That(Rewards(), Is.Empty);
             });
+        }
+        finally
+        {
+            await Cleanup();
+        }
+    }
+
+    [Test]
+    public async Task ResolvedClientCanStrikeOnlyItsCurrentCast()
+    {
+        await Pair.CreateTestMap();
+        try
+        {
+            await Arrange();
+            await Pair.RunTicksSync(12);
+            await Server.WaitAssertion(() => Cast(_target));
+            await WaitFor(FloatPhase.Nibble);
+            await Pair.RunTicksSync(6);
+
+            uint nonce = 0;
+            await Client.WaitAssertion(() =>
+            {
+                var system = CEntMan.System<FloatCycleClientSystem>();
+                Assert.That(system.CurrentView, Is.Not.Null);
+                var view = system.CurrentView!;
+                Assert.That(view.Phase, Is.EqualTo(FloatPhase.Nibble));
+                Assert.That(view.TensionPercent, Is.EqualTo(35));
+                Assert.That(view.DistanceTenths, Is.GreaterThan(0));
+                nonce = view.Nonce;
+                CEntMan.EntityNetManager.SendSystemNetworkMessage(new FloatCycleInputEvent(nonce + 1, FloatIntent.Strike));
+            });
+
+            await Pair.RunTicksSync(6);
+            await Server.WaitAssertion(() => Assert.That(Cycle.GetState(_actor)?.Phase, Is.EqualTo(FloatPhase.Nibble)));
+            await Client.WaitPost(() => CEntMan.EntityNetManager.SendSystemNetworkMessage(
+                new FloatCycleInputEvent(nonce, FloatIntent.Strike)));
+            await WaitFor(FloatPhase.Fight);
+            await Server.WaitAssertion(() => Assert.That(Rewards(), Is.Empty));
         }
         finally
         {
