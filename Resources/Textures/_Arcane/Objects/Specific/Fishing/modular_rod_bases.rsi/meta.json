@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "float_tele_blank"
+    },
+    {
+      "name": "float_tele_assembled"
+    },
+    {
+      "name": "float_tele_collapsed"
+    },
+    {
+      "name": "feeder_blank"
+    },
+    {
+      "name": "feeder_assembled"
+    },
+    {
+      "name": "ultralight_blank"
+    },
+    {
+      "name": "ultralight_assembled"
+    },
+    {
+      "name": "surf_blank"
+    },
+    {
+      "name": "surf_assembled"
+    },
+    {
+      "name": "fly_taper_blank"
+    },
+    {
+      "name": "fly_taper_assembled"
+    }
+  ]
+}

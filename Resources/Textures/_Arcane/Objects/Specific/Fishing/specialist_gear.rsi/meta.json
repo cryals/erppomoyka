@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "part_line_bluespace"
+    },
+    {
+      "name": "attach_line_bluespace"
+    },
+    {
+      "name": "part_reel_bluespace"
+    },
+    {
+      "name": "part_line_fly"
+    },
+    {
+      "name": "attach_line_fly"
+    },
+    {
+      "name": "part_feeder_cage"
+    },
+    {
+      "name": "attach_feeder_cage"
+    },
+    {
+      "name": "part_hook_bluespace"
+    },
+    {
+      "name": "attach_hook_bluespace"
+    },
+    {
+      "name": "part_float_bluespace"
+    },
+    {
+      "name": "attach_float_bluespace"
+    },
+    {
+      "name": "part_hook_offset"
+    },
+    {
+      "name": "attach_hook_offset"
+    },
+    {
+      "name": "part_hook_weed_guard"
+    },
+    {
+      "name": "attach_hook_weed_guard"
+    },
+    {
+      "name": "part_line_heat"
+    },
+    {
+      "name": "attach_line_heat"
+    },
+    {
+      "name": "part_float_slip"
+    },
+    {
+      "name": "attach_float_slip"
+    },
+    {
+      "name": "part_float_night"
+    },
+    {
+      "name": "attach_float_night"
+    },
+    {
+      "name": "part_reel_fly_center"
+    },
+    {
+      "name": "attach_reel_fly_center"
+    },
+    {
+      "name": "part_reel_power_drum"
+    },
+    {
+      "name": "attach_reel_power_drum"
+    }
+  ]
+}

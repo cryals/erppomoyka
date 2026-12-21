@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "wood_blank"
+    },
+    {
+      "name": "reinforced_blank"
+    },
+    {
+      "name": "bluespace_blank"
+    },
+    {
+      "name": "bluespace_reel"
+    },
+    {
+      "name": "line_spool_icon"
+    },
+    {
+      "name": "wood_assembled"
+    },
+    {
+      "name": "reinforced_assembled"
+    },
+    {
+      "name": "bluespace_assembled"
+    }
+  ]
+}

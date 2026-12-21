@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "part_hook_barbed"
+    },
+    {
+      "name": "attach_hook_barbed"
+    },
+    {
+      "name": "part_hook_circle"
+    },
+    {
+      "name": "attach_hook_circle"
+    },
+    {
+      "name": "part_hook_treble"
+    },
+    {
+      "name": "attach_hook_treble"
+    },
+    {
+      "name": "attach_line_mono"
+    },
+    {
+      "name": "part_line_braid"
+    },
+    {
+      "name": "attach_line_braid"
+    },
+    {
+      "name": "part_float_pencil"
+    },
+    {
+      "name": "attach_float_pencil"
+    },
+    {
+      "name": "part_float_pear"
+    },
+    {
+      "name": "attach_float_pear"
+    },
+    {
+      "name": "part_reel_open_spin"
+    },
+    {
+      "name": "attach_reel_open_spin"
+    },
+    {
+      "name": "part_reel_low_cast"
+    },
+    {
+      "name": "attach_reel_low_cast"
+    }
+  ]
+}
