@@ -1,0 +1,171 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseTexasFish
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/texas_fish.rsi
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/texas_fish.rsi
+
+- type: entity
+  abstract: true
+  parent: ArcaneBaseTexasFish
+  id: ArcaneBaseTexasFishPilotArt
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/freshwater_fish.rsi
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/freshwater_fish.rsi
+
+- type: entity
+  parent: ArcaneBaseTexasFish
+  id: ArcaneFishBlacktailShiner
+  name: Blacktail shiner
+  description: A little silver shiner with a black mark at the base of its tail.
+  components:
+  - type: Sprite
+    state: blacktail_shiner
+  - type: Fish
+    difficulty: 0.021
+  - type: StaticPrice
+    price: 90
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseTexasFishPilotArt
+  id: ArcaneFishBluegill
+  name: Bluegill
+  description: A deep-bodied sunfish with blue cheeks and a dark flap on the gill cover.
+  components:
+  - type: Sprite
+    state: bluegill
+  - type: Fish
+    difficulty: 0.023
+  - type: StaticPrice
+    price: 110
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseTexasFish
+  id: ArcaneFishChannelCatfish
+  name: Channel catfish
+  description: Long barbels frame a broad mouth, and its tail is sharply forked.
+  components:
+  - type: Sprite
+    state: channel_catfish
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+
+- type: entity
+  parent: ArcaneBaseTexasFishPilotArt
+  id: ArcaneFishGoldenShiner
+  name: Golden shiner
+  description: A small shiner with a gold sheen, most visible when it turns on its side.
+  components:
+  - type: Sprite
+    state: golden_shiner
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseTexasFishPilotArt
+  id: ArcaneFishGrassPickerel
+  name: Grass pickerel
+  description: A slender olive pike with a flat snout and a dorsal fin set close to the tail.
+  components:
+  - type: Sprite
+    state: grass_pickerel
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+
+- type: entity
+  parent: ArcaneBaseTexasFish
+  id: ArcaneFishGreenSunfish
+  name: Green sunfish
+  description: Blue-green dashes cross the cheek below its surprisingly large mouth.
+  components:
+  - type: Sprite
+    state: green_sunfish
+  - type: Fish
+    difficulty: 0.024
+  - type: StaticPrice
+    price: 115
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseTexasFish
+  id: ArcaneFishRedearSunfish
+  name: Redear sunfish
+  description: A red crescent rims the dark flap behind its eye.
+  components:
+  - type: Sprite
+    state: redear_sunfish
+  - type: Fish
+    difficulty: 0.025
+  - type: StaticPrice
+    price: 125
+
+- type: entity
+  parent: ArcaneBaseTexasFish
+  id: ArcaneFishSmallmouthBuffalo
+  name: Smallmouth buffalo
+  description: A broad freshwater fish with a high back and a small mouth under the snout.
+  components:
+  - type: Sprite
+    state: smallmouth_buffalo
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 3
+
+- type: entity
+  parent: ArcaneBaseTexasFish
+  id: ArcaneFishSpottedBass
+  name: Spotted bass
+  description: Rows of dark spots run along the lower flanks of this bass.
+  components:
+  - type: Sprite
+    state: spotted_bass
+  - type: Fish
+    difficulty: 0.033
+  - type: StaticPrice
+    price: 220
+
+- type: entity
+  parent: ArcaneBaseTexasFishPilotArt
+  id: ArcaneFishWhiteCrappie
+  name: White crappie
+  description: Dark bars run across the silver sides of this tall, laterally flattened fish.
+  components:
+  - type: Sprite
+    state: white_crappie
+  - type: Fish
+    difficulty: 0.026
+  - type: StaticPrice
+    price: 135

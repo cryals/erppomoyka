@@ -1,4 +1,5 @@
 #nullable enable
+using System.Linq;
 using System.Numerics;
 using Content.Arcane.Server.Bitrunning.Systems;
 using Content.Arcane.Server.Fishing;
@@ -12,6 +13,7 @@ using Content.Server.Atmos.EntitySystems;
 using Content.Server.Power.Components;
 using Content.Server.Power.EntitySystems;
 using Content.Shared.Atmos;
+using Content.Shared.EntityTable;
 using Content.Shared.Gravity;
 using Content.Shared.Light.Components;
 using Robust.Shared.GameObjects;
@@ -122,8 +124,14 @@ public sealed class LoneStarLakeTest : GameTest
                 }
                 Assert.That((coveCount, damCount, plainCount), Is.EqualTo((89, 176, 1)));
 
-                AssertBank(8.5f, 11.5f, "ArcaneLoneStarCoveFishingWater");
-                AssertBank(26.5f, 13.5f, "ArcaneLoneStarDamFishingWater");
+                var cove = AssertBank(8.5f, 11.5f, "ArcaneLoneStarCoveFishingWater");
+                var dam = AssertBank(26.5f, 13.5f, "ArcaneLoneStarDamFishingWater");
+                AssertCatchTable(cove,
+                    ("BlacktailShiner", 26), ("Bluegill", 24), ("GoldenShiner", 18), ("GrassPickerel", 7),
+                    ("GreenSunfish", 14), ("RedearSunfish", 10), ("SpottedBass", 6), ("WhiteCrappie", 10));
+                AssertCatchTable(dam,
+                    ("BlacktailShiner", 16), ("Bluegill", 19), ("ChannelCatfish", 14), ("GreenSunfish", 10),
+                    ("RedearSunfish", 12), ("SmallmouthBuffalo", 9), ("WhiteCrappie", 20));
 
                 Assert.That(zones.TryGetZone(Probe(10.5f, 13.5f), out _), Is.False, "The wooden pier is dry.");
                 Assert.That(zones.TryGetZone(Probe(29.5f, 13.5f), out _), Is.False, "The dam is dry.");
@@ -144,10 +152,30 @@ public sealed class LoneStarLakeTest : GameTest
 
                 EntityUid Probe(float x, float y) => SSpawnAtPosition(null, At(grid, x, y));
 
-                void AssertBank(float x, float y, string expected)
+                EntityUid AssertBank(float x, float y, string expected)
                 {
                     Assert.That(zones.TryGetZone(Probe(x, y), out var zone), Is.True);
                     Assert.That(SComp<MetaDataComponent>(zone.Owner).EntityPrototype?.ID, Is.EqualTo(expected));
+                    return zone.Owner;
+                }
+
+                void AssertCatchTable(EntityUid water, params (string Species, int Weight)[] expected)
+                {
+                    var spot = SComp<FishingSpotComponent>(water);
+                    var table = SEntMan.System<EntityTableSystem>().ListSpawns(spot.FishList)
+                        .ToDictionary(entry => entry.spawn, entry => entry.Item2);
+                    var total = expected.Sum(entry => entry.Weight);
+                    Assert.That(table, Has.Count.EqualTo(expected.Length));
+
+                    foreach (var (species, weight) in expected)
+                    {
+                        EntProtoId id = "ArcaneFish" + species;
+                        Assert.That(table.TryGetValue(id, out var probability), Is.True, id.Id);
+                        Assert.That(probability, Is.EqualTo((double) weight / total).Within(1e-6), id.Id);
+                        var fish = SSpawnAtPosition(id.Id, At(grid, 10.5f, 21.5f));
+                        Assert.That(SEntMan.HasComponent<FishComponent>(fish), Is.True, id.Id);
+                        SEntMan.DeleteEntity(fish);
+                    }
                 }
             }
             finally

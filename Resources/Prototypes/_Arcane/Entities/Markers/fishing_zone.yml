@@ -72,15 +72,42 @@
     fishDefaultTimer: 20.0
     fishTimerVariety: 15.0
 
-# Existing freshwater catches until the regional species prototypes are available.
 - type: entityTable
   id: ArcaneLoneStarCoveFishTable
   table: !type:GroupSelector
     children:
-    - id: FishBass
+    - id: ArcaneFishBlacktailShiner
+      weight: 26
+    - id: ArcaneFishBluegill
+      weight: 24
+    - id: ArcaneFishGoldenShiner
+      weight: 18
+    - id: ArcaneFishGrassPickerel
+      weight: 7
+    - id: ArcaneFishGreenSunfish
+      weight: 14
+    - id: ArcaneFishRedearSunfish
+      weight: 10
+    - id: ArcaneFishSpottedBass
+      weight: 6
+    - id: ArcaneFishWhiteCrappie
+      weight: 10
 
 - type: entityTable
   id: ArcaneLoneStarDamFishTable
   table: !type:GroupSelector
     children:
-    - id: FishCat
+    - id: ArcaneFishBlacktailShiner
+      weight: 16
+    - id: ArcaneFishBluegill
+      weight: 19
+    - id: ArcaneFishChannelCatfish
+      weight: 14
+    - id: ArcaneFishGreenSunfish
+      weight: 10
+    - id: ArcaneFishRedearSunfish
+      weight: 12
+    - id: ArcaneFishSmallmouthBuffalo
+      weight: 9
+    - id: ArcaneFishWhiteCrappie
+      weight: 20
