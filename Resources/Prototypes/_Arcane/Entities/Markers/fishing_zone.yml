@@ -1,0 +1,22 @@
+- type: entity
+  parent: MarkerBase
+  id: ArcaneFishingZone
+  name: fishing zone
+  description: A fishing area for a settled float on designated water.
+  components:
+  - type: Sprite
+    layers:
+    - state: blue
+  - type: FishingZone
+  - type: FishingSpot
+    fishList: !type:NestedSelector
+      tableId: WaterFishingLootTable
+    fishDefaultTimer: 20.0
+    fishTimerVariety: 15.0
+
+- type: entity
+  parent: FloorWaterEntity
+  id: ArcaneFishingZoneWater
+  components:
+  - type: FishingSpot
+    zoneWater: true

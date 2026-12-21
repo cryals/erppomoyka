@@ -1,0 +1,124 @@
+using Content.Arcane.Shared.Fishing;
+using Content.Goobstation.Shared.Fishing.Components;
+using Content.Goobstation.Shared.Fishing.Systems;
+using Content.Shared.Throwing;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Physics.Components;
+
+namespace Content.Arcane.Server.Fishing;
+
+/// <summary>
+/// Resolves a settled fishing lure against map-authored fishing zones.
+/// </summary>
+public sealed partial class FishingZoneSystem : EntitySystem
+{
+    private const float SettledSpeedSquared = 0.01f;
+
+    [Dependency] private SharedFishingSystem _fishing = default!;
+    [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<FishingLureComponent, StopThrowEvent>(OnLureStopped);
+    }
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        var pending = EntityQueryEnumerator<PendingFishingZoneLandingComponent, FishingLureComponent, PhysicsComponent>();
+        while (pending.MoveNext(out var uid, out var landing, out var lure, out var body))
+        {
+            if (HasComp<ThrownItemComponent>(uid) || !IsSettled(body))
+                continue;
+
+            RemCompDeferred(uid, landing);
+            ResolveSettledLure((uid, lure));
+        }
+    }
+
+    private void OnLureStopped(Entity<FishingLureComponent> lure, ref StopThrowEvent args)
+    {
+        if (args.User != lure.Comp.Fisher ||
+            !TryComp(lure, out ThrownItemComponent? thrown) ||
+            !thrown.Landed ||
+            !TryComp(lure, out PhysicsComponent? body))
+        {
+            return;
+        }
+
+        // Stopping a throw ends its airborne phase, but the object can still slide on the ground.
+        if (!IsSettled(body))
+        {
+            EnsureComp<PendingFishingZoneLandingComponent>(lure);
+            return;
+        }
+
+        RemCompDeferred<PendingFishingZoneLandingComponent>(lure);
+        ResolveSettledLure(lure);
+    }
+
+    private static bool IsSettled(PhysicsComponent body)
+    {
+        return body.BodyStatus == BodyStatus.OnGround && body.LinearVelocity.LengthSquared() <= SettledSpeedSquared;
+    }
+
+    private void ResolveSettledLure(Entity<FishingLureComponent> lure)
+    {
+        if (TryGetZone(lure.Owner, out var zone))
+            _fishing.TryStartZoneFishing(lure, zone.Comp);
+    }
+
+    /// <summary>
+    /// Finds the containing zone for an entity on a designated water tile.
+    /// </summary>
+    public bool TryGetZone(EntityUid entity, out Entity<FishingSpotComponent> zone)
+    {
+        zone = default;
+        var xform = Transform(entity);
+        if (xform.GridUid is not { } gridUid ||
+            !TryComp<MapGridComponent>(gridUid, out var grid))
+        {
+            return false;
+        }
+
+        var tile = _map.TileIndicesFor(gridUid, grid, xform.Coordinates);
+        var zoneWater = false;
+        foreach (var candidate in _map.GetAnchoredEntities(gridUid, grid, tile))
+        {
+            if (TryComp<FishingSpotComponent>(candidate, out var spot) && spot.ZoneWater)
+            {
+                zoneWater = true;
+                break;
+            }
+        }
+
+        if (!zoneWater)
+            return false;
+
+        var position = _transform.GetWorldPosition(xform);
+        var zones = EntityQueryEnumerator<FishingZoneComponent, FishingSpotComponent, TransformComponent>();
+        var smallestArea = float.PositiveInfinity;
+        while (zones.MoveNext(out var uid, out var area, out var spot, out var marker))
+        {
+            if (marker.GridUid != gridUid || !marker.Anchored)
+                continue;
+
+            var relativePosition = Vector2.Transform(position, _transform.GetInvWorldMatrix(marker));
+            if (!area.Bounds.Contains(relativePosition))
+                continue;
+
+            var size = area.Bounds.Width * area.Bounds.Height;
+            if (size > smallestArea || (size == smallestArea && uid.CompareTo(zone.Owner) >= 0))
+                continue;
+
+            smallestArea = size;
+            zone = (uid, spot);
+        }
+
+        return zone.Owner.IsValid();
+    }
+}

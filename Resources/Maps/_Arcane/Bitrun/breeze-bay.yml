@@ -5,7 +5,7 @@ meta:
   forkId: Orion
   forkVersion: ""
   time: 04/27/2026 14:18:51
-  entityCount: 696
+  entityCount: 673
 maps: []
 grids:
 - 1
@@ -1402,124 +1402,16 @@ entities:
     - type: Transform
       pos: 8.717941,-2.4002705
       parent: 1
-- proto: FishingSpotWater
+- proto: ArcaneFishingZone
   entities:
   - uid: 3
     components:
     - type: Transform
-      pos: -2.5,-11.5
+      pos: 7.5,-11.5
       parent: 1
-  - uid: 5
-    components:
-    - type: Transform
-      pos: 11.5,-5.5
-      parent: 1
-  - uid: 8
-    components:
-    - type: Transform
-      pos: 0.5,-9.5
-      parent: 1
-  - uid: 9
-    components:
-    - type: Transform
-      pos: 14.5,-11.5
-      parent: 1
-  - uid: 10
-    components:
-    - type: Transform
-      pos: 17.5,-15.5
-      parent: 1
-  - uid: 11
-    components:
-    - type: Transform
-      pos: 14.5,-5.5
-      parent: 1
-  - uid: 12
-    components:
-    - type: Transform
-      pos: 9.5,-10.5
-      parent: 1
-  - uid: 13
-    components:
-    - type: Transform
-      pos: 12.5,-13.5
-      parent: 1
-  - uid: 14
-    components:
-    - type: Transform
-      pos: 9.5,-13.5
-      parent: 1
-  - uid: 15
-    components:
-    - type: Transform
-      pos: 2.5,-13.5
-      parent: 1
-  - uid: 16
-    components:
-    - type: Transform
-      pos: 10.5,-17.5
-      parent: 1
-  - uid: 18
-    components:
-    - type: Transform
-      pos: -2.5,-5.5
-      parent: 1
-  - uid: 19
-    components:
-    - type: Transform
-      pos: 3.5,-9.5
-      parent: 1
-  - uid: 20
-    components:
-    - type: Transform
-      pos: 1.5,-16.5
-      parent: 1
-  - uid: 21
-    components:
-    - type: Transform
-      pos: -2.5,-13.5
-      parent: 1
-  - uid: 22
-    components:
-    - type: Transform
-      pos: 0.5,-6.5
-      parent: 1
-  - uid: 23
-    components:
-    - type: Transform
-      pos: 4.5,-4.5
-      parent: 1
-  - uid: 24
-    components:
-    - type: Transform
-      pos: 8.5,-6.5
-      parent: 1
-  - uid: 219
-    components:
-    - type: Transform
-      pos: 10.5,-8.5
-      parent: 1
-  - uid: 688
-    components:
-    - type: Transform
-      pos: 5.5,-10.5
-      parent: 1
-  - uid: 689
-    components:
-    - type: Transform
-      pos: 5.5,-14.5
-      parent: 1
-  - uid: 690
-    components:
-    - type: Transform
-      pos: 17.5,-7.5
-      parent: 1
-  - uid: 691
-    components:
-    - type: Transform
-      pos: 18.5,-4.5
-      parent: 1
-- proto: FloorWaterEntity
+    - type: FishingZone
+      bounds: "-11.5,-6.5,11.5,7.5"
+- proto: ArcaneFishingZoneWater
   entities:
   - uid: 17
     components:

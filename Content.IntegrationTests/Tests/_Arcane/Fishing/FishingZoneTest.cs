@@ -1,0 +1,150 @@
+#nullable enable
+using System.Numerics;
+using Content.Arcane.Server.Fishing;
+using Content.Arcane.Shared.Fishing;
+using Content.Goobstation.Shared.Fishing.Components;
+using Content.Goobstation.Shared.Fishing.Events;
+using Content.IntegrationTests.Fixtures;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Throwing;
+using Robust.Shared.EntitySerialization.Systems;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
+using Robust.Shared.Physics.Systems;
+using Robust.Shared.Utility;
+
+namespace Content.IntegrationTests.Tests._Arcane.Fishing;
+
+[TestOf(typeof(FishingZoneSystem))]
+public sealed class FishingZoneTest : GameTest
+{
+    [Test]
+    public async Task SettledFloatUsesTheBreezeBayZone()
+    {
+        await Pair.CreateTestMap();
+
+        await Server.WaitAssertion(() =>
+        {
+            var zones = SEntMan.System<FishingZoneSystem>();
+            var maps = SEntMan.System<SharedMapSystem>();
+            var loader = SEntMan.System<MapLoaderSystem>();
+            var physics = SEntMan.System<SharedPhysicsSystem>();
+            var hands = SEntMan.System<SharedHandsSystem>();
+            var otherMap = maps.CreateMap(out var mapId);
+
+            try
+            {
+                var path = new ResPath("/Maps/_Arcane/Bitrun/breeze-bay.yml");
+                Assert.That(loader.TryLoadGrid(mapId, path, out var loadedGrid), Is.True);
+                var grid = loadedGrid!.Value.Owner;
+                var center = new EntityCoordinates(grid, new Vector2(7.5f, -11.5f));
+                var fisher = SSpawnAtPosition("MobHuman", center.Offset(new Vector2(0f, 1f)));
+                var rod = SSpawnAtPosition("FishingRod", center);
+                Assert.That(hands.TryPickup(fisher, rod, checkActionBlocker: false, animate: false), Is.True);
+                var lure = SSpawnAtPosition("FishingLure", center);
+                SComp<FishingRodComponent>(rod).FishingLure = lure;
+                var lureComp = SEntMan.EnsureComponent<FishingLureComponent>(lure);
+                lureComp.FishingRod = rod;
+                lureComp.Fisher = fisher;
+
+                var thrown = SEntMan.EnsureComponent<ThrownItemComponent>(lure);
+                thrown.Thrower = fisher;
+                var landing = new LandEvent(fisher, false);
+                SEntMan.EventBus.RaiseLocalEvent(lure, ref landing);
+                var stopped = new StopThrowEvent(fisher);
+                SEntMan.EventBus.RaiseLocalEvent(lure, ref stopped);
+                Assert.That(SEntMan.HasComponent<ActiveFishingRodComponent>(rod), Is.False,
+                    "Passing through water, or stopping before landing, must not start a bite.");
+
+                Assert.That(zones.TryGetZone(lure, out var zone), Is.True);
+                Assert.That(zones.TryGetZone(SSpawnAtPosition(null,
+                    new EntityCoordinates(grid, new Vector2(12.5f, -11.5f))), out _), Is.False,
+                    "The pier inside the rectangle cannot fish.");
+                var foreignGrid = TestMap!.Grid;
+                maps.SetTile(foreignGrid, foreignGrid.Comp, new Vector2i(7, -12), TestMap.Tile.Tile);
+                var foreignPosition = new EntityCoordinates(foreignGrid, center.Position);
+                SSpawnAtPosition("ArcaneFishingZoneWater", foreignPosition);
+                Assert.That(zones.TryGetZone(SSpawnAtPosition(null, foreignPosition), out _), Is.False,
+                    "Identical designated water on another map cannot enter Breeze Bay.");
+
+                var bounds = SComp<FishingZoneComponent>(zone.Owner).Bounds;
+                SComp<FishingZoneComponent>(zone.Owner).Bounds = bounds.Translated(new Vector2(50f, 0f));
+                Assert.That(zones.TryGetZone(lure, out _), Is.False,
+                    "Designated water outside the rectangle cannot fish.");
+                SComp<FishingZoneComponent>(zone.Owner).Bounds = bounds;
+
+                thrown.Landed = true;
+                physics.SetLinearVelocity(lure, Vector2.UnitX);
+                SEntMan.System<ThrownItemSystem>().StopThrow(lure, thrown);
+                Assert.That(SEntMan.HasComponent<ActiveFishingRodComponent>(rod), Is.False,
+                    "A sliding float has not settled.");
+                Assert.That(SEntMan.HasComponent<PendingFishingZoneLandingComponent>(lure), Is.True);
+
+                physics.SetLinearVelocity(lure, Vector2.Zero);
+                zones.Update(0f);
+                var active = SComp<ActiveFishingRodComponent>(rod);
+                Assert.That(active.Fish, Is.Not.Null);
+                Assert.That(active.FishingStartTime, Is.Not.Null);
+                Assert.That(lureComp.AttachedEntity, Is.Null, "The lure must not attach to an object.");
+            }
+            finally
+            {
+                maps.DeleteMap(mapId);
+            }
+        });
+    }
+
+    [Test]
+    public async Task RodActionDoesNotRequireATargetEntity()
+    {
+        await Pair.CreateTestMap();
+        var domain = MapId.Nullspace;
+        var rod = EntityUid.Invalid;
+
+        try
+        {
+            await Server.WaitAssertion(() =>
+            {
+                var maps = SEntMan.System<SharedMapSystem>();
+                maps.CreateMap(out domain, runMapInit: true);
+                var loader = SEntMan.System<MapLoaderSystem>();
+                var path = new ResPath("/Maps/_Arcane/Bitrun/breeze-bay.yml");
+                Assert.That(loader.TryLoadGrid(domain, path, out var loadedGrid), Is.True);
+                var grid = loadedGrid!.Value.Owner;
+                var origin = new EntityCoordinates(grid, new Vector2(6.5f, -11.5f));
+                var fisher = SSpawnAtPosition("MobHuman", origin);
+                rod = SSpawnAtPosition("FishingRod", origin);
+                Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(
+                    fisher, rod, checkActionBlocker: false, animate: false), Is.True);
+
+                var action = new ThrowFishingLureActionEvent
+                {
+                    Performer = fisher,
+                    Target = origin.Offset(new Vector2(2f, 0f)),
+                };
+                SEntMan.EventBus.RaiseLocalEvent(rod, action);
+                var lure = SComp<FishingRodComponent>(rod).FishingLure;
+                Assert.That(lure, Is.Not.Null);
+                Assert.That(SEntMan.HasComponent<ThrownItemComponent>(lure!.Value), Is.True);
+                Assert.That(SEntMan.HasComponent<ActiveFishingRodComponent>(rod), Is.False);
+                // The simulated cast has no player session. Disable only the unrelated ownership poll.
+                SComp<FishingLureComponent>(lure.Value).NextUpdate = TimeSpan.MaxValue;
+            });
+
+            await Pair.RunTicksSync(240);
+            await Server.WaitAssertion(() =>
+            {
+                var lure = SComp<FishingRodComponent>(rod).FishingLure!.Value;
+                Assert.That(SEntMan.HasComponent<ThrownItemComponent>(lure), Is.False);
+                Assert.That(SComp<FishingLureComponent>(lure).AttachedEntity, Is.Null);
+                Assert.That(SComp<ActiveFishingRodComponent>(rod).Fish, Is.Not.Null);
+            });
+        }
+        finally
+        {
+            if (domain != MapId.Nullspace)
+                await Server.WaitPost(() => SEntMan.System<SharedMapSystem>().DeleteMap(domain));
+        }
+    }
+}

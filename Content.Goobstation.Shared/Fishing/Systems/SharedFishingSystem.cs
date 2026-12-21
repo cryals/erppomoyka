@@ -20,6 +20,7 @@ using Robust.Shared.Player;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
 using System.Linq;
+using Robust.Shared.Network; // Arcane
 
 namespace Content.Goobstation.Shared.Fishing.Systems;
 
@@ -41,6 +42,8 @@ public abstract partial class SharedFishingSystem : EntitySystem
     [Dependency] private EntityQuery<ActiveFishingRodComponent> _activeRodQuery;
     [Dependency] private EntityQuery<FishingRodComponent> _rodQuery;
     [Dependency] private EntityQuery<FishingLureComponent> _lureQuery;
+
+    [Dependency] private INetManager _net = default!; // Arcane
 
     private CompName _fishName;
 
@@ -394,9 +397,54 @@ public abstract partial class SharedFishingSystem : EntitySystem
             return;
         }
 
+        // Arcane-Start
+        if (spotComp.ZoneWater)
+            return;
+
+        // Arcane-End
         // Anchor fishing float on an entity
         Anchor(ent, attachedEnt);
 
+        StartFishing(ent, spotComp); // Arcane
+    }
+
+    // Arcane-Start
+    /// <summary>
+    /// Start the normal bite and reeling sequence without attaching the lure to an entity.
+    /// </summary>
+    public bool TryStartZoneFishing(Entity<FishingLureComponent> lure, FishingSpotComponent spot)
+    {
+        var fisher = lure.Comp.Fisher;
+        var rod = lure.Comp.FishingRod;
+        if (_net.IsClient ||
+            TerminatingOrDeleted(lure) ||
+            TerminatingOrDeleted(fisher) ||
+            lure.Comp.AttachedEntity is not null ||
+            !_rodQuery.TryComp(rod, out var rodComp) ||
+            rodComp.FishingLure != lure.Owner ||
+            _activeRodQuery.HasComp(rod) ||
+            !_hands.IsHolding(fisher, rod))
+        {
+            return false;
+        }
+
+        var lurePos = _transform.GetMapCoordinates(lure.Owner);
+        var fisherPos = _transform.GetMapCoordinates(fisher);
+        if (lurePos.MapId != fisherPos.MapId ||
+            (lurePos.Position - fisherPos.Position).LengthSquared() > rodComp.BreakOnDistance * rodComp.BreakOnDistance)
+        {
+            return false;
+        }
+
+        RemComp<ItemComponent>(lure);
+        RemComp<PullableComponent>(lure);
+        StartFishing(lure, spot);
+        return true;
+    }
+
+    private void StartFishing(Entity<FishingLureComponent> ent, FishingSpotComponent spotComp)
+    {
+        // Arcane-End
         // Currently we don't support multiple loots from this
         var fish = _table.GetSpawns(spotComp.FishList).First();
 

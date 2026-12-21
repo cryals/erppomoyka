@@ -7,6 +7,14 @@ namespace Content.Goobstation.Shared.Fishing.Components;
 [RegisterComponent]
 public sealed partial class FishingSpotComponent : Component
 {
+    // Arcane-Start
+    /// <summary>
+    /// This water tile can support a fishing zone but cannot start fishing on collision.
+    /// </summary>
+    [DataField]
+    public bool ZoneWater;
+
+    // Arcane-End
     /// <summary>
     /// All possible fishes to catch here
     /// </summary>
