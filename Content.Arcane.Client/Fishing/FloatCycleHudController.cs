@@ -34,9 +34,12 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private IInputManager _input = default!;
     [Dependency] private DynamicLocalizationManager _localization = default!;
+    [Dependency] private ILocalizationManager _loc = default!;
     [Dependency] private IResourceCache _resources = default!;
     [UISystemDependency] private readonly FloatCycleClientSystem? _fishing = default!;
     [UISystemDependency] private readonly AudioSystem? _audio = default!;
+
+    private const double MetersPerTile = 2.0;
 
     private static readonly SoundPathSpecifier BiteSound = new("/Audio/Effects/pop_high.ogg");
     private static readonly SoundPathSpecifier HighTensionSound = new("/Audio/Machines/twobeep.ogg");
@@ -70,7 +73,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     {
         _phase = MakeLabel("float-fishing-casting", contrast: true);
         _reading = MakeLabel(contrast: true);
-        _reading.Text = Loc.GetString("float-fishing-distance", ("distance", 0f));
+        _reading.Text = FormatDistance(0);
         _percent = MakeLabel();
         _percent.Text = Loc.GetString("float-fishing-tension-short", ("tension", 0));
         _percent.HorizontalAlignment = Control.HAlignment.Center;
@@ -232,7 +235,14 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             _ => "float-fishing-playing",
         };
         _percent.Text = Loc.GetString("float-fishing-tension-short", ("tension", (int) view.TensionPercent));
-        _reading.Text = Loc.GetString("float-fishing-distance", ("distance", view.DistanceTenths / 10.0));
+        _reading.Text = FormatDistance(view.DistanceTenths);
+    }
+
+    private string FormatDistance(ushort distanceTenths)
+    {
+        var meters = distanceTenths * MetersPerTile / 10.0;
+        var formatted = meters.ToString("0.#", _loc.DefaultCulture ?? CultureInfo.InvariantCulture);
+        return Loc.GetString("float-fishing-distance", ("distance", formatted));
     }
 
     private void OnThemeChanged(string selected)
@@ -250,7 +260,11 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             UpdateBinding();
     }
 
-    private void OnCultureChanged(CultureInfo before, CultureInfo after) => UpdateBinding();
+    private void OnCultureChanged(CultureInfo before, CultureInfo after)
+    {
+        UpdateBinding();
+        _reading.Text = FormatDistance(_shown?.DistanceTenths ?? 0);
+    }
 
     private void UpdateBinding()
     {
