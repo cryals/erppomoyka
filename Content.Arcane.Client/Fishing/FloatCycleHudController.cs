@@ -1,8 +1,11 @@
 using Content.Arcane.Shared.Fishing;
 using Content.Client.Gameplay;
 using Content.Client.UserInterface.Systems.Hotbar.Widgets;
+using Content.Shared.Input;
 using Robust.Client.Audio;
 using Robust.Client.Graphics;
+using Robust.Client.Input;
+using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controllers;
 using Robust.Client.UserInterface.Controls;
@@ -20,18 +23,27 @@ namespace Content.Arcane.Client.Fishing;
 public sealed partial class FloatCycleHudController : UIController, IOnStateEntered<GameplayState>, IOnStateExited<GameplayState>
 {
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IInputManager _input = default!;
+    [Dependency] private IResourceCache _resources = default!;
     [UISystemDependency] private readonly FloatCycleClientSystem? _fishing = default!;
     [UISystemDependency] private readonly AudioSystem? _audio = default!;
 
     private static readonly SoundPathSpecifier BiteSound = new("/Audio/Effects/pop_high.ogg");
     private static readonly SoundPathSpecifier HighTensionSound = new("/Audio/Machines/twobeep.ogg");
+    private static readonly SoundPathSpecifier StrikeSound = new("/Audio/Machines/high_tech_confirm.ogg");
+    private static readonly TimeSpan StrikeCueDuration = TimeSpan.FromSeconds(0.65);
     private static readonly SoundPathSpecifier ReadySound = new("/Audio/Machines/quickbeep.ogg");
     private static readonly SoundPathSpecifier LostSound = new("/Audio/Effects/double_beep.ogg");
 
     private PanelContainer? _panel;
     private Label _phase = default!;
     private Label _reading = default!;
-    private ProgressBar _tension = default!;
+    private FloatTensionMeter _tension = default!;
+    private BoxContainer _strikeRow = default!;
+    private FloatStrikeMeter _strikeMeter = default!;
+    private Label _strikeBind = default!;
+    private BoxContainer _strikeCue = default!;
+    private uint? _playedStrikeNonce;
     private FloatCycleViewEvent? _shown;
     private FloatOutcome? _previousOutcome;
     private TimeSpan _outcomeUntil;
@@ -42,11 +54,40 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     {
         _phase = MakeLabel();
         _reading = MakeLabel();
-        _tension = new ProgressBar
+        _tension = new FloatTensionMeter(_resources);
+
+        _strikeMeter = new FloatStrikeMeter(_resources);
+        _strikeBind = MakeLabel();
+        _strikeBind.ClipText = false;
+        _strikeRow = new BoxContainer
         {
             MouseFilter = Control.MouseFilterMode.Ignore,
-            MaxValue = 100,
-            MinHeight = 8,
+            Orientation = BoxContainer.LayoutOrientation.Horizontal,
+            SeparationOverride = 8,
+            Visible = false,
+            Children = { _strikeMeter, MakeKeycap() },
+        };
+
+        var strikeText = MakeLabel();
+        strikeText.ClipText = false;
+        strikeText.Text = Loc.GetString("float-fishing-strike-accepted");
+        _strikeCue = new BoxContainer
+        {
+            Orientation = BoxContainer.LayoutOrientation.Horizontal,
+            HorizontalAlignment = Control.HAlignment.Center,
+            SeparationOverride = 6,
+            MouseFilter = Control.MouseFilterMode.Ignore,
+            Visible = false,
+            Children =
+            {
+                new TextureRect
+                {
+                    Texture = FloatStrikeMeter.Load(_resources, "strike_check.png"),
+                    Stretch = TextureRect.StretchMode.KeepCentered,
+                    MouseFilter = Control.MouseFilterMode.Ignore,
+                },
+                strikeText,
+            },
         };
 
         var body = new BoxContainer
@@ -54,7 +95,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             MouseFilter = Control.MouseFilterMode.Ignore,
             Orientation = BoxContainer.LayoutOrientation.Vertical,
             SeparationOverride = 4,
-            Children = { _phase, _tension, _reading },
+            Children = { _phase, _strikeCue, _strikeRow, _tension, _reading },
         };
         _panel = new PanelContainer
         {
@@ -89,6 +130,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         _panel = null;
         _shown = null;
         _previousOutcome = null;
+        _playedStrikeNonce = null;
         _warnedHigh = false;
     }
 
@@ -106,10 +148,15 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             _panel.Visible = true;
             if (!ReferenceEquals(_shown, view))
                 Display(view);
+            UpdateStrikeFeedback(view, _fishing.StrikeAcceptedAt);
             return;
         }
 
         _shown = null;
+        _playedStrikeNonce = null;
+        _phase.Visible = true;
+        _strikeRow.Visible = false;
+        _strikeCue.Visible = false;
         var outcome = _fishing.LastOutcome;
         if (outcome != null && _previousOutcome != outcome)
         {
@@ -164,11 +211,57 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             _ when low => "float-fishing-low-tension",
             _ => "float-fishing-playing",
         });
-        _tension.Visible = true;
-        _tension.Value = view.TensionPercent;
-        _reading.Visible = true;
-        _reading.Text = Loc.GetString("float-fishing-readout", ("tension", (int) view.TensionPercent),
-            ("distance", view.DistanceTenths / 10.0));
+        var nibble = view.Phase == FloatPhase.Nibble;
+        _tension.Visible = !nibble;
+        _reading.Visible = !nibble;
+        if (nibble)
+        {
+            _strikeBind.Text = _input.GetKeyFunctionButtonString(ContentKeyFunctions.UseItemInHand);
+        }
+        else
+        {
+            _tension.Value = view.TensionPercent;
+            _reading.Text = Loc.GetString("float-fishing-readout", ("tension", (int) view.TensionPercent),
+                ("distance", view.DistanceTenths / 10.0));
+        }
+    }
+
+    private void UpdateStrikeFeedback(FloatCycleViewEvent view, TimeSpan? acceptedAt)
+    {
+        var timeLeft = acceptedAt is { } time && _timing.RealTime - time < StrikeCueDuration;
+        _phase.Visible = !timeLeft;
+        _strikeCue.Visible = timeLeft;
+        if (timeLeft && _playedStrikeNonce != view.Nonce)
+        {
+            _playedStrikeNonce = view.Nonce;
+            PlayCue(StrikeSound);
+        }
+
+        // Do not display a strike window after an accepted rod use while the next view is in flight.
+        _strikeRow.Visible = view.Phase == FloatPhase.Nibble && acceptedAt == null &&
+            _strikeMeter.SetTiming(_timing.CurTime, view);
+    }
+
+    private PanelContainer MakeKeycap()
+    {
+        var art = new StyleBoxTexture
+        {
+            Texture = FloatStrikeMeter.Load(_resources, "strike_keycap.png"),
+            ContentMarginLeftOverride = 7,
+            ContentMarginRightOverride = 7,
+            ContentMarginTopOverride = 1,
+            ContentMarginBottomOverride = 2,
+        };
+        art.SetPatchMargin(StyleBox.Margin.All, 4f);
+
+        return new PanelContainer
+        {
+            MinWidth = 24f,
+            MinHeight = 18f,
+            MouseFilter = Control.MouseFilterMode.Ignore,
+            PanelOverride = art,
+            Children = { _strikeBind },
+        };
     }
 
     private void PlaceAboveHands(PanelContainer panel)

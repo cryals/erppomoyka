@@ -12,12 +12,15 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Item;
 using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Throwing;
+using Content.Shared.Timing.Components;
+using Content.Shared.Timing.Systems;
 using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 
 namespace Content.IntegrationTests.Tests._Arcane.Fishing;
@@ -114,10 +117,34 @@ public sealed class FloatCycleTest : GameTest
                 if (longCast)
                     Assert.That(settledDistance, Is.GreaterThan(4f));
 
-                Assert.That(Cycle.TryIntent(_actor, nonce + 1, FloatIntent.Strike), Is.False);
-                Assert.That(Cycle.TryIntent(lure, nonce, FloatIntent.Strike), Is.False);
-                Assert.That(Cycle.TryIntent(_actor, nonce, FloatIntent.Strike), Is.True);
+                Assert.That(Cycle.TryIntent(_actor, nonce, FloatIntent.Pull), Is.False);
+                var state = Cycle.GetState(_actor)!.Value;
+                var position = FloatStrikeTiming.Sample(Server.ResolveDependency<IGameTiming>().CurTime,
+                    state.NibbleStartedAt, state.NibbleEndsAt).Position;
+                Assert.That(FloatStrikeTiming.IsInside(position, state.StrikeZoneMin, state.StrikeZoneMax), Is.False);
+                Assert.That(Hands.TryUseItemInHand(_actor), Is.True);
+                Assert.That(Cycle.GetState(_actor)?.Phase, Is.EqualTo(FloatPhase.Nibble));
+                Assert.That(Rewards(), Is.Empty);
+            });
+            await UseRodImmediatelyBeforeTargetEntry(returnPass: longCast);
+            await Pair.RunTicksSync(1);
+            await Server.WaitAssertion(() =>
+            {
+                var timing = Server.ResolveDependency<IGameTiming>();
+                var state = Cycle.GetState(_actor)!.Value;
+                var now = FloatStrikeTiming.Sample(timing.CurTime, state.NibbleStartedAt, state.NibbleEndsAt);
+                Assert.That(now.MovingRight, Is.EqualTo(!longCast));
+                Assert.That(FloatStrikeTiming.IsInside(now.Position, state.StrikeZoneMin, state.StrikeZoneMax), Is.True);
+                var before = FloatStrikeTiming.Sample(timing.CurTime - timing.TickPeriod,
+                    state.NibbleStartedAt, state.NibbleEndsAt);
+                Assert.That(FloatStrikeTiming.IsInside(before.Position, state.StrikeZoneMin, state.StrikeZoneMax),
+                    Is.False, "Must use the first valid tick of this pass.");
                 Assert.That(Cycle.TryIntent(_actor, nonce, FloatIntent.Strike), Is.False);
+                Assert.That(Hands.TryUseItemInHand(_actor), Is.True);
+                Assert.That(Cycle.GetState(_actor)?.Phase, Is.EqualTo(FloatPhase.Strike));
+                var tensionAfterStrike = Cycle.GetState(_actor)!.Value.Tension;
+                Hands.TryUseItemInHand(_actor);
+                Assert.That(Cycle.GetState(_actor)!.Value.Tension, Is.EqualTo(tensionAfterStrike));
                 Assert.That(Cycle.TryIntent(_actor, nonce, FloatIntent.Pull), Is.True);
             });
             await Pair.RunTicksSync(16);
@@ -281,14 +308,23 @@ public sealed class FloatCycleTest : GameTest
             }
 
             // Advance the actual server clock beyond the bite window, not any internal session timer.
-            await Pair.RunTicksSync(150);
+            await Pair.RunTicksSync((int) Math.Ceiling(FloatStrikeTiming.NibbleDuration.TotalSeconds /
+                Server.ResolveDependency<IGameTiming>().TickPeriod.TotalSeconds) + 2);
             await Server.WaitAssertion(() =>
             {
                 Assert.That(Cycle.GetState(_actor), Is.Null);
                 Assert.That(Cycle.TryIntent(_actor, nonce, FloatIntent.Strike), Is.False);
                 Assert.That(SComp<FishingRodComponent>(_rod).FishingLure, Is.Null);
+                Hands.TryUseItemInHand(_actor);
                 Assert.That(Rewards(), Is.Empty);
             });
+            if (!switchHand)
+            {
+                await Client.WaitAssertion(() =>
+                {
+                    Assert.That(CEntMan.System<FloatCycleClientSystem>().LastOutcome, Is.EqualTo(FloatOutcome.MissedBite));
+                });
+            }
         }
         finally
         {
@@ -305,11 +341,13 @@ public sealed class FloatCycleTest : GameTest
             await Arrange(longCast: true);
             await Server.WaitAssertion(() => Cast(_target));
             await WaitFor(FloatPhase.Nibble);
+            await WaitForStrikeWindow();
             await Server.WaitAssertion(() =>
             {
                 var state = Cycle.GetState(_actor)!.Value;
                 SSpawnAtPosition("WallSolid", new EntityCoordinates(_target.EntityId, new Vector2(10.5f, 11.5f)));
-                Assert.That(Cycle.TryIntent(_actor, state.Nonce, FloatIntent.Strike), Is.True);
+                Hands.TryUseItemInHand(_actor);
+                Assert.That(Cycle.GetState(_actor)?.Phase, Is.EqualTo(FloatPhase.Strike));
                 Assert.That(Cycle.TryIntent(_actor, state.Nonce, FloatIntent.Pull), Is.True);
             });
             await Pair.RunTicksSync(16);
@@ -328,7 +366,7 @@ public sealed class FloatCycleTest : GameTest
     }
 
     [Test]
-    public async Task ResolvedClientCanStrikeOnlyItsCurrentCast()
+    public async Task NetworkStrikeCannotBypassTheHeldRodTimingGate()
     {
         await Pair.CreateTestMap();
         try
@@ -364,7 +402,14 @@ public sealed class FloatCycleTest : GameTest
             await Client.WaitPost(() => SendClientInput(first, FloatIntent.Strike));
             await Pair.RunTicksSync(6);
             await Server.WaitAssertion(() => Assert.That(Cycle.GetState(_actor)?.Phase, Is.EqualTo(FloatPhase.Nibble)));
+            await WaitForStrikeWindow();
             await Client.WaitPost(() => SendClientInput(second, FloatIntent.Strike));
+            await Pair.RunTicksSync(6);
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(Cycle.GetState(_actor)?.Phase, Is.EqualTo(FloatPhase.Nibble));
+                Hands.TryUseItemInHand(_actor);
+            });
             await WaitFor(FloatPhase.Fight);
 
             // Two packets in the same rate window cannot move the float in the older direction.
@@ -407,6 +452,9 @@ public sealed class FloatCycleTest : GameTest
             Assert.That(view!.Phase, Is.EqualTo(FloatPhase.Nibble));
             Assert.That(view.TensionPercent, Is.EqualTo(35));
             Assert.That(view.DistanceTenths, Is.GreaterThan(0));
+            Assert.That(view.NibbleEndsAt - view.NibbleStartedAt, Is.EqualTo(FloatStrikeTiming.NibbleDuration));
+            Assert.That(view.StrikeZoneMin, Is.LessThan(0.5f));
+            Assert.That(view.StrikeZoneMax, Is.GreaterThan(0.5f));
             nonce = view.Nonce;
         });
         return nonce;
@@ -470,6 +518,75 @@ public sealed class FloatCycleTest : GameTest
     {
         var action = new ThrowFishingLureActionEvent { Performer = _actor, Target = target };
         SEntMan.EventBus.RaiseLocalEvent(_rod, action);
+    }
+
+    private async Task UseRodImmediatelyBeforeTargetEntry(bool returnPass)
+    {
+        for (var i = 0; i < 80; i++)
+        {
+            var attempted = false;
+            var advance = 1;
+            await Server.WaitAssertion(() =>
+            {
+                var state = Cycle.GetState(_actor)!.Value;
+                var timing = Server.ResolveDependency<IGameTiming>();
+                Assert.That(state.Phase, Is.EqualTo(FloatPhase.Nibble));
+                Assert.That(timing.CurTime, Is.LessThan(state.NibbleEndsAt));
+
+                var now = FloatStrikeTiming.Sample(timing.CurTime, state.NibbleStartedAt, state.NibbleEndsAt);
+                var next = FloatStrikeTiming.Sample(timing.CurTime + timing.TickPeriod,
+                    state.NibbleStartedAt, state.NibbleEndsAt);
+                if (now.MovingRight == returnPass ||
+                    FloatStrikeTiming.IsInside(now.Position, state.StrikeZoneMin, state.StrikeZoneMax) ||
+                    !FloatStrikeTiming.IsInside(next.Position, state.StrikeZoneMin, state.StrikeZoneMax))
+                {
+                    // Advance in wider steps only if the intended target entry is not in this span.
+                    var later = FloatStrikeTiming.Sample(timing.CurTime + 8 * timing.TickPeriod,
+                        state.NibbleStartedAt, state.NibbleEndsAt);
+                    if (later.MovingRight == returnPass ||
+                        !FloatStrikeTiming.IsInside(later.Position, state.StrikeZoneMin, state.StrikeZoneMax))
+                    {
+                        advance = 8;
+                    }
+
+                    return;
+                }
+
+                Assert.That(SEntMan.HasComponent<UseDelayComponent>(_rod), Is.True,
+                    "Use the inherited rod cooldown, not a fixture without one.");
+                Assert.That(Hands.TryUseItemInHand(_actor), Is.True);
+                Assert.That(Cycle.GetState(_actor)?.Phase, Is.EqualTo(FloatPhase.Nibble));
+                Assert.That(SEntMan.System<UseDelaySystem>().IsDelayed(_rod), Is.False,
+                    "Out-of-target rod use must not consume the next valid tick.");
+                attempted = true;
+            });
+            if (attempted)
+                return;
+            await Pair.RunTicksSync(advance);
+        }
+
+        Assert.Fail("Never reached the tick immediately before the requested target entry.");
+    }
+
+    private async Task WaitForStrikeWindow()
+    {
+        for (var i = 0; i < 16; i++)
+        {
+            var inside = false;
+            await Server.WaitAssertion(() =>
+            {
+                var state = Cycle.GetState(_actor)!.Value;
+                Assert.That(state.Phase, Is.EqualTo(FloatPhase.Nibble));
+                var (position, _) = FloatStrikeTiming.Sample(Server.ResolveDependency<IGameTiming>().CurTime,
+                    state.NibbleStartedAt, state.NibbleEndsAt);
+                inside = FloatStrikeTiming.IsInside(position, state.StrikeZoneMin, state.StrikeZoneMax);
+            });
+            if (inside)
+                return;
+            await Pair.RunTicksSync(8);
+        }
+
+        Assert.Fail("Never entered the strike target.");
     }
 
     private async Task WaitFor(FloatPhase phase)

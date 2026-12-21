@@ -234,7 +234,8 @@ public sealed partial class FloatCycleSystem : EntitySystem
     public FloatCycleSnapshot? GetState(EntityUid actor)
     {
         return _sessions.TryGetValue(actor, out var session)
-            ? new FloatCycleSnapshot(session.Nonce, session.Phase, session.Tension, session.ReelRemaining)
+            ? new FloatCycleSnapshot(session.Nonce, session.Phase, session.Tension, session.ReelRemaining,
+                session.NibbleStartedAt, session.NibbleEndsAt, session.StrikeZoneMin, session.StrikeZoneMax)
             : null;
     }
 
@@ -250,15 +251,6 @@ public sealed partial class FloatCycleSystem : EntitySystem
         }
 
         var now = _timing.CurTime;
-        if (intent == FloatIntent.Strike && session.Phase == FloatPhase.Nibble)
-        {
-            session.Phase = FloatPhase.Strike;
-            session.Deadline = now + TimeSpan.FromSeconds(20);
-            session.Tension += 0.1f + 0.1f * session.Plan.Skill;
-            session.LastStep = now;
-            return true;
-        }
-
         if (session.Phase is not (FloatPhase.Strike or FloatPhase.Fight) ||
             intent is not (FloatIntent.Pull or FloatIntent.Release or FloatIntent.Neutral))
         {
@@ -275,7 +267,9 @@ public sealed partial class FloatCycleSystem : EntitySystem
     {
         if (args.SenderSession.AttachedEntity is not { } actor ||
             !_sessions.TryGetValue(actor, out var session) || session.Nonce != message.Nonce ||
-            !ReferenceEquals(session.Plan.Player, args.SenderSession) || message.Intent > FloatIntent.Release)
+            !ReferenceEquals(session.Plan.Player, args.SenderSession) ||
+            session.Phase is not (FloatPhase.Strike or FloatPhase.Fight) ||
+            message.Intent is not (FloatIntent.Neutral or FloatIntent.Pull or FloatIntent.Release))
         {
             return;
         }
@@ -319,7 +313,9 @@ public sealed partial class FloatCycleSystem : EntitySystem
             if (session.Phase == FloatPhase.Settled && now >= session.Deadline)
             {
                 session.Phase = FloatPhase.Nibble;
-                session.Deadline = now + TimeSpan.FromSeconds(1.5 + 0.5 * session.Plan.Skill);
+                session.NibbleStartedAt = now;
+                session.NibbleEndsAt = now + FloatStrikeTiming.NibbleDuration;
+                session.Deadline = session.NibbleEndsAt;
             }
             else if (now >= session.Deadline)
             {
@@ -361,8 +357,12 @@ public sealed partial class FloatCycleSystem : EntitySystem
         session.LastDistance = tenths;
         session.LastViewAt = now;
         session.NextView = now + ViewInterval;
+        var nibble = session.Phase == FloatPhase.Nibble;
         RaiseNetworkEvent(new FloatCycleViewEvent(session.Nonce, GetNetEntity(session.Actor), GetNetEntity(session.Rod),
-            session.Phase, tension, tenths), session.Plan.Player.Channel);
+            session.Phase, tension, tenths, nibble ? session.NibbleStartedAt : default,
+            nibble ? session.NibbleEndsAt : default, nibble ? session.StrikeZoneMin : 0f,
+            nibble ? session.StrikeZoneMax : 0f),
+            session.Plan.Player.Channel);
     }
 
     private void PublishEnd(Session session, FloatOutcome outcome)
@@ -476,7 +476,27 @@ public sealed partial class FloatCycleSystem : EntitySystem
             return;
         }
 
-        if (session.Phase != FloatPhase.Ready || _timing.CurTime >= session.Deadline ||
+        var now = _timing.CurTime;
+        if (session.Phase == FloatPhase.Nibble)
+        {
+            var (position, _) = FloatStrikeTiming.Sample(now, session.NibbleStartedAt, session.NibbleEndsAt);
+            if (now >= session.NibbleEndsAt ||
+                !FloatStrikeTiming.IsInside(position, session.StrikeZoneMin, session.StrikeZoneMax) ||
+                !StillValid(session, out _))
+            {
+                return;
+            }
+
+            session.Phase = FloatPhase.Strike;
+            session.Deadline = now + TimeSpan.FromSeconds(20);
+            session.Tension += 0.1f + 0.1f * session.Plan.Skill;
+            session.LastStep = now;
+            RaiseNetworkEvent(new FloatCycleStrikeAcceptedEvent(session.Nonce),
+                session.Plan.Player.Channel);
+            return;
+        }
+
+        if (session.Phase != FloatPhase.Ready || now >= session.Deadline ||
             !StillValid(session, out var distance) || distance > LandingDistance || !HasClearFishingLine(session) ||
             session.Fish is not { } fish)
         {
@@ -514,6 +534,10 @@ public sealed partial class FloatCycleSystem : EntitySystem
         public FloatPhase Phase = FloatPhase.Cast;
         public FloatIntent Intent;
         public TimeSpan Deadline = deadline;
+        public TimeSpan NibbleStartedAt;
+        public TimeSpan NibbleEndsAt;
+        public readonly float StrikeZoneMin = 0.325f - 0.049f * plan.Skill;
+        public readonly float StrikeZoneMax = 0.675f + 0.049f * plan.Skill;
         public TimeSpan IntentUntil;
         public TimeSpan LastStep;
         public TimeSpan NextInput;
@@ -528,4 +552,5 @@ public sealed partial class FloatCycleSystem : EntitySystem
     }
 }
 
-public readonly record struct FloatCycleSnapshot(uint Nonce, FloatPhase Phase, float Tension, float ReelRemaining);
+public readonly record struct FloatCycleSnapshot(uint Nonce, FloatPhase Phase, float Tension, float ReelRemaining,
+    TimeSpan NibbleStartedAt, TimeSpan NibbleEndsAt, float StrikeZoneMin, float StrikeZoneMax);

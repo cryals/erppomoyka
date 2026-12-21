@@ -429,6 +429,7 @@ public abstract partial class SharedFishingSystem : EntitySystem
         if (!args.Handled && ent.Comp.ExternalCycle)
         {
             args.Handled = true;
+            args.ApplyDelay = false;
             if (!_net.IsClient)
             {
                 var action = new ExternalFishingRodActionEvent(args.User, false);

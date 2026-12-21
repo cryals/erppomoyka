@@ -13,6 +13,7 @@ public sealed partial class FloatCycleClientSystem : EntitySystem
 
     public FloatCycleViewEvent? CurrentView { get; private set; }
     public FloatOutcome? LastOutcome { get; private set; }
+    public TimeSpan? StrikeAcceptedAt { get; private set; }
 
     /// <inheritdoc />
     public override void Initialize()
@@ -20,6 +21,7 @@ public sealed partial class FloatCycleClientSystem : EntitySystem
         base.Initialize();
         SubscribeNetworkEvent<FloatCycleViewEvent>(OnView);
         SubscribeNetworkEvent<FloatCycleEndedEvent>(OnEnd);
+        SubscribeNetworkEvent<FloatCycleStrikeAcceptedEvent>(OnStrikeAccepted);
         SubscribeLocalEvent<LocalPlayerDetachedEvent>(OnDetached);
         InitializeInput();
     }
@@ -30,10 +32,19 @@ public sealed partial class FloatCycleClientSystem : EntitySystem
             return;
 
         if (CurrentView?.Nonce != view.Nonce)
+        {
             ClearHeld(sendNeutral: false);
+            StrikeAcceptedAt = null;
+        }
 
         CurrentView = view;
         LastOutcome = null;
+    }
+
+    private void OnStrikeAccepted(FloatCycleStrikeAcceptedEvent accepted)
+    {
+        if (CurrentView?.Nonce == accepted.Nonce)
+            StrikeAcceptedAt ??= _timing.RealTime;
     }
 
     private void OnEnd(FloatCycleEndedEvent ended)
@@ -42,6 +53,7 @@ public sealed partial class FloatCycleClientSystem : EntitySystem
             return;
 
         CurrentView = null;
+        StrikeAcceptedAt = null;
         LastOutcome = ended.Outcome;
         ClearHeld(sendNeutral: false);
     }
@@ -50,6 +62,7 @@ public sealed partial class FloatCycleClientSystem : EntitySystem
     {
         ClearHeld(sendNeutral: false);
         CurrentView = null;
+        StrikeAcceptedAt = null;
         LastOutcome = null;
     }
 }

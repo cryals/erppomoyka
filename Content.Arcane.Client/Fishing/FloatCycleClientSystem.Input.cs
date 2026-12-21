@@ -161,7 +161,6 @@ public sealed partial class FloatCycleClientSystem
     {
         return phase switch
         {
-            FloatPhase.Nibble when pull => FloatIntent.Strike,
             FloatPhase.Strike or FloatPhase.Fight => pull ? FloatIntent.Pull : FloatIntent.Release,
             _ => null,
         };

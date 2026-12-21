@@ -1,10 +1,11 @@
 ui-options-fishing-mouse-wheel = Использовать колесо мыши для рыбалки
-ui-options-function-fishing-pull = Рыбалка: подсечь / подтянуть
+ui-options-function-fishing-pull = Рыбалка: подтянуть
 ui-options-function-fishing-release = Рыбалка: стравить леску
 
 float-fishing-casting = Поплавок в воздухе
 float-fishing-waiting = Ждём поклёвку
 float-fishing-bite = Поклёвка
+float-fishing-strike-accepted = Рыба подсечена
 float-fishing-playing = Рыба на крючке
 float-fishing-high-tension = Высокое натяжение
 float-fishing-low-tension = Леска провисла
