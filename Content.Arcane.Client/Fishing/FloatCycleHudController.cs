@@ -217,10 +217,9 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
 
     private void OnThemeChanged(string selected)
     {
-        var theme = !string.IsNullOrWhiteSpace(selected) &&
-            _prototypes.TryIndex<HudThemePrototype>(selected, out var known)
-            ? known.ID
-            : FloatReelDial.DefaultTheme;
+        var theme = string.IsNullOrWhiteSpace(selected)
+            ? FloatReelDial.DefaultTheme
+            : _prototypes.TryIndex<HudThemePrototype>(selected, out var known) ? known.ID : null;
         _dial.SetTheme(theme);
     }
 

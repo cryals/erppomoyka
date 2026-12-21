@@ -23,9 +23,10 @@ internal sealed class FloatReelDial : Control
     public const int HighTensionPercent = 73;
 
     private readonly IResourceCache _resources;
-    private readonly Dictionary<string, Texture?> _themeArt = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ThemeArt> _themeArt = new(StringComparer.Ordinal);
+    private readonly Texture _defaultZone;
     private Texture? _dial;
-    private readonly Texture _zone;
+    private Texture _zone;
     private readonly Texture _tension;
     private readonly Texture _warning;
     private readonly Texture _tip;
@@ -47,8 +48,8 @@ internal sealed class FloatReelDial : Control
         MouseFilter = MouseFilterMode.Ignore;
 
         _resources = resources;
+        _defaultZone = _zone = Load(resources, "strike_reel_zone_pip.png");
         SetTheme(DefaultTheme);
-        _zone = Load(resources, "strike_reel_zone_pip.png");
         _tension = Load(resources, "strike_reel_tension_pip.png");
         _warning = Load(resources, "strike_reel_warning_pip.png");
         _tip = Load(resources, "strike_reel_tension_tip.png");
@@ -62,21 +63,28 @@ internal sealed class FloatReelDial : Control
         return resources.GetResource<TextureResource>(Art + file, useFallback: false).Texture;
     }
 
-    public void SetTheme(string theme)
+    public void SetTheme(string? theme)
     {
-        _dial = FindThemeArt(theme) ?? FindThemeArt(DefaultTheme);
+        var art = theme == null ? default : FindThemeArt(theme);
+        _dial = art.Dial ?? FindThemeArt(DefaultTheme).Dial;
+        _zone = art.Zone ?? _defaultZone;
     }
 
-    private Texture? FindThemeArt(string theme)
+    private ThemeArt FindThemeArt(string theme)
     {
-        if (_themeArt.TryGetValue(theme, out var texture))
-            return texture;
+        if (_themeArt.TryGetValue(theme, out var art))
+            return art;
 
-        texture = _resources.TryGetResource<TextureResource>($"{Art}ReelThemes/{theme}.png", out var resource)
+        art = new ThemeArt(FindThemeTexture($"{theme}.png"), FindThemeTexture($"{theme}-zone.png"));
+        _themeArt.Add(theme, art);
+        return art;
+    }
+
+    private Texture? FindThemeTexture(string file)
+    {
+        return _resources.TryGetResource<TextureResource>($"{Art}ReelThemes/{file}", out var resource)
             ? resource.Texture
             : null;
-        _themeArt.Add(theme, texture);
-        return texture;
     }
 
     public void ShowIdle() => _mode = DialMode.Idle;
@@ -170,6 +178,8 @@ internal sealed class FloatReelDial : Control
         upperLeft = new Vector2(MathF.Round(upperLeft.X), MathF.Round(upperLeft.Y));
         handle.DrawTextureRect(texture, UIBox2.FromDimensions(upperLeft, size), color);
     }
+
+    private readonly record struct ThemeArt(Texture? Dial, Texture? Zone);
 
     private enum DialMode : byte
     {
