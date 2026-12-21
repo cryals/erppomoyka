@@ -1,0 +1,751 @@
+- type: entity
+  parent: [ BaseItem ]
+  id: ArcaneFishingRig
+  name: modular fishing rig
+  description: A mount for a replaceable rod body and fishing tackle.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/modular_rods_pilot.rsi
+    layers:
+    - state: wood_blank
+  - type: Item
+    size: Normal
+  - type: FishingRig
+  - type: ContainerContainer
+    containers:
+      fishing-body: !type:ContainerSlot
+      fishing-reel: !type:ContainerSlot
+      fishing-line: !type:ContainerSlot
+      fishing-terminal: !type:ContainerSlot
+      fishing-float: !type:ContainerSlot
+      fishing-accessory: !type:ContainerSlot
+
+- type: entity
+  parent: [ BaseItem ]
+  id: ArcaneFishingBodyWood
+  name: ash rod blank
+  description: An ash blank for float fishing and simple bottom rigs.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/modular_rods_pilot.rsi
+    layers:
+    - state: wood_blank
+  - type: Item
+    size: Normal
+    sprite: _Arcane/Objects/Specific/Fishing/InHand/wood.rsi
+  - type: FishingRodBody
+    techniques: [ Float, Bottom ]
+    grade: 1
+    assembledState: wood_assembled
+
+- type: entity
+  parent: [ BaseItem ]
+  id: ArcaneFishingBodyFloatTele
+  name: telescopic rod blank
+  description: Nested sections and a fine tip for float fishing.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/modular_rod_bases.rsi
+    layers:
+    - state: float_tele_blank
+  - type: Item
+    size: Normal
+    sprite: _Arcane/Objects/Specific/Fishing/InHand/float_tele.rsi
+  - type: FishingRodBody
+    techniques: [ Float ]
+    grade: 2
+    assembledState: float_tele_assembled
+
+- type: entity
+  parent: [ BaseItem ]
+  id: ArcaneFishingBodyReinforced
+  name: reinforced graphite rod blank
+  description: A reinforced graphite blank made for spinning tackle.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/modular_rods_pilot.rsi
+    layers:
+    - state: reinforced_blank
+  - type: Item
+    size: Normal
+    sprite: _Arcane/Objects/Specific/Fishing/InHand/reinforced.rsi
+  - type: FishingRodBody
+    techniques: [ Spin ]
+    grade: 2
+    assembledState: reinforced_assembled
+
+- type: entity
+  parent: [ BaseItem ]
+  id: ArcaneFishingBodyFeeder
+  name: feeder rod blank
+  description: A heavy bottom-fishing blank with a short quiver tip.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/modular_rod_bases.rsi
+    layers:
+    - state: feeder_blank
+  - type: Item
+    size: Normal
+    sprite: _Arcane/Objects/Specific/Fishing/InHand/feeder.rsi
+  - type: FishingRodBody
+    techniques: [ Bottom ]
+    grade: 2
+    assembledState: feeder_assembled
+
+- type: entity
+  parent: [ BaseItem ]
+  id: ArcaneFishingBodyUltralight
+  name: ultralight rod blank
+  description: A slender spinning blank for small spoons and jigs.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/modular_rod_bases.rsi
+    layers:
+    - state: ultralight_blank
+  - type: Item
+    size: Normal
+    sprite: _Arcane/Objects/Specific/Fishing/InHand/ultralight.rsi
+  - type: FishingRodBody
+    techniques: [ Spin ]
+    grade: 2
+    assembledState: ultralight_assembled
+
+- type: entity
+  parent: [ BaseItem ]
+  id: ArcaneFishingBodySurf
+  name: surf rod blank
+  description: A thick shore-fishing blank for spinning or bottom tackle.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/modular_rod_bases.rsi
+    layers:
+    - state: surf_blank
+  - type: Item
+    size: Normal
+    sprite: _Arcane/Objects/Specific/Fishing/InHand/surf.rsi
+  - type: FishingRodBody
+    techniques: [ Spin, Bottom ]
+    grade: 2
+    assembledState: surf_assembled
+
+- type: entity
+  parent: [ BaseItem ]
+  id: ArcaneFishingBodyFlyTaper
+  name: fly rod blank
+  description: A flexible blank designed to cast a tapered fly line.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/modular_rod_bases.rsi
+    layers:
+    - state: fly_taper_blank
+  - type: Item
+    size: Normal
+    sprite: _Arcane/Objects/Specific/Fishing/InHand/fly_taper.rsi
+  - type: FishingRodBody
+    techniques: [ Fly ]
+    grade: 2
+    assembledState: fly_taper_assembled
+
+- type: entity
+  parent: [ BaseItem ]
+  id: ArcaneFishingBodyBluespace
+  name: bluespace rod blank
+  description: A split-frame blank compatible with several fishing techniques and advanced tackle.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/modular_rods_pilot.rsi
+    layers:
+    - state: bluespace_blank
+  - type: Item
+    size: Normal
+    sprite: _Arcane/Objects/Specific/Fishing/InHand/bluespace.rsi
+  - type: FishingRodBody
+    techniques: [ Float, Bottom, Spin, Fly ]
+    grade: 3
+    assembledState: bluespace_assembled
+
+- type: entity
+  parent: [ BaseItem ]
+  id: ArcaneFishingTackleBase
+  abstract: true
+  components:
+  - type: Item
+    size: Small
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleReelOpenSpin
+  name: open spinning reel
+  description: An open-spool reel for basic float, bottom and spinning rigs.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/terminal_gear.rsi
+    layers:
+    - state: part_reel_open_spin
+  - type: FishingTackle
+    slot: Reel
+    techniques: [ Float, Bottom, Spin ]
+    minimumBodyGrade: 1
+    mountedSprite: _Arcane/Objects/Specific/Fishing/terminal_gear.rsi
+    mountedState: attach_reel_open_spin
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleReelLowCast
+  name: low-profile casting reel
+  description: A compact baitcaster for bottom and spinning tackle.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/terminal_gear.rsi
+    layers:
+    - state: part_reel_low_cast
+  - type: FishingTackle
+    slot: Reel
+    techniques: [ Bottom, Spin ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/terminal_gear.rsi
+    mountedState: attach_reel_low_cast
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleReelFlyCenter
+  name: fly reel
+  description: A perforated disc reel for tapered fly line.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    layers:
+    - state: part_reel_fly_center
+  - type: FishingTackle
+    slot: Reel
+    techniques: [ Fly ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    mountedState: attach_reel_fly_center
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleReelPowerDrum
+  name: power drum reel
+  description: A wide drum reel for heavy bottom tackle.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    layers:
+    - state: part_reel_power_drum
+  - type: FishingTackle
+    slot: Reel
+    techniques: [ Bottom ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    mountedState: attach_reel_power_drum
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleReelBluespace
+  name: bluespace reel
+  description: An open C-frame reel for advanced modular rigs.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    layers:
+    - state: part_reel_bluespace
+  - type: FishingTackle
+    slot: Reel
+    techniques: [ Float, Bottom, Spin, Fly ]
+    minimumBodyGrade: 3
+    mountedSprite: _Arcane/Objects/Specific/Fishing/modular_rods_pilot.rsi
+    mountedState: bluespace_reel
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleLineMono
+  name: monofilament line
+  description: A spool of flexible general-purpose monofilament.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/modular_rods_pilot.rsi
+    layers:
+    - state: line_spool_icon
+  - type: FishingTackle
+    slot: Line
+    techniques: [ Float, Bottom, Spin ]
+    minimumBodyGrade: 1
+    mountedSprite: _Arcane/Objects/Specific/Fishing/terminal_gear.rsi
+    mountedState: attach_line_mono
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleLineBraid
+  name: braided line
+  description: A cross-wound braid for bottom and spinning rigs.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/terminal_gear.rsi
+    layers:
+    - state: part_line_braid
+  - type: FishingTackle
+    slot: Line
+    techniques: [ Bottom, Spin ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/terminal_gear.rsi
+    mountedState: attach_line_braid
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleLineFluorocarbon
+  name: fluorocarbon line
+  description: Pale, translucent leader material.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    layers:
+    - state: part_line_fluorocarbon
+  - type: FishingTackle
+    slot: Line
+    techniques: [ Float, Bottom, Spin ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    mountedState: attach_line_fluorocarbon
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleLineWire
+  name: steel leader
+  description: A twisted steel leader for toothy fish.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    layers:
+    - state: part_line_wire
+  - type: FishingTackle
+    slot: Line
+    techniques: [ Bottom, Spin ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    mountedState: attach_line_wire
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleLineHeat
+  name: heat-resistant line
+  description: Heat-resistant line on a ceramic spool.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    layers:
+    - state: part_line_heat
+  - type: FishingTackle
+    slot: Line
+    techniques: [ Float, Bottom, Spin ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    mountedState: attach_line_heat
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleLineFly
+  name: tapered fly line
+  description: A tapered line specifically made to cast a light fly.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    layers:
+    - state: part_line_fly
+  - type: FishingTackle
+    slot: Line
+    techniques: [ Fly ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    mountedState: attach_line_fly
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleLineBluespace
+  name: bluespace line
+  description: Separated coils of line around a bluespace core.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    layers:
+    - state: part_line_bluespace
+  - type: FishingTackle
+    slot: Line
+    techniques: [ Float, Bottom, Spin ]
+    minimumBodyGrade: 3
+    mountedSprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    mountedState: attach_line_bluespace
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleHookBarbed
+  name: barbed single hook
+  description: A simple single hook for float and bottom fishing.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/terminal_gear.rsi
+    layers:
+    - state: part_hook_barbed
+  - type: FishingTackle
+    slot: Terminal
+    techniques: [ Float, Bottom ]
+    minimumBodyGrade: 1
+    mountedSprite: _Arcane/Objects/Specific/Fishing/terminal_gear.rsi
+    mountedState: attach_hook_barbed
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleHookCircle
+  name: circle hook
+  description: A circular hook with an inward point for bottom fishing.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/terminal_gear.rsi
+    layers:
+    - state: part_hook_circle
+  - type: FishingTackle
+    slot: Terminal
+    techniques: [ Bottom ]
+    minimumBodyGrade: 1
+    mountedSprite: _Arcane/Objects/Specific/Fishing/terminal_gear.rsi
+    mountedState: attach_hook_circle
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleHookTreble
+  name: treble hook
+  description: Three exposed points for an open-water spinning rig.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/terminal_gear.rsi
+    layers:
+    - state: part_hook_treble
+  - type: FishingTackle
+    slot: Terminal
+    techniques: [ Spin ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/terminal_gear.rsi
+    mountedState: attach_hook_treble
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleHookOffset
+  name: offset hook
+  description: A wide-gap offset hook for a soft lure.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    layers:
+    - state: part_hook_offset
+  - type: FishingTackle
+    slot: Terminal
+    techniques: [ Spin ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    mountedState: attach_hook_offset
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleHookWeedGuard
+  name: weedless hook
+  description: A guarded hook for spinning near vegetation.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    layers:
+    - state: part_hook_weed_guard
+  - type: FishingTackle
+    slot: Terminal
+    techniques: [ Spin ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    mountedState: attach_hook_weed_guard
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleHookBluespace
+  name: bluespace hook
+  description: A reinforced hook with a faceted stop at the shank.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    layers:
+    - state: part_hook_bluespace
+  - type: FishingTackle
+    slot: Terminal
+    techniques: [ Float, Bottom, Spin ]
+    minimumBodyGrade: 3
+    mountedSprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    mountedState: attach_hook_bluespace
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleMormyshkaDrop
+  name: drop mormyshka
+  description: A narrow weighted jig for a vertical presentation.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    layers:
+    - state: part_mormyshka_drop
+  - type: FishingTackle
+    slot: Terminal
+    techniques: [ Spin ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    mountedState: attach_mormyshka_drop
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleMormyshkaFlatBug
+  name: flat mormyshka
+  description: A squat weighted jig shaped like a small bug.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    layers:
+    - state: part_mormyshka_flat_bug
+  - type: FishingTackle
+    slot: Terminal
+    techniques: [ Spin ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    mountedState: attach_mormyshka_flat_bug
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleSpoonWide
+  name: wide spoon lure
+  description: A broad copper spoon for a slow retrieve.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    layers:
+    - state: part_spoon_wide
+  - type: FishingTackle
+    slot: Terminal
+    techniques: [ Spin ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    mountedState: attach_spoon_wide
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleSpoonWillow
+  name: willow spoon lure
+  description: A narrow silver spoon for spinning.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    layers:
+    - state: part_spoon_willow
+  - type: FishingTackle
+    slot: Terminal
+    techniques: [ Spin ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    mountedState: attach_spoon_willow
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleFlyDry
+  name: dry fly
+  description: A feathered imitation designed to sit on the surface.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    layers:
+    - state: part_fly_dry
+  - type: FishingTackle
+    slot: Terminal
+    techniques: [ Fly ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    mountedState: attach_fly_dry
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleFlyNymph
+  name: nymph fly
+  description: A bead-headed fly for a presentation below the surface.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    layers:
+    - state: part_fly_nymph
+  - type: FishingTackle
+    slot: Terminal
+    techniques: [ Fly ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    mountedState: attach_fly_nymph
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleFlyStreamer
+  name: streamer fly
+  description: A long feathered fly shaped like a small baitfish.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    layers:
+    - state: part_fly_streamer
+  - type: FishingTackle
+    slot: Terminal
+    techniques: [ Fly ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    mountedState: attach_fly_streamer
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleFloatPencil
+  name: pencil float
+  description: A narrow antenna float for calm water.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/terminal_gear.rsi
+    layers:
+    - state: part_float_pencil
+  - type: FishingTackle
+    slot: Float
+    techniques: [ Float ]
+    minimumBodyGrade: 1
+    mountedSprite: _Arcane/Objects/Specific/Fishing/terminal_gear.rsi
+    mountedState: attach_float_pencil
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleFloatPear
+  name: pear float
+  description: A conspicuous pear-shaped float for ripples.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/terminal_gear.rsi
+    layers:
+    - state: part_float_pear
+  - type: FishingTackle
+    slot: Float
+    techniques: [ Float ]
+    minimumBodyGrade: 1
+    mountedSprite: _Arcane/Objects/Specific/Fishing/terminal_gear.rsi
+    mountedState: attach_float_pear
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleFloatSlip
+  name: slip float
+  description: A long float with a through-channel for the line.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    layers:
+    - state: part_float_slip
+  - type: FishingTackle
+    slot: Float
+    techniques: [ Float ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    mountedState: attach_float_slip
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleFloatNight
+  name: lantern float
+  description: A squat float with a large faceted lens.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    layers:
+    - state: part_float_night
+  - type: FishingTackle
+    slot: Float
+    techniques: [ Float ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    mountedState: attach_float_night
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleFloatBluespace
+  name: bluespace float
+  description: A faceted float held between two splayed supports.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    layers:
+    - state: part_float_bluespace
+  - type: FishingTackle
+    slot: Float
+    techniques: [ Float ]
+    minimumBodyGrade: 3
+    mountedSprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    mountedState: attach_float_bluespace
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleSinkerSplitShot
+  name: split-shot sinker
+  description: A slotted shot for balancing a float rig.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    layers:
+    - state: part_sinker_split_shot
+  - type: FishingTackle
+    slot: Accessory
+    techniques: [ Float ]
+    minimumBodyGrade: 1
+    mountedSprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    mountedState: attach_sinker_split_shot
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleSinkerInlineOlive
+  name: inline olive sinker
+  description: A streamlined sliding weight for bottom rigs.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    layers:
+    - state: part_sinker_inline_olive
+  - type: FishingTackle
+    slot: Accessory
+    techniques: [ Bottom ]
+    minimumBodyGrade: 1
+    mountedSprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    mountedState: attach_sinker_inline_olive
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleSinkerPyramid
+  name: pyramid sinker
+  description: A broad-based bottom weight made for moving water.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    layers:
+    - state: part_sinker_pyramid
+  - type: FishingTackle
+    slot: Accessory
+    techniques: [ Bottom ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
+    mountedState: attach_sinker_pyramid
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleFeederCage
+  name: cage feeder
+  description: A weighted mesh cage with a separate attachment eye.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    layers:
+    - state: part_feeder_cage
+  - type: FishingTackle
+    slot: Accessory
+    techniques: [ Bottom ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/specialist_gear.rsi
+    mountedState: attach_feeder_cage
