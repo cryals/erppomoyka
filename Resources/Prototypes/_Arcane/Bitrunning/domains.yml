@@ -26,6 +26,18 @@
   objectiveTarget: 5
 
 - type: bitrunningVirtualDomain
+  id: LoneStarLake
+  name: bitrunning-domain-lone-star-lake-name
+  description: bitrunning-domain-lone-star-lake-desc
+  difficulty: Peaceful
+  cost: 0
+  serverRewardPoints: 1
+  bitrunningRewardPoints: 60
+  mapPath: /Maps/_Arcane/Bitrun/fishing/lone-star-lake.yml
+  objectiveType: CatchFish
+  objectiveTarget: 5
+
+- type: bitrunningVirtualDomain
   id: GrasslandHunt
   name: bitrunning-domain-grassland-hunt-name
   description: bitrunning-domain-grassland-hunt-desc

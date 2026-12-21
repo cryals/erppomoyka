@@ -37,3 +37,36 @@
     - id: FishCat
     - id: FishSilver
     - id: FishTropical
+
+- type: entity
+  parent: ArcaneFishingZone
+  id: ArcaneLoneStarCoveFishingZone
+  components:
+  - type: FishingSpot
+    fishList: !type:NestedSelector
+      tableId: ArcaneLoneStarCoveFishTable
+    fishDefaultTimer: 20.0
+    fishTimerVariety: 15.0
+
+- type: entity
+  parent: ArcaneFishingZone
+  id: ArcaneLoneStarDamFishingZone
+  components:
+  - type: FishingSpot
+    fishList: !type:NestedSelector
+      tableId: ArcaneLoneStarDamFishTable
+    fishDefaultTimer: 20.0
+    fishTimerVariety: 15.0
+
+# Existing freshwater catches until the regional species prototypes are available.
+- type: entityTable
+  id: ArcaneLoneStarCoveFishTable
+  table: !type:GroupSelector
+    children:
+    - id: FishBass
+
+- type: entityTable
+  id: ArcaneLoneStarDamFishTable
+  table: !type:GroupSelector
+    children:
+    - id: FishCat
