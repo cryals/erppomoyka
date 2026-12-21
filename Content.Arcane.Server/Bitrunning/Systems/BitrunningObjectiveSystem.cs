@@ -46,7 +46,7 @@ public sealed partial class BitrunningObjectiveSystem : EntitySystem
         SubscribeLocalEvent<BitrunningDomainEnemyObjectiveComponent, MobStateChangedEvent>(OnEnemyStateChanged);
         SubscribeLocalEvent<BitrunningDomainEnemyObjectiveComponent, EntityTerminatingEvent>(OnEnemyTerminating);
         SubscribeLocalEvent<BitrunningDespawnOnOpenComponent, StorageAfterOpenEvent>(OnRewardCacheOpened);
-        SubscribeLocalEvent<AvatarConnectionComponent, FishCaughtEvent>(OnFishCaught);
+        SubscribeLocalEvent<TransformComponent, FishCaughtEvent>(OnFishCaught);
     }
 
     public override void Update(float frameTime)
@@ -200,15 +200,20 @@ public sealed partial class BitrunningObjectiveSystem : EntitySystem
         _server.AddObjectiveProgress(serverUid, ent.Comp.Points);
     }
 
-    private void OnFishCaught(Entity<AvatarConnectionComponent> ent, ref FishCaughtEvent args)
+    private void OnFishCaught(Entity<TransformComponent> fish, ref FishCaughtEvent args)
     {
-        if (!TryResolveDomainMapUid(ent.Owner, null, out var mapUid))
+        if (!TryComp<AvatarConnectionComponent>(args.User, out var connection)
+            || connection.Disconnecting
+            || connection.Server is not { } serverUid
+            || !TryComp<QuantumServerComponent>(serverUid, out var server)
+            || !server.ActiveConnections.Contains(args.User))
             return;
 
-        if (!_server.TryGetServerByDomainMap(mapUid, out var serverUid, out var server))
-            return;
-
-        if (server.ObjectiveType != BitrunningObjectiveType.CatchFish)
+        if (server.ObjectiveType != BitrunningObjectiveType.CatchFish
+            || server.DomainMapUid is not { } domainMapUid
+            || !TryResolveDomainMapUid(args.User, null, out var avatarMapUid)
+            || avatarMapUid != domainMapUid
+            || fish.Comp.MapUid != domainMapUid)
             return;
 
         _server.AddObjectiveProgress(serverUid, 1);
