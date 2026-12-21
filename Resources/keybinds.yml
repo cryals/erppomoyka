@@ -716,3 +716,13 @@ binds:
   type: State
   key: E
 # Arcane-End
+# Arcane-Start: fishing
+- function: FishingPull
+  type: State
+  key: PageUp
+  mod1: Control
+- function: FishingRelease
+  type: State
+  key: PageDown
+  mod1: Control
+# Arcane-End

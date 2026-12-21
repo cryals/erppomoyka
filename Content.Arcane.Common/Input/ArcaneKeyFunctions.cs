@@ -12,4 +12,6 @@ public static class ArcaneKeyFunctions
     public static readonly BoundKeyFunction PosingOffsetDown = "PosingOffsetDown";
     public static readonly BoundKeyFunction PosingRotateNegative = "PosingRotateNegative";
     public static readonly BoundKeyFunction PosingRotatePositive = "PosingRotatePositive";
+    public static readonly BoundKeyFunction FishingPull = "FishingPull";
+    public static readonly BoundKeyFunction FishingRelease = "FishingRelease";
 }

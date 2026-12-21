@@ -18,6 +18,7 @@ using Robust.Shared.Input;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 using static Robust.Client.UserInterface.Controls.BoxContainer;
+using Content.Arcane.Common.CCVar; // Arcane
 using Content.Arcane.Common.Input; // Arcane
 
 namespace Content.Client.Options.UI.Tabs
@@ -257,6 +258,12 @@ namespace Content.Client.Options.UI.Tabs
             AddButton(ArcaneKeyFunctions.PosingOffsetDown);
             AddButton(ArcaneKeyFunctions.PosingRotateNegative);
             AddButton(ArcaneKeyFunctions.PosingRotatePositive);
+            // Arcane-End
+
+            // Arcane-Start
+            AddToggleCvarCheckBox("ui-options-fishing-mouse-wheel", ArcaneCVars.FishingMouseWheel);
+            AddButton(ArcaneKeyFunctions.FishingPull);
+            AddButton(ArcaneKeyFunctions.FishingRelease);
             // Arcane-End
 
             AddHeader("ui-options-header-interaction-adv");

@@ -21,12 +21,16 @@ public sealed partial class FloatCycleClientSystem : EntitySystem
         SubscribeNetworkEvent<FloatCycleViewEvent>(OnView);
         SubscribeNetworkEvent<FloatCycleEndedEvent>(OnEnd);
         SubscribeLocalEvent<LocalPlayerDetachedEvent>(OnDetached);
+        InitializeInput();
     }
 
     private void OnView(FloatCycleViewEvent view)
     {
         if (_player.LocalEntity is not { } actor || view.Actor != GetNetEntity(actor))
             return;
+
+        if (CurrentView?.Nonce != view.Nonce)
+            ClearHeld(sendNeutral: false);
 
         CurrentView = view;
         LastOutcome = null;
@@ -39,10 +43,12 @@ public sealed partial class FloatCycleClientSystem : EntitySystem
 
         CurrentView = null;
         LastOutcome = ended.Outcome;
+        ClearHeld(sendNeutral: false);
     }
 
     private void OnDetached(LocalPlayerDetachedEvent args)
     {
+        ClearHeld(sendNeutral: false);
         CurrentView = null;
         LastOutcome = null;
     }

@@ -1,0 +1,16 @@
+ui-options-fishing-mouse-wheel = Использовать колесо мыши для рыбалки
+ui-options-function-fishing-pull = Рыбалка: подсечь / подтянуть
+ui-options-function-fishing-release = Рыбалка: стравить леску
+
+float-fishing-casting = Поплавок в воздухе
+float-fishing-waiting = Ждём поклёвку
+float-fishing-bite = Поклёвка
+float-fishing-playing = Рыба на крючке
+float-fishing-high-tension = Высокое натяжение
+float-fishing-low-tension = Леска провисла
+float-fishing-at-shore = Улов у берега
+float-fishing-readout = Натяжение: { $tension }%   ·   Расстояние: { $distance } кл.
+float-fishing-caught = Рыба поймана
+float-fishing-missed = Поклёвка пропущена
+float-fishing-escaped = Рыба сошла
+float-fishing-cancelled = Рыбалка прервана

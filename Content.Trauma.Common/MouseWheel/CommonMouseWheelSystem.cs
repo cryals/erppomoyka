@@ -4,5 +4,17 @@ namespace Content.Trauma.Common.MouseWheel;
 
 public abstract class CommonMouseWheelSystem : EntitySystem
 {
-    public abstract void HandleMouseWheel(Vector2 delta);
+    // Arcane-Edit: report a world claim without changing explicit camera modifier behavior.
+    public abstract bool HandleMouseWheel(Vector2 delta, bool allowWorldClaim);
 }
+
+// Arcane-Start
+/// <summary>
+/// Offers an ordinary wheel movement over the primary gameplay surface to an optional feature.
+/// </summary>
+[ByRefEvent]
+public record struct UnmodifiedWorldWheelEvent(Vector2 Delta)
+{
+    public bool Claimed;
+}
+// Arcane-End

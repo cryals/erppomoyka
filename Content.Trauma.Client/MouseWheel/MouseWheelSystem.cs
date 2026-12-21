@@ -9,6 +9,7 @@ using Content.Trauma.Common.Input;
 using Content.Trauma.Common.MouseWheel;
 using Robust.Client.Input;
 using Robust.Client.Player;
+using Robust.Client.UserInterface;
 using Robust.Shared.Configuration;
 using Robust.Shared.Input;
 
@@ -21,6 +22,7 @@ public sealed partial class MouseWheelSystem : CommonMouseWheelSystem
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private InputSystem _input = default!;
     [Dependency] private SharedTargetingSystem _targeting = default!;
+    [Dependency] private IUserInterfaceManager _ui = default!; // Arcane
 
     private bool _zoom;
     private bool _rotate;
@@ -37,7 +39,7 @@ public sealed partial class MouseWheelSystem : CommonMouseWheelSystem
         Subs.CVar(_cfg, TraumaCVars.MouseWheelTargeting, x => _target = x, true);
     }
 
-    public override void HandleMouseWheel(Vector2 delta)
+    public override bool HandleMouseWheel(Vector2 delta, bool allowWorldClaim) // Arcane-Edit: report optional world input claim
     {
         // Get priority of mouse wheel behavior, priority < 0 means behavior cannot be executed
         // Only one behavior can be executed at once, get highest priority one
@@ -50,8 +52,22 @@ public sealed partial class MouseWheelSystem : CommonMouseWheelSystem
         _methods[GetMouseWheelBehaviorPriority(TraumaKeyFunctions.ZoomMod, _zoom)] = ZoomBehavior;
 
         var (priority, method) = _methods.MaxBy(x => x.Key);
+        // Arcane-Start
+        // Explicit aim, camera rotation, and zoom modifiers retain their original ordering.
+        // A native control drag, including a world drag grabbed by the viewport, is not fishing.
+        if (priority <= 0 && allowWorldClaim && delta.Y != 0f && float.IsFinite(delta.Y) && _ui.ControlFocused == null)
+        {
+            var claim = new UnmodifiedWorldWheelEvent(delta);
+            RaiseLocalEvent(ref claim);
+            if (claim.Claimed)
+                return true;
+        }
+        // Arcane-End
+
         if (priority >= 0)
             method(delta);
+
+        return false; // Arcane
     }
 
     private int GetMouseWheelBehaviorPriority(BoundKeyFunction function, bool cvar)
