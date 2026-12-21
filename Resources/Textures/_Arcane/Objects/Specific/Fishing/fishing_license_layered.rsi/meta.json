@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "base_basic"
+    },
+    {
+      "name": "base_upgraded"
+    },
+    {
+      "name": "flag_none"
+    },
+    {
+      "name": "flag_france"
+    },
+    {
+      "name": "flag_ukraine"
+    },
+    {
+      "name": "flag_dr_congo"
+    },
+    {
+      "name": "flag_japan"
+    },
+    {
+      "name": "flag_mongolia"
+    },
+    {
+      "name": "flag_netherlands"
+    },
+    {
+      "name": "flag_czechia"
+    },
+    {
+      "name": "flag_germany"
+    },
+    {
+      "name": "flag_italy"
+    },
+    {
+      "name": "flag_united_kingdom"
+    },
+    {
+      "name": "flag_united_states"
+    },
+    {
+      "name": "flag_canada"
+    },
+    {
+      "name": "flag_brazil"
+    },
+    {
+      "name": "flag_peru"
+    },
+    {
+      "name": "flag_bolivia"
+    }
+  ]
+}
