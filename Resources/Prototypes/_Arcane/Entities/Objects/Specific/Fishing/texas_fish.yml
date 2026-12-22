@@ -163,6 +163,8 @@
   name: White crappie
   description: Dark bars run across the silver sides of this tall, laterally flattened fish.
   components:
+  - type: MeasuredFloatFishBehavior
+    cautiousBite: true
   - type: Sprite
     state: white_crappie
   - type: Fish

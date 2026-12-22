@@ -33,6 +33,8 @@ public sealed partial class FloatCycleSystem : EntitySystem
     private static readonly TimeSpan ViewHeartbeat = TimeSpan.FromSeconds(1);
     private const float LandingDistance = 3f;
     private const float ReelSpeed = 1.7f;
+    private const float PayoutSpeed = 0.15f;
+    private const float PayoutEpsilon = 0.0001f;
 
     [Dependency] private ActionBlockerSystem _actions = default!;
     [Dependency] private EntityTableSystem _tables = default!;
@@ -63,6 +65,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
         SubscribeLocalEvent<FishingRodComponent, HandDeselectedEvent>(OnReservedRodDeselected);
         SubscribeLocalEvent<FishingRodComponent, GotUnequippedHandEvent>(OnReservedRodUnequipped);
         SubscribeLocalEvent<PlayerDetachedEvent>(OnDetached);
+        InitializeMeasuredDrag();
         SubscribeNetworkEvent<FloatCycleInputEvent>(OnNetworkInput);
     }
 
@@ -275,12 +278,22 @@ public sealed partial class FloatCycleSystem : EntitySystem
         RemComp<ItemComponent>(lure);
         RemComp<PullableComponent>(lure);
         session.Fish = fish.Current;
+        var cautious = false;
+        if (session.Plan.Gear is not null &&
+            prototype.TryComp<MeasuredFloatFishBehaviorComponent>(out var behavior, Factory))
+        {
+            cautious = behavior.CautiousBite;
+            session.MeasuredFightPattern = behavior.FightPattern;
+        }
+
         session.NibbleDuration = prototype.TryComp<FloatStrikeFishComponent>(out var strikeFish, Factory)
             ? FloatStrikeTiming.DurationFor(strikeFish.Rarity)
             : FloatStrikeTiming.NibbleDuration;
         session.ReelRemaining = Math.Max(distance, 0.5f);
         session.Tension = 0.35f;
         var delay = Math.Clamp(water.Comp.FishDefaultTimer, 0.1f, 45f);
+        if (cautious)
+            delay = Math.Min(45f, delay + 0.6f);
         session.Phase = FloatPhase.Settled;
         session.Deadline = now + TimeSpan.FromSeconds(delay);
     }
@@ -429,7 +442,10 @@ public sealed partial class FloatCycleSystem : EntitySystem
 
     private void PublishView(Session session, TimeSpan now, float distance)
     {
-        var tension = (byte) Math.Clamp((int) MathF.Round(session.Tension * 100f), 0, 100);
+        var tensionRatio = session.Plan.Gear is { } gear && session.MeasuredDrag is { } measured
+            ? (float) (measured.LoadKgf / gear.Balance.FailureLimitKgf)
+            : session.Tension;
+        var tension = (byte) Math.Clamp((int) MathF.Round(tensionRatio * 100f), 0, 100);
         var tenths = (ushort) Math.Clamp((int) MathF.Round(distance * 10f), 0, ushort.MaxValue);
         if (session.LastViewPhase == session.Phase &&
             (now < session.NextView ||
@@ -462,34 +478,46 @@ public sealed partial class FloatCycleSystem : EntitySystem
     {
         var step = (float) Math.Clamp((now - session.LastStep).TotalSeconds, 0, 0.15);
         session.LastStep = now;
-        switch (now < session.IntentUntil ? session.Intent : FloatIntent.Neutral)
+        var intent = now < session.IntentUntil ? session.Intent : FloatIntent.Neutral;
+        if (session.Plan.Gear is { } gear)
         {
-            case FloatIntent.Pull:
-                if (step > 0f && !TryReel(session, step, ref distance))
-                {
-                    Abort(session, FloatOutcome.Escaped);
-                    return;
-                }
+            if (!AdvanceMeasuredDrag(session, gear.Balance, intent, step, ref distance))
+                return;
+        }
+        else
+        {
+            // Keep the existing B2 behavior, including the abstract payout and normalized tension.
+            switch (intent)
+            {
+                case FloatIntent.Pull:
+                    if (step > 0f && !TryReel(session, step, ref distance))
+                    {
+                        Abort(session, FloatOutcome.Escaped);
+                        return;
+                    }
 
-                session.Tension += 0.38f * step;
-                session.ReelRemaining = Math.Max(0f, session.ReelRemaining - RetrieveSpeed(session) * step);
-                break;
-            case FloatIntent.Release:
-                session.Tension -= 0.5f * step;
-                session.ReelRemaining += 0.15f * step;
-                break;
-            default:
-                session.Tension -= 0.15f * step;
-                break;
+                    session.Tension += 0.38f * step;
+                    session.ReelRemaining = Math.Max(0f, session.ReelRemaining - RetrieveSpeed(session) * step);
+                    break;
+                case FloatIntent.Release:
+                    session.Tension -= 0.5f * step;
+                    session.ReelRemaining += PayoutSpeed * step;
+                    break;
+                default:
+                    session.Tension -= 0.15f * step;
+                    break;
+            }
         }
 
-        if (session.Tension is < 0.05f or > 0.95f || session.ReelRemaining > session.Plan.BreakDistance)
+        if (session.Tension < 0.05f || (session.Plan.Gear is null && session.Tension > 0.95f) ||
+            session.ReelRemaining > session.Plan.BreakDistance)
         {
             Abort(session, FloatOutcome.Escaped);
             return;
         }
 
-        if (session.ReelRemaining <= 0.2f && distance <= LandingDistance && HasClearFishingLine(session))
+        if (session.MeasuredDrag is not { SpoolSlips: true } &&
+            session.ReelRemaining <= 0.2f && distance <= LandingDistance && HasClearFishingLine(session))
         {
             session.Phase = FloatPhase.Ready;
             session.Deadline = now + TimeSpan.FromSeconds(4);
@@ -523,8 +551,81 @@ public sealed partial class FloatCycleSystem : EntitySystem
         var direction = Vector2.Normalize(playerLocal - position.Position);
         // Keep the lure over water. Only the caught fish is thrown across the shoreline by the reward bridge.
         var next = position.Offset(direction * Math.Min(RetrieveSpeed(session) * step, distance - LandingDistance + 0.02f));
-        var fromTile = _map.TileIndicesFor(grid.Item1, gridComp, position);
-        var toTile = _map.TileIndicesFor(grid.Item1, gridComp, next);
+        if (!IsClearWaterStep(session, grid, position, next))
+            return false;
+
+        _transform.SetCoordinates(session.Lure, next);
+        distance = (_transform.ToMapCoordinates(next).Position - playerPosition).Length();
+        return true;
+    }
+
+    /// <summary>
+    /// Lets a measured fish take a small amount of line. A blocked path still relieves the
+    /// angler's tension but does not move the lure or accrue imaginary payout.
+    /// </summary>
+    private bool TryPayOut(Session session, float step, ref float distance)
+    {
+        // Leave a small margin for expressing world distance in grid-local coordinates.
+        var available = Math.Min(session.Plan.BreakDistance - distance,
+            session.Plan.BreakDistance - session.ReelRemaining) - PayoutEpsilon;
+        var travel = Math.Min(PayoutSpeed * step, available);
+        if (travel <= PayoutEpsilon || !TryComp<MapGridComponent>(session.Plan.Grid, out var gridComp))
+            return true;
+
+        var position = Transform(session.Lure).Coordinates;
+        var actor = _transform.GetMapCoordinates(session.Actor);
+        var playerLocal = Vector2.Transform(actor.Position, _transform.GetInvWorldMatrix(session.Plan.Grid));
+        var away = position.Position - playerLocal;
+        var length = away.Length();
+        if (!float.IsFinite(length) || length <= PayoutEpsilon)
+            return true;
+
+        var grid = (session.Plan.Grid, gridComp);
+        var next = position.Offset(away / length * travel);
+        if (!HasClearFishingLine(session) || !IsClearWaterStep(session, grid, position, next) ||
+            !_interaction.InRangeUnobstructed(actor, _transform.ToMapCoordinates(next), session.Plan.BreakDistance,
+                predicate: uid => uid == session.Actor || uid == session.Lure))
+        {
+            return true;
+        }
+
+        _transform.SetCoordinates(session.Lure, next);
+        // A movement callback can synchronously retire the session or change the lure.
+        if (!IsCurrent(session) || !StillValid(session, out distance) || !IsCurrent(session))
+            return false;
+
+        var actual = Transform(session.Lure).Coordinates;
+        if (actual.EntityId != next.EntityId || !HasClearFishingLine(session) || !IsCurrent(session))
+            return false;
+
+        if (Vector2.DistanceSquared(actual.Position, position.Position) <= PayoutEpsilon * PayoutEpsilon)
+            return true;
+        if (Vector2.DistanceSquared(actual.Position, next.Position) > PayoutEpsilon * PayoutEpsilon ||
+            !TryComp<MapGridComponent>(session.Plan.Grid, out var liveGridComp))
+        {
+            return false;
+        }
+
+        // Recheck the travelled water/corners and segment against the live grid after movement callbacks.
+        var liveGrid = (session.Plan.Grid, liveGridComp);
+        var fromTile = _map.TileIndicesFor(liveGrid.Item1, liveGridComp, position);
+        if (!MatchesProfile(liveGrid, fromTile, session.Plan.Profile) ||
+            !IsClearWaterStep(session, liveGrid, position, actual) || !IsCurrent(session))
+        {
+            return false;
+        }
+
+        // The same local actor sample isolates lure motion from actor or grid movement in callbacks.
+        var payout = Vector2.Distance(actual.Position, playerLocal) - length;
+        session.ReelRemaining += Math.Clamp(payout, 0f, travel);
+        return true;
+    }
+
+    private bool IsClearWaterStep(Session session, Entity<MapGridComponent> grid,
+        EntityCoordinates position, EntityCoordinates next)
+    {
+        var fromTile = _map.TileIndicesFor(grid.Owner, grid.Comp, position);
+        var toTile = _map.TileIndicesFor(grid.Owner, grid.Comp, next);
         if (!MatchesProfile(grid, toTile, session.Plan.Profile))
             return false;
 
@@ -537,16 +638,8 @@ public sealed partial class FloatCycleSystem : EntitySystem
         }
 
         // Check the travelled segment as well as the line to the player. A moved or rotated grid stays grid-local.
-        var nextWorld = _transform.ToMapCoordinates(next);
-        if (!_interaction.InRangeUnobstructed(_transform.ToMapCoordinates(position), nextWorld,
-                predicate: uid => uid == session.Actor || uid == session.Lure))
-        {
-            return false;
-        }
-
-        _transform.SetCoordinates(session.Lure, next);
-        distance = (nextWorld.Position - playerPosition).Length();
-        return true;
+        return _interaction.InRangeUnobstructed(_transform.ToMapCoordinates(position), _transform.ToMapCoordinates(next),
+            predicate: uid => uid == session.Actor || uid == session.Lure);
     }
 
     private bool MatchesProfile(Entity<MapGridComponent> grid, Vector2i tile, string profile)
@@ -654,6 +747,13 @@ public sealed partial class FloatCycleSystem : EntitySystem
         public EntProtoId? Fish;
         public float Tension;
         public float ReelRemaining;
+        public int DragClick = plan.Gear?.Balance.HighestSafeDragClick(MeasuredDragSteps) ?? 0;
+        public uint DragRevision;
+        public TimeSpan NextDragAdjust;
+        public FishingDragResponse? MeasuredDrag;
+        public MeasuredFloatFightPattern MeasuredFightPattern;
+        public double MeasuredFightSeconds;
+        public bool NotifiedMeasuredSlip;
     }
 }
 

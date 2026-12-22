@@ -69,6 +69,8 @@
   name: Chain pickerel
   description: Dark bands form a chain-like pattern along its sides.
   components:
+  - type: MeasuredFloatFishBehavior
+    fightPattern: Burst
   - type: Sprite
     state: chain_pickerel
   - type: Fish
@@ -120,6 +122,8 @@
   name: Largemouth bass
   description: A greenish bass with a dark stripe along its side.
   components:
+  - type: MeasuredFloatFishBehavior
+    fightPattern: Sustained
   - type: Sprite
     state: largemouth_bass
   - type: Fish
