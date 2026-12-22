@@ -1,10 +1,13 @@
 #nullable enable
+using System.Linq;
 using System.Numerics;
 using Content.Arcane.Server.Fishing;
 using Content.Arcane.Shared.Fishing;
 using Content.Goobstation.Shared.Fishing.Components;
 using Content.Goobstation.Shared.Fishing.Events;
 using Content.IntegrationTests.Fixtures;
+using Content.Shared.EntityTable;
+using Content.Shared.EntityTable.EntitySelectors;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Throwing;
 using Robust.Shared.EntitySerialization.Systems;
@@ -168,10 +171,11 @@ public sealed class FishingZoneTest : GameTest
         }
     }
 
-    [TestCase("breeze-bay.yml", 6.5f, -11.5f, 2f, null)]
-    [TestCase("fishing/lone-star-lake.yml", 10.5f, 11.5f, -2f, "FishBass")]
-    [TestCase("fishing/lone-star-lake.yml", 29.5f, 13.5f, -3f, "FishCat")]
-    public async Task RodActionDoesNotRequireATargetEntity(string map, float x, float y, float offset, string? fish)
+    [TestCase("breeze-bay.yml", 6.5f, -11.5f, 2f, null, null)]
+    [TestCase("fishing/lone-star-lake.yml", 10.5f, 11.5f, -2f, "ArcaneLoneStarCoveFishingWater", "ArcaneLoneStarCoveFishTable")]
+    [TestCase("fishing/lone-star-lake.yml", 29.5f, 13.5f, -3f, "ArcaneLoneStarDamFishingWater", "ArcaneLoneStarDamFishTable")]
+    public async Task RodActionDoesNotRequireATargetEntity(
+        string map, float x, float y, float offset, string? waterPrototype, string? tablePrototype)
     {
         await Pair.CreateTestMap();
         var domain = MapId.Nullspace;
@@ -215,8 +219,21 @@ public sealed class FishingZoneTest : GameTest
                 Assert.That(SComp<FishingLureComponent>(lure).AttachedEntity, Is.Null);
                 var caught = SComp<ActiveFishingRodComponent>(rod).Fish;
                 Assert.That(caught, Is.Not.Null);
-                if (fish is not null)
-                    Assert.That(caught.ToString(), Is.EqualTo(fish));
+                if (waterPrototype is null)
+                    return; // Breeze Bay still uses its legacy area selector.
+
+                var zones = SEntMan.System<FishingZoneSystem>();
+                Assert.That(zones.TryGetZone(lure, out var zone), Is.True);
+                Assert.That(SComp<MetaDataComponent>(zone.Owner).EntityPrototype?.ID, Is.EqualTo(waterPrototype));
+
+                Assert.That(zone.Comp.FishList, Is.TypeOf<NestedSelector>());
+                var selector = (NestedSelector) zone.Comp.FishList!;
+                Assert.That(selector.TableId.Id, Is.EqualTo(tablePrototype));
+
+                var expectedTable = SProtoMan.Index<EntityTablePrototype>(selector.TableId.Id);
+                var tables = SEntMan.System<EntityTableSystem>();
+                var possibleFish = tables.ListSpawns(expectedTable.Table).Where(entry => entry.Item2 > 0).Select(entry => entry.spawn.Id);
+                Assert.That(possibleFish, Does.Contain(caught!.Value.Id));
             });
         }
         finally
