@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "chub"
+    },
+    {
+      "name": "common_roach"
+    },
+    {
+      "name": "common_barbel"
+    },
+    {
+      "name": "creek_brown_trout"
+    },
+    {
+      "name": "european_brown_trout"
+    },
+    {
+      "name": "marble_trout"
+    }
+  ]
+}

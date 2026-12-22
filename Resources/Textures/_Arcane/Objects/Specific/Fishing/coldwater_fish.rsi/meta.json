@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "brook_trout"
+    },
+    {
+      "name": "atlantic_salmon"
+    },
+    {
+      "name": "splake"
+    },
+    {
+      "name": "lake_trout"
+    },
+    {
+      "name": "tiger_trout"
+    }
+  ]
+}
