@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Review candidate: stock-anchored appraisal, slicing and legacy fight values only.
+# No catch-table availability or odds are defined here.
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseMudwaterFish
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/mudwater_fish.rsi
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/mudwater_fish.rsi
+
+- type: entity
+  parent: ArcaneBaseMudwaterFish
+  id: ArcaneFishBlackBullheadCatfish
+  name: Black bullhead catfish
+  description: A dark catfish with black barbels and a squared tail.
+  components:
+  - type: Sprite
+    state: black_bullhead_catfish
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseMudwaterFish
+  id: ArcaneFishBluntnoseMinnow
+  name: Bluntnose minnow
+  description: A small silver minnow with a flattened snout.
+  components:
+  - type: Sprite
+    state: bluntnose_minnow
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseMudwaterFish
+  id: ArcaneFishBowfin
+  name: Bowfin
+  description: An elongated fish with a mottled olive back and a pale belly.
+  components:
+  - type: Sprite
+    state: bowfin
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseMudwaterFish
+  id: ArcaneFishChainPickerel
+  name: Chain pickerel
+  description: Dark bands form a chain-like pattern along its sides.
+  components:
+  - type: Sprite
+    state: chain_pickerel
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseMudwaterFish
+  id: ArcaneFishCommonShiner
+  name: Common shiner
+  description: A deep-bodied minnow with silver sides and a darker back.
+  components:
+  - type: Sprite
+    state: common_shiner
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseMudwaterFish
+  id: ArcaneFishFreshwaterDrum
+  name: Freshwater drum
+  description: A silver-grey fish with a humped back and blunt snout.
+  components:
+  - type: Sprite
+    state: freshwater_drum
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseMudwaterFish
+  id: ArcaneFishLargemouthBass
+  name: Largemouth bass
+  description: A greenish bass with a dark stripe along its side.
+  components:
+  - type: Sprite
+    state: largemouth_bass
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseMudwaterFish
+  id: ArcaneFishPumpkinseed
+  name: Pumpkinseed
+  description: A colourful sunfish with speckled sides and a yellow belly.
+  components:
+  - type: Sprite
+    state: pumpkinseed
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+# Reserve identity: the EN card is edition-specific. Not an ordinary catch.
+- type: entity
+  parent: ArcaneBaseMudwaterFish
+  id: ArcaneFishSpottedGar
+  name: Spotted gar
+  description: A dart-shaped fish with dark spots and long, narrow jaws.
+  components:
+  - type: Sprite
+    state: spotted_gar
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
