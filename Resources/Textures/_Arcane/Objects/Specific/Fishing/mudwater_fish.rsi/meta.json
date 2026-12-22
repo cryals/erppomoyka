@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "black_bullhead_catfish"
+    },
+    {
+      "name": "bowfin"
+    },
+    {
+      "name": "freshwater_drum"
+    },
+    {
+      "name": "chain_pickerel"
+    },
+    {
+      "name": "largemouth_bass"
+    },
+    {
+      "name": "spotted_gar"
+    },
+    {
+      "name": "bluntnose_minnow"
+    },
+    {
+      "name": "common_shiner"
+    },
+    {
+      "name": "pumpkinseed"
+    }
+  ]
+}
