@@ -1,0 +1,10 @@
+ent-ArcaneFishColoradoGoldenTrout = Colorado golden trout
+    .desc = A golden trout with red spots and a bright belly.
+ent-ArcaneFishCutthroatTrout = Cutthroat trout
+    .desc = A trout with a red slash beneath its jaw.
+ent-ArcaneFishRainbowTrout = Rainbow trout
+    .desc = A silvery trout with a rosy stripe along its side.
+ent-ArcaneFishWhiteBass = White bass
+    .desc = A silver fish with dark horizontal stripes.
+ent-ArcaneFishWhiteSucker = White sucker
+    .desc = A pale fish with thick lips on the underside of its head.

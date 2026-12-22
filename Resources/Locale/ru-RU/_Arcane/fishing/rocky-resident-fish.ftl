@@ -1,0 +1,10 @@
+ent-ArcaneFishColoradoGoldenTrout = Колорадская золотая форель
+    .desc = Золотистая форель с пятнами и ярким брюшком.
+ent-ArcaneFishCutthroatTrout = Форель Кларка
+    .desc = Форель с красной отметиной под челюстью.
+ent-ArcaneFishRainbowTrout = Радужная форель
+    .desc = Серебристая форель с розовой полосой вдоль бока.
+ent-ArcaneFishWhiteBass = Белый басс
+    .desc = Серебристая рыба с тёмными продольными полосами.
+ent-ArcaneFishWhiteSucker = Белый чукучан
+    .desc = Светлая рыба с толстыми губами на нижней стороне головы.

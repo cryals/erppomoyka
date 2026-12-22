@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Stock-anchored appraisal, slicing and legacy fight values; not measured wiki data.
+# This file registers no catch availability, forms, domains or odds.
+
+- type: entity
+  abstract: true
+  parent: ArcaneBaseTexasFish
+  id: ArcaneBaseTexasExtendedFish
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/texas_extended_fish.rsi
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/texas_extended_fish.rsi
+
+- type: entity
+  parent: ArcaneBaseTexasExtendedFish
+  id: ArcaneFishGuadalupeBass
+  name: Guadalupe bass
+  description: An olive river bass with a short jaw and a broken row of dark marks.
+  components:
+  - type: Sprite
+    state: guadalupe_bass
+  - type: Fish
+    difficulty: 0.033
+  - type: StaticPrice
+    price: 220
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTexasExtendedFish
+  id: ArcaneFishThreadfinShad
+  name: Threadfin shad
+  description: A small silver fish with a long dorsal ray and yellowish fins.
+  components:
+  - type: Sprite
+    state: threadfin_shad
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseTexasExtendedFish
+  id: ArcaneFishWarmouth
+  name: Warmouth
+  description: A dark sunfish with a broad mouth and streaks radiating from the eye.
+  components:
+  - type: Sprite
+    state: warmouth
+  - type: Fish
+    difficulty: 0.025
+  - type: StaticPrice
+    price: 125
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseTexasExtendedFish
+  id: ArcaneFishYellowBass
+  name: Yellow bass
+  description: A yellowish silver bass with broken dark stripes on its lower flanks.
+  components:
+  - type: Sprite
+    state: yellow_bass
+  - type: Fish
+    difficulty: 0.026
+  - type: StaticPrice
+    price: 135
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2

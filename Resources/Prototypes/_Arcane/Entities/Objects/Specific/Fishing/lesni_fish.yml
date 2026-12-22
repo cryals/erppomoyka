@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Stock-anchored appraisal, slicing and legacy fight values; not measured wiki data.
+# This file registers no locations, catch availability, forms, domains or odds.
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseLesniFish
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/european_freshwater_fish.rsi
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/european_freshwater_fish.rsi
+
+- type: entity
+  parent: ArcaneBaseLesniFish
+  id: ArcaneFishEuropeanPerch
+  name: European perch
+  description: A perch with dark bars, a spiny dorsal fin and reddish lower fins.
+  components:
+  - type: Sprite
+    state: european_perch
+  - type: Fish
+    difficulty: 0.025
+  - type: StaticPrice
+    price: 125
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseLesniFish
+  id: ArcaneFishMirrorCarp
+  name: Mirror carp
+  description: A carp with scattered patches of large reflective scales.
+  components:
+  - type: Sprite
+    state: mirror_carp
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseLesniFish
+  id: ArcaneFishPrussianCarp
+  name: Prussian carp
+  description: A deep-bodied silver fish with a short head.
+  components:
+  - type: Sprite
+    state: prussian_carp
+  - type: Fish
+    difficulty: 0.026
+  - type: StaticPrice
+    price: 135
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseLesniFish
+  id: ArcaneFishTench
+  name: Tench
+  description: An olive fish with rounded fins and tiny scales.
+  components:
+  - type: Sprite
+    state: tench
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2

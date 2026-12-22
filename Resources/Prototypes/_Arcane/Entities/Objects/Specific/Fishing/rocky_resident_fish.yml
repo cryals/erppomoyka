@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Stock-anchored appraisal, slicing and legacy fight values; not measured wiki data.
+# This file registers no locations, catch availability, forms, domains or odds.
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseRockyFish
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/rocky_resident_fish.rsi
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/rocky_resident_fish.rsi
+
+- type: entity
+  parent: ArcaneBaseRockyFish
+  id: ArcaneFishColoradoGoldenTrout
+  name: Colorado golden trout
+  description: A golden trout with red spots and a bright belly.
+  components:
+  - type: Sprite
+    state: colorado_golden_trout
+  - type: Fish
+    difficulty: 0.026
+  - type: StaticPrice
+    price: 135
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseRockyFish
+  id: ArcaneFishCutthroatTrout
+  name: Cutthroat trout
+  description: A trout with a red slash beneath its jaw.
+  components:
+  - type: Sprite
+    state: cutthroat_trout
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseRockyFish
+  id: ArcaneFishRainbowTrout
+  name: Rainbow trout
+  description: A silvery trout with a rosy stripe along its side.
+  components:
+  - type: Sprite
+    state: rainbow_trout
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseRockyFish
+  id: ArcaneFishWhiteBass
+  name: White bass
+  description: A silver fish with dark horizontal stripes.
+  components:
+  - type: Sprite
+    state: white_bass
+  - type: Fish
+    difficulty: 0.033
+  - type: StaticPrice
+    price: 220
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseRockyFish
+  id: ArcaneFishWhiteSucker
+  name: White sucker
+  description: A pale fish with thick lips on the underside of its head.
+  components:
+  - type: Sprite
+    state: white_sucker
+  - type: Fish
+    difficulty: 0.026
+  - type: StaticPrice
+    price: 135
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
