@@ -1,0 +1,10 @@
+- type: sourcePort
+  id: FishingTackleDepotRequest
+  name: signal-port-name-fishing-tackle-depot-request
+  description: signal-port-description-fishing-tackle-depot-request
+  defaultLinks: [FishingTackleDepotStock]
+
+- type: sinkPort
+  id: FishingTackleDepotStock
+  name: signal-port-name-fishing-tackle-depot-stock
+  description: signal-port-description-fishing-tackle-depot-stock
