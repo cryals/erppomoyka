@@ -11,6 +11,8 @@
   - type: Item
     size: Normal
   - type: FishingRig
+  - type: FishingRod
+    externalCycle: true
   - type: ContainerContainer
     containers:
       fishing-body: !type:ContainerSlot

@@ -77,7 +77,7 @@ public sealed class FishingRigTest : GameTest
             var legacy = SSpawnAtPosition("FishingRod", origin);
             Assert.That(SEntMan.HasComponent<FishingRodComponent>(legacy), Is.True);
             Assert.That(SEntMan.HasComponent<FishingRigComponent>(legacy), Is.False);
-            Assert.That(SEntMan.HasComponent<FishingRodComponent>(rig), Is.False);
+            Assert.That(SComp<FishingRodComponent>(rig).ExternalCycle, Is.True);
             Assert.That(Rigs.CanFit(rig, FishingRigSlot.Terminal, circle), Is.False, "No body installed.");
 
             Assert.That(Rigs.TryInstall(actor, rig, FishingRigSlot.Body, bluespace, null), Is.True);

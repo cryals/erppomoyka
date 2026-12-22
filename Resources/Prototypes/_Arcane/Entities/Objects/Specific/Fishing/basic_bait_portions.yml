@@ -1,0 +1,33 @@
+# Physical portions only. Hook loading and consumption are not wired here.
+- type: Tag
+  id: ArcaneFishingBaitPortion
+
+- type: entity
+  id: ArcaneFishingBaitBread
+  parent: BaseItem
+  categories: [DoNotMap]
+  name: bread bait
+  description: A small portion of bread prepared for a fishing hook.
+  components:
+  - type: Item
+    size: Tiny
+  - type: Sprite
+    sprite: Objects/Consumable/Food/Baked/bread.rsi
+    state: plain-slice
+  - type: Tag
+    tags: [ArcaneFishingBaitPortion]
+
+- type: entity
+  id: ArcaneFishingBaitDough
+  parent: BaseItem
+  categories: [DoNotMap]
+  name: dough bait
+  description: A small ball of dough prepared for a fishing hook.
+  components:
+  - type: Item
+    size: Tiny
+  - type: Sprite
+    sprite: Objects/Consumable/Food/ingredients.rsi
+    state: dough-slice
+  - type: Tag
+    tags: [ArcaneFishingBaitPortion]

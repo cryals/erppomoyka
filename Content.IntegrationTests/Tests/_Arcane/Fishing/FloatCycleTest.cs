@@ -26,7 +26,7 @@ using Robust.Shared.Utility;
 namespace Content.IntegrationTests.Tests._Arcane.Fishing;
 
 [TestOf(typeof(FloatCycleSystem))]
-public sealed class FloatCycleTest : GameTest
+public sealed partial class FloatCycleTest : GameTest
 {
     private sealed class CatchListener : TestListenerSystem<FishCaughtEvent>;
 
@@ -38,6 +38,13 @@ public sealed class FloatCycleTest : GameTest
   components:
   - type: FishingRod
     externalCycle: true
+
+- type: entity
+  id: TestMeasuredFloatReel
+  parent: ArcaneFishingTackleReelOpenSpin
+  components:
+  - type: FishingTackle
+    wikiReelModel: CallistoXs1000
 
 - type: entity
   id: TestExternalFloatWater
@@ -518,7 +525,8 @@ public sealed class FloatCycleTest : GameTest
     private FloatCycleSystem Cycle => SEntMan.System<FloatCycleSystem>();
     private SharedHandsSystem Hands => SEntMan.System<SharedHandsSystem>();
 
-    private Task Arrange(bool longCast = false, bool rareReward = false)
+    private Task Arrange(bool longCast = false, bool rareReward = false,
+        string rodPrototype = "TestExternalFloatRod")
     {
         return Server.WaitAssertion(() =>
         {
@@ -547,7 +555,7 @@ public sealed class FloatCycleTest : GameTest
             }
             var origin = new EntityCoordinates(grid, new Vector2(longCast ? 7.5f : 10.5f, 11.5f));
             _actor = SSpawnAtPosition("MobHuman", origin);
-            _rod = SSpawnAtPosition("TestExternalFloatRod", origin);
+            _rod = SSpawnAtPosition(rodPrototype, origin);
             _previousAttachment = ServerSession!.AttachedEntity;
             Server.PlayerMan.SetAttachedEntity(ServerSession, _actor);
             Assert.That(Hands.TryPickup(_actor, _rod, checkActionBlocker: false, animate: false), Is.True);

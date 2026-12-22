@@ -1,4 +1,5 @@
 using Content.Arcane.Shared.Fishing;
+using Content.Goobstation.Shared.Fishing.Components;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Hands.EntitySystems;
 using Robust.Shared.Containers;
@@ -183,6 +184,7 @@ public sealed partial class FishingRigSystem : EntitySystem
     private bool CanEdit(EntityUid actor, EntityUid rig)
         => !TerminatingOrDeleted(actor) &&
            !TerminatingOrDeleted(rig) &&
+           (!TryComp<FishingRodComponent>(rig, out var rod) || rod.FishingLure is null) &&
            _hands.IsHolding(actor, rig) &&
            _actions.CanInteract(actor, rig);
 

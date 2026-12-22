@@ -26,6 +26,13 @@ public sealed partial class FishingTackleComponent : Component
     public int MinimumBodyGrade = 1;
 
     /// <summary>
+    /// Explicit source model for a reel with an assigned wiki rating; ignored on other parts.
+    /// No default model is assigned to unknown prototypes.
+    /// </summary>
+    [DataField]
+    public FishingWikiReelModel? WikiReelModel;
+
+    /// <summary>
     /// Fishing texture path of the mounted preview, relative to the texture root.
     /// </summary>
     [DataField(required: true)]
