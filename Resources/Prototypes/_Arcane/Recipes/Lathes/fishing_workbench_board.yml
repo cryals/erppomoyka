@@ -1,0 +1,10 @@
+# This only makes the existing empty fishing workbench board. No tackle, bait or depot.
+- type: latheRecipe
+  parent: BaseServiceMachineRecipeCategory
+  id: ArcaneFishingWorkbenchBoard
+  result: ArcaneFishingWorkbenchBoard
+  completetime: 4
+  applyMaterialDiscount: false
+  materials:
+    Steel: 100
+    Glass: 500
