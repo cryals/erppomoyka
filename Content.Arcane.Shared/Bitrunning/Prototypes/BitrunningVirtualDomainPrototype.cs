@@ -34,6 +34,12 @@ public sealed partial class BitrunningVirtualDomainPrototype : IPrototype
     public bool IsFishing { get; private set; }
 
     /// <summary>
+    /// Optional visual lighting for fishing domains. Does not change the fishing forecast.
+    /// </summary>
+    [DataField]
+    public BitrunningFishingLighting? FishingLighting { get; private set; }
+
+    /// <summary>
     /// Optional loot tier override used when selecting delivery reward loot tables.
     /// </summary>
     [DataField]

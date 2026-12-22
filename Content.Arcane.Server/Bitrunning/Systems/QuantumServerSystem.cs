@@ -37,6 +37,7 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Inventory.VirtualItem;
+using Content.Shared.Light.Components;
 using Content.Shared.Mind.Components;
 using Content.Shared.Mind;
 using Content.Shared.Mobs;
@@ -194,7 +195,11 @@ public sealed partial class QuantumServerSystem : EntitySystem
         if (server.Points < domain.Cost)
             return false;
 
-        var mapEntity = _map.CreateMap(out var mapId, runMapInit: true);
+        var fishingLighting = domain.IsFishing ? domain.FishingLighting : null;
+        var mapEntity = _map.CreateMap(out var mapId, runMapInit: fishingLighting == null);
+        if (fishingLighting != null)
+            InitializeFishingMap(mapEntity, mapId, fishingLighting);
+
         EnsureComp<BitrunningDomainRuntimeComponent>(mapEntity);
         _metaData.SetEntityName(mapEntity, Loc.GetString(domain.Name));
 
@@ -247,6 +252,31 @@ public sealed partial class QuantumServerSystem : EntitySystem
         UpdateServerVisuals((serverUid, server));
         Dirty(serverUid, server);
         return true;
+    }
+
+    private void InitializeFishingMap(EntityUid mapUid, MapId mapId, BitrunningFishingLighting lighting)
+    {
+        var tint = lighting.Daylight;
+        // A nonzero cycle floor needs a visible base even if a prototype supplies black.
+        if (tint.R == 0f && tint.G == 0f && tint.B == 0f)
+            tint = BitrunningFishingLighting.DefaultDaylight;
+
+        _map.SetAmbientLight(mapId, Color.FromSrgb(tint.WithAlpha(1f)));
+
+        var cycle = EnsureComp<LightCycleComponent>(mapUid);
+        cycle.Duration = TimeSpan.FromSeconds(Math.Clamp(lighting.CycleSeconds, 60, 86400));
+        cycle.InitialOffset = false;
+        // Use the round clock rather than restarting at noon on every deploy.
+        cycle.Offset = cycle.Duration / 2;
+        cycle.MinLightLevel = 0.34f;
+        cycle.MaxLightLevel = 2.8f;
+        cycle.ClipLight = 1.10f;
+        cycle.MinLevel = new Color(0.54f, 0.67f, 0.88f);
+        cycle.MaxLevel = new Color(1.70f, 1.60f, 2.20f);
+        cycle.ClipLevel = new Color(1f, 1.02f, 1.08f);
+
+        // MapInit snapshots the ambient into LightCycle. Start before loading the authored grid.
+        _map.InitializeMap(mapId);
     }
 
     private void UpdateServerVisuals(Entity<QuantumServerComponent> serverEnt)
