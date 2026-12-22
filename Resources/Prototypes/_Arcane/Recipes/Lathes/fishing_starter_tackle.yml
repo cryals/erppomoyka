@@ -1,0 +1,62 @@
+- type: latheRecipe
+  id: ArcaneFishingRig
+  result: ArcaneFishingRig
+  categories:
+  - Service
+  completetime: 4
+  applyMaterialDiscount: false
+  materials:
+    Steel: 100
+    Plastic: 100
+
+- type: latheRecipe
+  id: ArcaneFishingBodyWood
+  result: ArcaneFishingBodyWood
+  categories:
+  - Service
+  completetime: 4
+  applyMaterialDiscount: false
+  materials:
+    Wood: 200
+    Steel: 100
+
+- type: latheRecipe
+  id: ArcaneFishingTackleReelOpenSpin
+  result: ArcaneFishingTackleReelOpenSpin
+  categories:
+  - Service
+  completetime: 4
+  applyMaterialDiscount: false
+  materials:
+    Steel: 100
+    Plastic: 100
+
+- type: latheRecipe
+  id: ArcaneFishingTackleLineMono
+  result: ArcaneFishingTackleLineMono
+  categories:
+  - Service
+  completetime: 2
+  applyMaterialDiscount: false
+  materials:
+    Plastic: 100
+
+- type: latheRecipe
+  id: ArcaneFishingTackleHookBarbed
+  result: ArcaneFishingTackleHookBarbed
+  categories:
+  - Service
+  completetime: 2
+  applyMaterialDiscount: false
+  materials:
+    Steel: 100
+
+- type: latheRecipe
+  id: ArcaneFishingTackleFloatPear
+  result: ArcaneFishingTackleFloatPear
+  categories:
+  - Service
+  completetime: 2
+  applyMaterialDiscount: false
+  materials:
+    Plastic: 100

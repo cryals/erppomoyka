@@ -246,6 +246,12 @@
     amount: 500
   recipeUnlocks:
   - FishingRod
+  - ArcaneFishingRig
+  - ArcaneFishingBodyWood
+  - ArcaneFishingTackleReelOpenSpin
+  - ArcaneFishingTackleLineMono
+  - ArcaneFishingTackleHookBarbed
+  - ArcaneFishingTackleFloatPear
   position: 11,-2
 
 - type: technology
