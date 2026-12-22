@@ -1,0 +1,10 @@
+fishing-water-region-mudwater = Missouri
+fishing-water-sector-mudwater-summer-bend = Summer Bend
+fishing-water-sector-mudwater-pike-shoal = Pike Shoal
+fishing-water-sector-mudwater-catfish-pool-closed = Catfish Pool (closed)
+ent-ArcaneMudwaterSummerBendFishingWater = Missouri · Summer Bend
+    .desc = Fishing water in this river sector.
+ent-ArcaneMudwaterPikeShoalFishingWater = Missouri · Pike Shoal
+    .desc = Fishing water in this river sector.
+ent-ArcaneMudwaterCatfishPoolFishingWater = Missouri · Catfish Pool (closed)
+    .desc = Fishing is not available in this sector.

@@ -1,0 +1,10 @@
+fishing-water-region-mudwater = Миссури
+fishing-water-sector-mudwater-summer-bend = Летняя излучина
+fishing-water-sector-mudwater-pike-shoal = Щучья коса
+fishing-water-sector-mudwater-catfish-pool-closed = Сомовый омут (закрыт)
+ent-ArcaneMudwaterSummerBendFishingWater = Миссури · Летняя излучина
+    .desc = Участок реки, где можно ловить рыбу.
+ent-ArcaneMudwaterPikeShoalFishingWater = Миссури · Щучья коса
+    .desc = Участок реки, где можно ловить рыбу.
+ent-ArcaneMudwaterCatfishPoolFishingWater = Миссури · Сомовый омут (закрыт)
+    .desc = Здесь пока нельзя рыбачить.

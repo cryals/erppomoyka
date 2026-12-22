@@ -1,0 +1,82 @@
+# Staged map data only. Equal weights are a station adaptation, not source probabilities.
+- type: entity
+  parent: ArcaneFishingZoneWater
+  id: ArcaneMudwaterSummerBendFishingWater
+  name: Missouri · Summer Bend
+  description: Fishing water in this river sector.
+  components:
+  - type: FishingWaterProfile
+    region: fishing-water-region-mudwater
+    sector: fishing-water-sector-mudwater-summer-bend
+    rimColor: '#71A8C7'
+  - type: FishingSpot
+    fishList: !type:NestedSelector
+      tableId: ArcaneMudwaterSummerBendFishTable
+    zoneWater: true
+    fishDefaultTimer: 20.0
+    fishTimerVariety: 15.0
+
+- type: entityTable
+  id: ArcaneMudwaterSummerBendFishTable
+  table: !type:GroupSelector
+    children:
+    - id: ArcaneFishLargemouthBass
+      weight: 1
+    - id: ArcaneFishWhiteCrappie
+      weight: 1
+    - id: ArcaneFishGrassPickerel
+      weight: 1
+
+- type: entity
+  parent: ArcaneFishingZoneWater
+  id: ArcaneMudwaterPikeShoalFishingWater
+  name: Missouri · Pike Shoal
+  description: Fishing water in this river sector.
+  components:
+  - type: FishingWaterProfile
+    region: fishing-water-region-mudwater
+    sector: fishing-water-sector-mudwater-pike-shoal
+    rimColor: '#71A8C7'
+  - type: FishingSpot
+    fishList: !type:NestedSelector
+      tableId: ArcaneMudwaterPikeShoalFishTable
+    zoneWater: true
+    fishDefaultTimer: 20.0
+    fishTimerVariety: 15.0
+
+- type: entityTable
+  id: ArcaneMudwaterPikeShoalFishTable
+  table: !type:GroupSelector
+    children:
+    - id: ArcaneFishPumpkinseed
+      weight: 1
+    - id: ArcaneFishGrassPickerel
+      weight: 1
+    - id: ArcaneFishLargemouthBass
+      weight: 1
+    - id: ArcaneFishChainPickerel
+      weight: 1
+    - id: ArcaneFishWhiteCrappie
+      weight: 1
+
+# This shore is deliberately inactive: the source names a family, not species.
+# Override FloorWaterEntity's ordinary fallback; the profile grid suppresses legacy contact fishing.
+- type: entity
+  parent: FloorWaterEntity
+  id: ArcaneMudwaterCatfishPoolFishingWater
+  name: Missouri · Catfish Pool (closed)
+  description: Fishing is not available in this sector.
+  components:
+  - type: FishingWaterProfile
+    region: fishing-water-region-mudwater
+    sector: fishing-water-sector-mudwater-catfish-pool-closed
+    rimColor: '#71A8C7'
+  - type: FishingSpot
+    zoneWater: false
+    fishList: !type:NestedSelector
+      tableId: ArcaneMudwaterClosedFishTable
+
+- type: entityTable
+  id: ArcaneMudwaterClosedFishTable
+  table: !type:AllSelector
+    children: []
