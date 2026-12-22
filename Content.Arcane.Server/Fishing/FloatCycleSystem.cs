@@ -4,6 +4,7 @@ using Content.Goobstation.Shared.Fishing.Events;
 using Content.Goobstation.Shared.Fishing.Systems;
 using Content.Shared.ActionBlocker;
 using Content.Shared.EntityTable;
+using Content.Shared.Hands;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Item;
@@ -59,6 +60,8 @@ public sealed partial class FloatCycleSystem : EntitySystem
         SubscribeLocalEvent<FishingRodComponent, ExternalFishingCastAttemptEvent>(OnCastAttempt);
         SubscribeLocalEvent<FishingRodComponent, ExternalFishingCastEvent>(OnCast);
         SubscribeLocalEvent<FishingRodComponent, ExternalFishingRodActionEvent>(OnRodAction);
+        SubscribeLocalEvent<FishingRodComponent, HandDeselectedEvent>(OnReservedRodDeselected);
+        SubscribeLocalEvent<FishingRodComponent, GotUnequippedHandEvent>(OnReservedRodUnequipped);
         SubscribeLocalEvent<PlayerDetachedEvent>(OnDetached);
         SubscribeNetworkEvent<FloatCycleInputEvent>(OnNetworkInput);
     }

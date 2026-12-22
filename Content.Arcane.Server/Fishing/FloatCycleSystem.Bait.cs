@@ -1,11 +1,29 @@
 using Content.Arcane.Shared.Fishing;
 using Content.Goobstation.Shared.Fishing.Components;
+using Content.Shared.Hands;
 
 namespace Content.Arcane.Server.Fishing;
 
 public sealed partial class FloatCycleSystem
 {
     [Dependency] private FishingBaitSlotSystem _baitSlots = default!;
+
+    private void OnReservedRodDeselected(Entity<FishingRodComponent> rod, ref HandDeselectedEvent args)
+        => AbortForReservedRodHandBreak(rod.Owner, args.User);
+
+    private void OnReservedRodUnequipped(Entity<FishingRodComponent> rod, ref GotUnequippedHandEvent args)
+    {
+        if (args.Unequipped == rod.Owner)
+            AbortForReservedRodHandBreak(rod.Owner, args.User);
+    }
+
+    private void AbortForReservedRodHandBreak(EntityUid rod, EntityUid actor)
+    {
+        // Deselection is raised before ActiveHandId is changed; do not sample it here.
+        // Unequip also covers native hand transfers that do not use a normal drop.
+        if (_sessions.TryGetValue(actor, out var session) && session.Rod == rod && session.Bait != null)
+            Abort(session);
+    }
 
     private bool TryReserveBait(EntityUid rig, CastPlan plan, out FishingBaitSlotState? bait)
     {

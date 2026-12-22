@@ -9,6 +9,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._Arcane.Fishing;
 
@@ -30,7 +31,15 @@ public sealed partial class FloatCycleTest
 
     [TestCase("ArcaneFishingBaitBread")]
     [TestCase("ArcaneFishingBaitDough")]
-    public async Task MeasuredBaitDebitsExactlyOnceOnFirstNibble(string baitPrototype)
+    public Task MeasuredBaitDebitsExactlyOnceOnFirstNibble(string baitPrototype)
+        => CheckMeasuredBaitDebit(baitPrototype, null);
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public Task ReservedBaitCastEndsOnSameTickHandBreak(bool dropAndRepick)
+        => CheckMeasuredBaitDebit("ArcaneFishingBaitBread", dropAndRepick);
+
+    private async Task CheckMeasuredBaitDebit(string baitPrototype, bool? handBreak)
     {
         await Pair.CreateTestMap();
         var first = EntityUid.Invalid;
@@ -143,12 +152,65 @@ public sealed partial class FloatCycleTest
             {
                 Assert.That(Cycle.GetState(_actor)?.Phase, Is.EqualTo(FloatPhase.Settled));
                 CheckBeforeDebit();
-                SEntMan.EventBus.RaiseLocalEvent(_rod, new PullFishingLureActionEvent { Performer = _actor });
+                if (handBreak is { } drop)
+                {
+                    var timing = Server.ResolveDependency<IGameTiming>();
+                    var tick = timing.CurTick;
+                    var hand = Hands.GetActiveHand(_actor);
+                    Assert.That(hand, Is.Not.Null);
+                    Assert.That(Hands.GetHeldItem(_actor, hand), Is.EqualTo(_rod));
+                    if (drop)
+                    {
+                        Assert.That(Hands.TryDrop(_actor, _rod, doDropInteraction: false, playSound: false), Is.True);
+                        Assert.That(Hands.IsHolding(_actor, _rod), Is.False);
+                        Assert.That(Cycle.GetState(_actor), Is.Null, "Native hand removal ends this cast immediately.");
+                        Assert.That(Hands.TryPickup(_actor, _rod, hand, animate: false), Is.True);
+                    }
+                    else
+                    {
+                        string? otherHand = null;
+                        foreach (var candidate in Hands.EnumerateHands(_actor))
+                        {
+                            if (candidate == hand)
+                                continue;
+                            otherHand = candidate;
+                            break;
+                        }
+
+                        Assert.That(otherHand, Is.Not.Null);
+                        Assert.That(Hands.TrySetActiveHand(_actor, otherHand), Is.True);
+                        Assert.That(Hands.IsHolding(_actor, _rod), Is.True);
+                        Assert.That(Cycle.GetState(_actor), Is.Null, "Native deselection ends this cast immediately.");
+                        Assert.That(Hands.TrySetActiveHand(_actor, hand), Is.True);
+                    }
+
+                    Assert.That(Hands.TryGetActiveItem(_actor, out var active), Is.True);
+                    Assert.That(active, Is.EqualTo(_rod));
+                    Assert.That(timing.CurTick, Is.EqualTo(tick));
+                    Assert.That(Cycle.TryIntent(_actor, cancelledNonce, FloatIntent.Pull), Is.False);
+                }
+                else
+                {
+                    SEntMan.EventBus.RaiseLocalEvent(_rod, new PullFishingLureActionEvent { Performer = _actor });
+                }
+
                 Assert.That(Cycle.GetState(_actor), Is.Null);
                 Assert.That(SComp<FishingRodComponent>(_rod).FishingLure, Is.Null);
                 CheckBeforeDebit();
                 Assert.That(Rewards(), Is.Empty);
             });
+            if (handBreak != null)
+            {
+                var ticks = (int) Math.Ceiling(2.5 / Server.ResolveDependency<IGameTiming>().TickPeriod.TotalSeconds);
+                await Pair.RunTicksSync(ticks);
+                await Server.WaitAssertion(() =>
+                {
+                    Assert.That(Cycle.GetState(_actor), Is.Null);
+                    CheckBeforeDebit();
+                    Assert.That(Rewards(), Is.Empty);
+                });
+            }
+
             await Pair.RunTicksSync(6);
             await Server.WaitAssertion(() =>
             {
@@ -172,6 +234,27 @@ public sealed partial class FloatCycleTest
                 Assert.That(view?.Nonce, Is.EqualTo(paidNonce));
                 Assert.That(view?.Phase, Is.EqualTo(FloatPhase.Nibble));
             });
+            if (handBreak != null)
+            {
+                await WaitForStrikeWindow();
+                await Server.WaitAssertion(() =>
+                {
+                    // In Strike, a current Pull is accepted. Thus the old Pull fails
+                    // because of the stale nonce, not simply because of its phase.
+                    Assert.That(Hands.TryUseItemInHand(_actor), Is.True);
+                    Assert.That(Cycle.GetState(_actor)?.Phase, Is.EqualTo(FloatPhase.Strike));
+                    Assert.That(Cycle.TryIntent(_actor, cancelledNonce, FloatIntent.Pull), Is.False);
+                    Assert.That(Cycle.TryIntent(_actor, paidNonce, FloatIntent.Pull), Is.True);
+                    CheckPaid();
+                    SEntMan.EventBus.RaiseLocalEvent(_rod, new PullFishingLureActionEvent { Performer = _actor });
+                    Assert.That(Cycle.GetState(_actor), Is.Null);
+                    Assert.That(Rewards(), Is.Empty);
+                });
+                await Pair.RunTicksSync(6);
+                await Server.WaitAssertion(CheckPaid);
+                return;
+            }
+
             for (var tick = 0; tick < 480; tick++)
             {
                 var ended = false;
