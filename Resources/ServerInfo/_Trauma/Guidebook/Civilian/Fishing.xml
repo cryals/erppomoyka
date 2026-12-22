@@ -36,11 +36,7 @@ Once you have a rod, find a fishing spot. You can currently fish in the followin
 
 # Minigame
 
-Once you hook a fish, spam the "Z" button to reel it in! It's that simple.
-
-  <Box>
-    <GuideEntityEmbed Entity="BloodWritingZ" Caption="This is what the letter Z looks like."/>
-  </Box>
+When a fish starts to struggle, keep your basic rod in your active hand and repeatedly press [keybind="ActivateItemInHand"/] to reel it in. You can rebind this action in the controls settings.
 
 # Loot
 
