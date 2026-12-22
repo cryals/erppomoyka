@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Stock-anchored appraisal, slicing and legacy fight values; not measured wiki data.
+# Shared coldwater species: this file registers no locations, forms, domains or odds.
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseColdwaterFish
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/coldwater_fish.rsi
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/coldwater_fish.rsi
+
+- type: entity
+  parent: ArcaneBaseColdwaterFish
+  id: ArcaneFishAtlanticSalmon
+  name: Atlantic salmon
+  description: A silvery salmon with sparse dark spots.
+  components:
+  - type: Sprite
+    state: atlantic_salmon
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseColdwaterFish
+  id: ArcaneFishBrookTrout
+  name: Brook trout
+  description: A trout with a mottled back and red spots ringed in blue.
+  components:
+  - type: Sprite
+    state: brook_trout
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseColdwaterFish
+  id: ArcaneFishLakeTrout
+  name: Lake trout
+  description: A large char with pale spots and a deeply forked tail.
+  components:
+  - type: Sprite
+    state: lake_trout
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseColdwaterFish
+  id: ArcaneFishSplake
+  name: Splake
+  description: A hybrid of brook and lake trout with light spots and a moderately forked tail.
+  components:
+  - type: Sprite
+    state: splake
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseColdwaterFish
+  id: ArcaneFishTigerTrout
+  name: Tiger trout
+  description: A trout hybrid with winding dark markings on its flanks.
+  components:
+  - type: Sprite
+    state: tiger_trout
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2

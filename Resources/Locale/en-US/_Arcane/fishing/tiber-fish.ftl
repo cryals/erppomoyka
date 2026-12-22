@@ -1,0 +1,12 @@
+ent-ArcaneFishChub = Chub
+    .desc = A silver fish with a broad head and reddish fins.
+ent-ArcaneFishCommonBarbel = Common barbel
+    .desc = A bronze river fish with barbels around its downward-facing mouth.
+ent-ArcaneFishCommonRoach = Common roach
+    .desc = A silver fish with reddish eyes and lower fins.
+ent-ArcaneFishCreekBrownTrout = Creek brown trout
+    .desc = A small stream trout with red and dark spots on its flanks.
+ent-ArcaneFishEuropeanBrownTrout = European brown trout
+    .desc = A brown trout with a pale flank and scattered dark spots.
+ent-ArcaneFishMarbleTrout = Marble trout
+    .desc = A trout with dark marbling along its flanks.

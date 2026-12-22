@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Stock-anchored appraisal, slicing and legacy fight values for six species.
+# This file does not register catch availability, forms, domains or odds.
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseEmeraldFish
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/emerald_fish.rsi
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/emerald_fish.rsi
+
+- type: entity
+  parent: ArcaneBaseEmeraldFish
+  id: ArcaneFishBlackCrappie
+  name: Black crappie
+  description: A deep-bodied silver fish covered in irregular dark speckles.
+  components:
+  - type: Sprite
+    state: black_crappie
+  - type: Fish
+    difficulty: 0.026
+  - type: StaticPrice
+    price: 135
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseEmeraldFish
+  id: ArcaneFishNorthernPike
+  name: Northern pike
+  description: A long olive fish with pale spots and a broad, flattened snout.
+  components:
+  - type: Sprite
+    state: northern_pike
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseEmeraldFish
+  id: ArcaneFishRedfinPickerel
+  name: Redfin pickerel
+  description: A small pike with dark vertical markings and reddish fins.
+  components:
+  - type: Sprite
+    state: redfin_pickerel
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseEmeraldFish
+  id: ArcaneFishSauger
+  name: Sauger
+  description: A slender perch relative with dark saddles and spots on its spiny dorsal fin.
+  components:
+  - type: Sprite
+    state: sauger
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseEmeraldFish
+  id: ArcaneFishWalleye
+  name: Walleye
+  description: A gold-green fish with reflective eyes and a pale tip on the lower tail lobe.
+  components:
+  - type: Sprite
+    state: walleye
+  - type: Fish
+    difficulty: 0.033
+  - type: StaticPrice
+    price: 220
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseEmeraldFish
+  id: ArcaneFishYellowPerch
+  name: Yellow perch
+  description: A yellowish perch with broad dark bars and orange lower fins.
+  components:
+  - type: Sprite
+    state: yellow_perch
+  - type: Fish
+    difficulty: 0.025
+  - type: StaticPrice
+    price: 125
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2

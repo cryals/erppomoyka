@@ -1,0 +1,10 @@
+ent-ArcaneFishAmericanShad = American shad
+    .desc = A silvery herring with a dark spot behind the gill cover.
+ent-ArcaneFishCommonCarp = Common carp
+    .desc = A bronze fish with large scales and short barbels at the mouth.
+ent-ArcaneFishFlatheadCatfish = Flathead catfish
+    .desc = A mottled catfish with a broad, flattened head.
+ent-ArcaneFishLongnoseGar = Longnose gar
+    .desc = An elongated gar with a narrow snout and hard scales.
+ent-ArcaneFishSmallmouthBass = Smallmouth bass
+    .desc = A bronze bass with dark vertical bars.

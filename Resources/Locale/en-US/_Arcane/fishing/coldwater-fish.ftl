@@ -1,0 +1,10 @@
+ent-ArcaneFishAtlanticSalmon = Atlantic salmon
+    .desc = A silvery salmon with sparse dark spots.
+ent-ArcaneFishBrookTrout = Brook trout
+    .desc = A trout with a mottled back and red spots ringed in blue.
+ent-ArcaneFishLakeTrout = Lake trout
+    .desc = A large char with pale spots and a deeply forked tail.
+ent-ArcaneFishSplake = Splake
+    .desc = A hybrid of brook and lake trout with light spots and a moderately forked tail.
+ent-ArcaneFishTigerTrout = Tiger trout
+    .desc = A trout hybrid with winding dark markings on its flanks.
