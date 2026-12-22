@@ -69,6 +69,69 @@
     },
     {
       "name": "atlantic_cod"
+    },
+    {
+      "name": "atlantic_halibut"
+    },
+    {
+      "name": "atlantic_herring"
+    },
+    {
+      "name": "atlantic_horse_mackerel"
+    },
+    {
+      "name": "atlantic_mackerel"
+    },
+    {
+      "name": "atlantic_saury"
+    },
+    {
+      "name": "atlantic_wolffish"
+    },
+    {
+      "name": "brill"
+    },
+    {
+      "name": "coalfish"
+    },
+    {
+      "name": "common_ling"
+    },
+    {
+      "name": "cusk"
+    },
+    {
+      "name": "european_angler"
+    },
+    {
+      "name": "european_hake"
+    },
+    {
+      "name": "greenland_halibut"
+    },
+    {
+      "name": "greenland_shark"
+    },
+    {
+      "name": "haddock"
+    },
+    {
+      "name": "meagre"
+    },
+    {
+      "name": "norway_seaperch"
+    },
+    {
+      "name": "porbeagle_shark"
+    },
+    {
+      "name": "sea_trout"
+    },
+    {
+      "name": "spiny_dogfish"
+    },
+    {
+      "name": "whiting"
     }
   ]
 }
