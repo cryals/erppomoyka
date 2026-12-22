@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "black_vampire_gar"
+    },
+    {
+      "name": "bluegill_skeleton"
+    },
+    {
+      "name": "leprechaun_fish"
+    },
+    {
+      "name": "northern_snakehead"
+    },
+    {
+      "name": "dendrofin"
+    },
+    {
+      "name": "rowdy_bass"
+    },
+    {
+      "name": "antlered_salmon"
+    },
+    {
+      "name": "frankenfish"
+    },
+    {
+      "name": "trout_skeleton"
+    },
+    {
+      "name": "double_head_eel"
+    },
+    {
+      "name": "dingonek"
+    },
+    {
+      "name": "sturgeon_demon"
+    },
+    {
+      "name": "tarpon_demon"
+    },
+    {
+      "name": "slide_rock_bolter"
+    },
+    {
+      "name": "pikeslasher"
+    },
+    {
+      "name": "fenrivore"
+    },
+    {
+      "name": "cyber_piranha"
+    },
+    {
+      "name": "grouperzilla"
+    },
+    {
+      "name": "hordecuda"
+    },
+    {
+      "name": "mighty_m_benga"
+    }
+  ]
+}
