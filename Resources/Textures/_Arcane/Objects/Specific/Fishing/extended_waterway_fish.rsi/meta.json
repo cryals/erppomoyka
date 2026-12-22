@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "leather_carp"
+    },
+    {
+      "name": "ghost_carp"
+    },
+    {
+      "name": "hybrid_f1_carp"
+    },
+    {
+      "name": "european_sea_sturgeon"
+    },
+    {
+      "name": "arctic_char"
+    },
+    {
+      "name": "bigfin_reef_squid"
+    },
+    {
+      "name": "black_marlin"
+    },
+    {
+      "name": "blacktip_reef_shark"
+    },
+    {
+      "name": "giant_sweetlips"
+    },
+    {
+      "name": "gorgeous_swallowtail"
+    },
+    {
+      "name": "great_barracuda"
+    },
+    {
+      "name": "indo_pacific_king_mackerel"
+    },
+    {
+      "name": "sailfish"
+    },
+    {
+      "name": "sickle_pomfret"
+    },
+    {
+      "name": "sleek_unicornfish"
+    },
+    {
+      "name": "spotfin_flyingfish"
+    },
+    {
+      "name": "swordfish"
+    },
+    {
+      "name": "wahoo"
+    },
+    {
+      "name": "two_spot_red_snapper"
+    },
+    {
+      "name": "yellowstripe_scad"
+    },
+    {
+      "name": "atlantic_cod"
+    }
+  ]
+}

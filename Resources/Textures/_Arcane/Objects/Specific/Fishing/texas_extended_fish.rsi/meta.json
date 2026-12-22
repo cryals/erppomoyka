@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "guadalupe_bass"
+    },
+    {
+      "name": "yellow_bass"
+    },
+    {
+      "name": "threadfin_shad"
+    },
+    {
+      "name": "warmouth"
+    }
+  ]
+}

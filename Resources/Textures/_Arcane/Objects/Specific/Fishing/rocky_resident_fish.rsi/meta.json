@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "colorado_golden_trout"
+    },
+    {
+      "name": "cutthroat_trout"
+    },
+    {
+      "name": "rainbow_trout"
+    },
+    {
+      "name": "white_bass"
+    },
+    {
+      "name": "white_sucker"
+    }
+  ]
+}
