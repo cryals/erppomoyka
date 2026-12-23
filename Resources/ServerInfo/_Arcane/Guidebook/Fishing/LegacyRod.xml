@@ -1,12 +1,18 @@
 <Document>
 # Basic fishing rods
 
-The ordinary, makeshift and golden rods use the same controls. You can make a makeshift rod or order an ordinary one from Cargo.
+The ordinary, makeshift and golden rods use the same controls.
+
+## Get a rod
+
+- Make a makeshift rod in the construction menu from [bold]3 pieces of cloth[/bold] and [bold]5 wooden planks[/bold].
+- Ask Cargo for the standard fishing supplies crate, or print an ordinary fishing rod at a powered Service TechFab linked to research with fishing equipment available. The ordinary rod is ready to fish as printed. No separate bait is needed.
+- The modular rig and its tackle are printed as separate parts. An empty modular rig is not the ordinary fishing rod and is not ready to cast.
 
 ## Cast and reel
 
 - Hold the rod in your active hand. Use the rod's [bold]Throw fishing lure[/bold] action, then pick a spot within reach. Try a fishing pool or a fishable water tile.
-- Wait for a bite. Once the fish starts struggling, repeatedly press [keybind="ActivateItemInHand"/] while holding the rod. The catch comes out of the fishing spot if you reel it in successfully.
+- Wait for a bite. Once the fish starts struggling, repeatedly press [keybind="ActivateItemInHand"/] while holding the rod. The catch comes out of the fishing spot if you reel it in successfully. To change the binding, find [bold]Activate item in hand[/bold] in the controls settings.
 - Use the rod's [bold]Reel fishing rod[/bold] action to retrieve the lure or abandon a cast. This action is not the repeated in-hand input used to land a fish.
 
 ## What you can catch

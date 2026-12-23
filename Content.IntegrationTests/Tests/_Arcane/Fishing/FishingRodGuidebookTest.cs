@@ -1,9 +1,13 @@
 using System.Globalization;
 using System.Linq;
 using Content.Client.Guidebook;
+using Content.Client.Guidebook.Controls;
 using Content.Client.Guidebook.Richtext;
+using Content.Client.UserInterface.Systems.Guidebook;
 using Content.Shared.Guidebook;
 using Content.Shared.Verbs;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
 using Robust.Shared.ContentPack;
 using Robust.Shared.Map;
 
@@ -43,21 +47,65 @@ public sealed class FishingRodGuidebookTest : GameTest
 
                 var expectedGuide = new ProtoId<GuideEntryPrototype>("ArcaneFishingLegacyRod");
                 Assert.That(requestedGuide, Is.EqualTo(expectedGuide));
-                Assert.That(prototypes.Index<GuideEntryPrototype>("Fishing").Children, Does.Contain(expectedGuide));
+                var children = prototypes.Index<GuideEntryPrototype>("Fishing").Children;
+                Assert.That(children, Does.Contain(expectedGuide));
+                var russian = culture == "ru-RU";
+                AssertArticle(expectedGuide, title,
+                    russian ? "Где взять удочку" : "Get a rod",
+                    russian ? "Отдельная наживка не нужна." : "No separate bait is needed.");
 
-                var entry = prototypes.Index(expectedGuide);
-                Assert.That(Loc.GetString(entry.Name), Is.EqualTo(title));
-                var text = resources.ContentFileReadAllText(documents.ResolveDocumentPath(entry.Text));
-                Assert.That(text, Does.Contain(title));
-                using var document = new Document();
-                Assert.That(documents.TryAddMarkup(document, text), Is.True);
+                var bitrun = new ProtoId<GuideEntryPrototype>("ArcaneFishingBitrun");
+                Assert.That(children, Does.Contain(bitrun));
+                guidebook.OpenHelp([bitrun]);
+                Assert.That(requestedGuide, Is.EqualTo(bitrun));
+                AssertArticle(bitrun,
+                    russian ? "Рыбалка в битране" : "Bitrunning: Fishing",
+                    russian ? "Возвращение на станцию" : "Return to the station",
+                    russian ? "Отключиться от аватара" : "Disconnect avatar");
             }
             finally
             {
                 guidebook.OnGuidebookOpen -= OnOpen;
+                Client.ResolveDependency<IUserInterfaceManager>().GetUIController<GuidebookUIController>().CloseGuidebook();
                 CEntMan.DeleteEntity(rod);
                 loc.SetCulture(previousCulture);
             }
+
+            void AssertArticle(ProtoId<GuideEntryPrototype> id, string expectedTitle, string section, string phrase)
+            {
+                var entry = prototypes.Index(id);
+                Assert.That(Loc.GetString(entry.Name), Is.EqualTo(expectedTitle));
+                var path = documents.ResolveDocumentPath(entry.Text);
+                var expectedPath = culture == "ru-RU"
+                    ? new ResPath($"/ServerInfo/_Arcane/Guidebook/ru-RU/{entry.Text.CanonPath["/ServerInfo/".Length..]}")
+                    : entry.Text;
+                Assert.That(path, Is.EqualTo(expectedPath));
+                Assert.That(resources.ContentFileExists(path), Is.True);
+
+                // Use the native resource-loaded parser; a true return alone can miss an inline
+                // GuidebookError or a suffix that did not become visible controls.
+                using var document = new Document();
+                Assert.That(documents.TryAddMarkup(document, id), Is.True);
+                var controls = Descendants(document).ToArray();
+                Assert.That(controls.OfType<GuidebookError>(), Is.Empty);
+                Assert.That(controls.OfType<Label>().Select(label => label.Text), Does.Contain(expectedTitle));
+                Assert.That(controls.OfType<Label>().Select(label => label.Text), Does.Contain(section));
+                var nodes = controls.OfType<RichTextLabel>().SelectMany(label => label.Nodes).ToArray();
+                Assert.That(string.Concat(nodes.Where(node => node.IsPlainText).Select(node => node.Value.StringValue)),
+                    Does.Contain(phrase));
+                Assert.That(nodes.Count(node => node.Name == "keybind" && !node.Closing &&
+                    node.Value.TryGetString(out var binding) && binding == "ActivateItemInHand"), Is.EqualTo(1));
+            }
         });
+    }
+
+    private static IEnumerable<Control> Descendants(Control root)
+    {
+        foreach (var child in root.Children)
+        {
+            yield return child;
+            foreach (var descendant in Descendants(child))
+                yield return descendant;
+        }
     }
 }

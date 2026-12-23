@@ -11,11 +11,15 @@ The Fishing list in the quantum console shows peaceful fishing destinations. It 
 
 ## Lone Star Lake
 
-The lake has two places to cast: the brushy cove by the wooden dock and the deeper water by the earthen dam. Aim at the water, not the boards of the pier.
+Ordinary rods are already available at the lake. Take one and cast into the brushy cove by the wooden dock or the deeper water by the earthen dam. Aim at the water, not the boards of the pier.
 
 Catch [bold]five fish in total[/bold] during this domain run. Fish caught by the participating avatars count toward the same objective. Picking up a fish already lying on the ground does not count.
 
 Use the ordinary rod's cast action. Once a fish begins to fight, repeatedly use the rod in your active hand with [keybind="ActivateItemInHand"/]. The [bold]Basic fishing rods[/bold] article explains casting and retrieving the lure.
 
 Completing the objective awards the usual Bitrunning rewards during the current shift. The § shown next to a trip's cost comes from the shared quantum server balance, not from any player's personal Bitrunning points.
+
+## Return to the station
+
+Use [bold]Disconnect avatar[/bold] and wait for it to finish to return to your original body. This ends your avatar session; it does not export the fish you caught.
 </Document>
