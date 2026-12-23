@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 48
+  },
+  "states": [
+    {
+      "name": "rack-empty"
+    },
+    {
+      "name": "mounted-rod-overlay"
+    },
+    {
+      "name": "stocked-tray-overlay"
+    },
+    {
+      "name": "rack-loaded"
+    }
+  ]
+}
