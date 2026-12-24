@@ -1,10 +1,21 @@
 using Content.Arcane.Shared.Fishing;
+using Content.Goobstation.Shared.Fishing.Components;
+using Content.Shared.Examine;
 
 namespace Content.Arcane.Server.Fishing;
 
 /// <summary>Immutable authoritative Float session gear and its actual mounted part entities.</summary>
 internal readonly record struct FishingFloatRigSnapshot(
     EntityUid Body, EntityUid Reel, EntityUid Line, EntityUid Terminal, EntityUid Float, FishingRigBalance Balance);
+
+internal enum FishingFloatRigSupport
+{
+    PartsMissingOrIncompatible,
+    UnsupportedAttachment,
+    UnknownRatings,
+    UnknownSpoolCapacity,
+    Supported,
+}
 
 public sealed partial class FishingRigSystem
 {
@@ -13,8 +24,13 @@ public sealed partial class FishingRigSystem
     /// and their current components, not a held candidate or client-supplied profile.
     /// </summary>
     internal bool TryCaptureFloatRig(EntityUid rig, out FishingFloatRigSnapshot snapshot)
+        => GetFloatRigSupport(rig, out snapshot, out _) == FishingFloatRigSupport.Supported;
+
+    private FishingFloatRigSupport GetFloatRigSupport(EntityUid rig, out FishingFloatRigSnapshot snapshot,
+        out FishingRigBalance? measured)
     {
         snapshot = default;
+        measured = null;
         if (GetInstalledPart(rig, FishingRigSlot.Body) is not { } blank ||
             TerminatingOrDeleted(blank) ||
             !TryComp<FishingRodBodyComponent>(blank, out var body) ||
@@ -24,7 +40,7 @@ public sealed partial class FishingRigSystem
             !TryGetFloatPart(rig, FishingRigSlot.Terminal, body.Grade, out var terminal) ||
             !TryGetFloatPart(rig, FishingRigSlot.Float, body.Grade, out var floatPart))
         {
-            return false;
+            return FishingFloatRigSupport.PartsMissingOrIncompatible;
         }
 
         // This vertical slice uses B2's implicit bait and standard lure. Do not ignore a
@@ -34,20 +50,51 @@ public sealed partial class FishingRigSystem
             MetaData(floatPart).EntityPrototype?.ID is not
                 ("ArcaneFishingTackleFloatPencil" or "ArcaneFishingTackleFloatPear"))
         {
-            return false;
+            return FishingFloatRigSupport.UnsupportedAttachment;
         }
 
         var reelModel = Comp<FishingTackleComponent>(reel).WikiReelModel ??
             FishingGearWikiRatings.ResolveReelModel(MetaData(reel).EntityPrototype?.ID);
         if (FishingGearWikiRatings.ResolveWithReelModel(
-                MetaData(blank).EntityPrototype?.ID, reelModel, MetaData(line).EntityPrototype?.ID) is not { } balance ||
-            balance.FloatLineTiles is null)
+                MetaData(blank).EntityPrototype?.ID, reelModel, MetaData(line).EntityPrototype?.ID) is not { } balance)
         {
-            return false;
+            return FishingFloatRigSupport.UnknownRatings;
         }
 
+        measured = balance;
+        if (balance.FloatLineTiles is null)
+            return FishingFloatRigSupport.UnknownSpoolCapacity;
+
         snapshot = new FishingFloatRigSnapshot(blank, reel, line, terminal, floatPart, balance);
-        return true;
+        return FishingFloatRigSupport.Supported;
+    }
+
+    private void InitializeFloatExamine()
+        => SubscribeLocalEvent<FishingRigComponent, ExaminedEvent>(OnFloatRigExamined);
+
+    private void OnFloatRigExamined(Entity<FishingRigComponent> rig, ref ExaminedEvent args)
+    {
+        if (!args.IsInDetailsRange || !TryComp<FishingRodComponent>(rig.Owner, out var rod) || !rod.ExternalCycle)
+            return;
+
+        var support = GetFloatRigSupport(rig.Owner, out _, out var measured);
+        args.PushMarkup(Loc.GetString(support switch
+        {
+            FishingFloatRigSupport.Supported => "fishing-rig-examine-float-supported",
+            FishingFloatRigSupport.UnsupportedAttachment => "fishing-rig-examine-float-attachment",
+            FishingFloatRigSupport.UnknownRatings => "fishing-rig-examine-float-ratings",
+            FishingFloatRigSupport.UnknownSpoolCapacity => "fishing-rig-examine-float-capacity",
+            _ => "fishing-rig-examine-float-parts",
+        }));
+
+        if (measured is not { } balance)
+            return;
+
+        args.PushMarkup(Loc.GetString("fishing-rig-examine-float-range",
+            ("min", balance.Rod.LineMinKgf), ("max", balance.Rod.LineMaxKgf),
+            ("line", balance.Line.BreakKgf), ("limit", balance.FailureLimitKgf)));
+        if (balance.LineOutsideRecommendation)
+            args.PushMarkup(Loc.GetString("fishing-rig-examine-float-range-advice"));
     }
 
     /// <summary>Invalidates an in-flight cast if even an identical replacement alters the real mounted identities.</summary>

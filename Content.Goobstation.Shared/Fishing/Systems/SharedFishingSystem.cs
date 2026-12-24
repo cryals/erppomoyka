@@ -75,7 +75,24 @@ public abstract partial class SharedFishingSystem : EntitySystem
             }
 
             // Fish fighting logic
-            CalculateFightingTimings((fisher, fisherComp), active);
+            // Arcane-Start
+            var struggle = active.FishDifficulty;
+            if (active.ServerAuthoritativeBite)
+            {
+                if (_net.IsClient)
+                    continue;
+                if (!TryComp<PendingMixedLegacyFishingComponent>(rod, out var privateCatch) ||
+                    privateCatch.Outcome is null || active.Fisher != fisher ||
+                    !IsCurrentLegacyMixedLure(rod, rodComp, fisher, privateCatch))
+                {
+                    StopFishing((rod, rodComp), fisher);
+                    continue;
+                }
+                struggle = privateCatch.Struggle;
+            }
+            // Arcane-End
+
+            CalculateFightingTimings((fisher, fisherComp), struggle); // Arcane-Edit: active > struggle
 
             if (fisherComp.TotalProgress < 0)
             {
@@ -85,6 +102,21 @@ public abstract partial class SharedFishingSystem : EntitySystem
             }
             else if (fisherComp.TotalProgress >= 1)
             {
+                // Arcane-Start
+                if (!_net.IsClient && TryComp<PendingMixedLegacyFishingComponent>(rod, out var mixed))
+                {
+                    var outcome = mixed.Outcome;
+                    var position = Transform(lure).Coordinates;
+                    StopFishing((rod, rodComp), fisher);
+                    if (outcome is { } mixedOutcome && AwardSelectedFishingCatch(mixedOutcome, position, fisher) &&
+                        mixedOutcome.Kind == FishingCatchKind.Fish)
+                    {
+                        _popup.PopupEntity(Loc.GetString("fishing-progress-success"), fisher, fisher);
+                    }
+                    continue;
+                }
+                // Arcane-End
+
                 if (active.Fish is { } fish)
                 {
                     ThrowFishReward(fish, lure, fisher);
@@ -101,14 +133,33 @@ public abstract partial class SharedFishingSystem : EntitySystem
             if (active.Reeling || active.FishingStartTime == null || now < active.FishingStartTime)
                 continue;
 
+            // Arcane-Start
+            if (active.ServerAuthoritativeBite && _net.IsClient)
+                continue;
+            // Arcane-End
+
             // Trigger start of the fishing process
             if (!_rodQuery.TryComp(rod, out var comp) || TerminatingOrDeleted(active.Fisher))
             {
                 RemCompDeferred(rod, active);
+                // Arcane-Start
+                if (!_net.IsClient)
+                    RemComp<PendingMixedLegacyFishingComponent>(rod);
+                // Arcane-End
                 continue;
             }
 
             var fisher = active.Fisher;
+            // Arcane-Start
+            if (active.ServerAuthoritativeBite &&
+                (!TryComp<PendingMixedLegacyFishingComponent>(rod, out var mixed) ||
+                 !TryLatchLegacyMixedCatch(rod, comp, active, mixed)))
+            {
+                StopFishing((rod, comp), fisher);
+                continue;
+            }
+            // Arcane-End
+
             var activeFisher = EnsureComp<ActiveFisherComponent>(fisher);
             activeFisher.FishingRod = rod;
             activeFisher.ProgressPerUse *= comp.Efficiency;
@@ -118,6 +169,10 @@ public abstract partial class SharedFishingSystem : EntitySystem
 
             _popup.PopupEntity(Loc.GetString("fishing-progress-start"), fisher, fisher);
             active.Reeling = true;
+            // Arcane-Start
+            if (active.ServerAuthoritativeBite)
+                Dirty(rod, active);
+            // Arcane-End
         }
 
         var fishingLures = EntityQueryEnumerator<FishingLureComponent, TransformComponent>();
@@ -171,14 +226,14 @@ public abstract partial class SharedFishingSystem : EntitySystem
         }
     }
 
-    private void CalculateFightingTimings(Entity<ActiveFisherComponent> fisher, ActiveFishingRodComponent active)
+    private void CalculateFightingTimings(Entity<ActiveFisherComponent> fisher, float struggle) // Arcane-Edit: ActiveFishingRodComponent active > float struggle
     {
         if (_timing.CurTime < fisher.Comp.NextStruggle)
             return;
 
         var rand = SharedRandomExtensions.PredictedRandom(_timing, GetNetEntity(fisher));
         fisher.Comp.NextStruggle = _timing.CurTime + TimeSpan.FromSeconds(rand.NextFloat(0.06f, 0.18f));
-        fisher.Comp.TotalProgress -= active.FishDifficulty;
+        fisher.Comp.TotalProgress -= struggle; // Arcane-Edit: active.FishDifficulty > struggle
         Dirty(fisher);
     }
 
@@ -268,7 +323,15 @@ public abstract partial class SharedFishingSystem : EntitySystem
         if (!_rodQuery.Resolve(ent, ref ent.Comp, false))
             return;
 
+        // Arcane-Start
+        var mixed = !_net.IsClient && _activeRodQuery.TryComp(ent.Owner, out var active) &&
+                    active.ServerAuthoritativeBite;
+        // Arcane-End
         RemComp<ActiveFishingRodComponent>(ent);
+        // Arcane-Start
+        if (!_net.IsClient)
+            RemComp<PendingMixedLegacyFishingComponent>(ent);
+        // Arcane-End
 
         QueueDel(ent.Comp.FishingLure);
 
@@ -276,8 +339,22 @@ public abstract partial class SharedFishingSystem : EntitySystem
         {
             RemComp(fisher.Value, fisherComp);
 
-            ToggleFishingActions((ent, ent.Comp), fisher.Value, false);
+            if (!mixed) // Arcane
+                ToggleFishingActions((ent, ent.Comp), fisher.Value, false);
         }
+
+        // Arcane-Start
+        // A pre-bite rejection also needs to restore the cast action. Never grant it
+        // to an actor who no longer holds the rod.
+        if (mixed && !TerminatingOrDeleted(ent.Owner))
+        {
+            var holder = Transform(ent.Owner).ParentUid;
+            if (!TerminatingOrDeleted(holder) && _hands.IsHolding(holder, ent.Owner))
+                ToggleFishingActions((ent, ent.Comp), holder, false);
+            else
+                _actions.RemoveAction(ent.Comp.PullLureActionEntity);
+        }
+        // Arcane-End
 
         ent.Comp.FishingLure = null;
         Dirty(ent, ent.Comp);
@@ -446,6 +523,18 @@ public abstract partial class SharedFishingSystem : EntitySystem
         if (!_timing.IsFirstTimePredicted)
             return;
 
+        // Arcane-Start
+        if (_activeRodQuery.TryComp(fisherComp.FishingRod, out var active) && active.ServerAuthoritativeBite &&
+            (_net.IsClient || fisherComp.FishingRod != ent.Owner ||
+             active.Fisher != args.User ||
+             !TryComp<PendingMixedLegacyFishingComponent>(ent.Owner, out var mixedCatch) ||
+             mixedCatch.Outcome is null ||
+             !IsCurrentLegacyMixedLure(ent.Owner, ent.Comp, args.User, mixedCatch)))
+        {
+            return;
+        }
+        // Arcane-End
+
         fisherComp.TotalProgress += fisherComp.ProgressPerUse * ent.Comp.Efficiency;
         Dirty(args.User, fisherComp);
     }
@@ -527,17 +616,39 @@ public abstract partial class SharedFishingSystem : EntitySystem
     private void StartFishing(Entity<FishingLureComponent> ent, FishingSpotComponent spotComp)
     {
         // Arcane-End
-        // Currently we don't support multiple loots from this
-        var fish = _table.GetSpawns(spotComp.FishList).First();
-
-        // Get fish difficulty
-        ProtoMan.Index(fish).TryComp<FishComponent>(_fishName, out var fishComp);
-
-        // Assign things that depend on the fish
+        // Arcane-Edit-Start
         var rod = ent.Comp.FishingRod;
         var active = EnsureComp<ActiveFishingRodComponent>(rod);
-        active.Fish = fish;
-        active.FishDifficulty = fishComp?.FishDifficulty ?? FishComponent.DefaultDifficulty;
+        active.ServerAuthoritativeBite = spotComp.ZoneWater && spotComp.MixedCatchTable != null;
+        if (active.ServerAuthoritativeBite)
+        {
+            // The networked component is never a channel for a mixed outcome identity.
+            active.Fish = null;
+            active.FishDifficulty = FishComponent.DefaultDifficulty;
+            if (!_net.IsClient)
+            {
+                // Defer this policy's only draw until a real, still-valid timed bite.
+                var pending = EnsureComp<PendingMixedLegacyFishingComponent>(rod);
+                pending.Spot = spotComp;
+                pending.Table = spotComp.MixedCatchTable;
+                pending.Struggle = 0f;
+                pending.Lure = ent.Owner;
+                pending.Outcome = null;
+            }
+        }
+        else
+        {
+            // No pending mixed outcome can survive into a new ordinary cast.
+            if (!_net.IsClient)
+                RemComp<PendingMixedLegacyFishingComponent>(rod);
+
+            // Original single fish selection and difficulty on ordinary waters.
+            var fish = _table.GetSpawns(spotComp.FishList).First();
+            ProtoMan.Index(fish).TryComp<FishComponent>(_fishName, out var fishComp);
+            active.Fish = fish;
+            active.FishDifficulty = fishComp?.FishDifficulty ?? FishComponent.DefaultDifficulty;
+        }
+        // Arcane-Edit-End
 
         // Assign things that depend on the spot
         var rand = SharedRandomExtensions.PredictedRandom(_timing, GetNetEntity(rod));

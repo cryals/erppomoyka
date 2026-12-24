@@ -2,6 +2,11 @@
 
 using Content.Shared.EntityTable.EntitySelectors;
 
+// Arcane-Start
+using Content.Shared.EntityTable;
+using Robust.Shared.Prototypes;
+// Arcane-End
+
 namespace Content.Goobstation.Shared.Fishing.Components;
 
 [RegisterComponent]
@@ -20,6 +25,14 @@ public sealed partial class FishingSpotComponent : Component
     /// </summary>
     [DataField(required: true)]
     public EntityTableSelector FishList;
+
+    // Arcane-Start
+    /// <summary>
+    /// Optional experimental mixed result source. Unset means ordinary fish only.
+    /// </summary>
+    [DataField]
+    public ProtoId<EntityTablePrototype>? MixedCatchTable;
+    // Arcane-End
 
     /// <summary>
     /// Default time for fish to occur

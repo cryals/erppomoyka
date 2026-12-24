@@ -20,6 +20,12 @@ public sealed partial class FishingRigSystem : EntitySystem
 
     private readonly HashSet<EntityUid> _editing = [];
 
+    public override void Initialize()
+    {
+        base.Initialize();
+        InitializeFloatExamine();
+    }
+
     /// <summary>
     /// Returns the actual stored entity, never a proxy or a newly spawned part.
     /// </summary>

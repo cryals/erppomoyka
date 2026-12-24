@@ -38,6 +38,7 @@ internal sealed class FloatReelDial : Control
     private float _zoneMax;
     private int _zonePips;
     private bool _movingRight;
+    private bool _neutralContact;
     private float _tensionValue;
 
     public FloatReelDial(IResourceCache resources)
@@ -123,6 +124,7 @@ internal sealed class FloatReelDial : Control
         _mode = DialMode.Strike;
         _fishPosition = Math.Clamp(position, 0f, 1f);
         _movingRight = movingRight;
+        _neutralContact = view.Presentation == FloatLinePresentation.NeutralContact;
         _zoneMin = zoneMin;
         _zoneMax = zoneMax;
         // Count is derived only from the fixed base width, so translation cannot add/remove a pip.
@@ -145,7 +147,8 @@ internal sealed class FloatReelDial : Control
                     DrawCentered(handle, _zone, Point(center, position));
                 }
 
-                DrawCentered(handle, _movingRight ? _fishRight : _fishLeft, Point(center, _fishPosition));
+                var pointer = _neutralContact ? _tip : (_movingRight ? _fishRight : _fishLeft);
+                DrawCentered(handle, pointer, Point(center, _fishPosition));
                 break;
             case DialMode.Tension:
                 const float warningStart = HighTensionPercent / 100f;

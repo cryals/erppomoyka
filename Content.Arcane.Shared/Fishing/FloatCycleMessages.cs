@@ -30,6 +30,20 @@ public enum FloatOutcome : byte
     MissedBite,
     Escaped,
     Landed,
+    JunkLanded,
+    RetrieveFailed,
+}
+
+/// <summary>
+/// Owner-only hints for a timing instrument, never an item or species identifier.
+/// </summary>
+[Serializable, NetSerializable]
+public enum FloatLinePresentation : byte
+{
+    Ordinary,
+    NeutralContact,
+    PassiveRetrieve,
+    PassiveMeasuredLoad,
 }
 
 /// <summary>
@@ -48,7 +62,8 @@ public sealed class FloatCycleInputEvent(uint nonce, FloatIntent intent) : Entit
 [Serializable, NetSerializable]
 public sealed class FloatCycleViewEvent(uint nonce, NetEntity actor, NetEntity rod, FloatPhase phase,
     byte tensionPercent, ushort distanceTenths, TimeSpan nibbleStartedAt,
-    TimeSpan nibbleEndsAt, float strikeZoneMin, float strikeZoneMax) : EntityEventArgs
+    TimeSpan nibbleEndsAt, float strikeZoneMin, float strikeZoneMax,
+    FloatLinePresentation presentation = FloatLinePresentation.Ordinary) : EntityEventArgs
 {
     public readonly uint Nonce = nonce;
     public readonly NetEntity Actor = actor;
@@ -56,6 +71,7 @@ public sealed class FloatCycleViewEvent(uint nonce, NetEntity actor, NetEntity r
     public readonly FloatPhase Phase = phase;
     public readonly byte TensionPercent = tensionPercent;
     public readonly ushort DistanceTenths = distanceTenths;
+    public readonly FloatLinePresentation Presentation = presentation;
 
     // Server simulation time on the same clock as the client's synchronized CurTime.
     // These are all zero outside Nibble.

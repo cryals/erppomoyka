@@ -79,7 +79,8 @@ public sealed partial class FloatCycleSystem
         float step, ref float distance)
     {
         // This is a fixed Arcane calibration for the pilot, not fish weight or a Wiki force curve.
-        var fishPressure = MeasuredFloatFightPressure.Advance(session.MeasuredFightPattern, ref session.MeasuredFightSeconds, step);
+        var fishPressure = session.PassiveLoad ? 0f :
+            MeasuredFloatFightPressure.Advance(session.MeasuredFightPattern, ref session.MeasuredFightSeconds, step);
         session.Tension = Math.Clamp(session.Tension + fishPressure + (intent switch
         {
             FloatIntent.Pull => 0.38f,
@@ -121,9 +122,11 @@ public sealed partial class FloatCycleSystem
 
                 if (!IsCurrent(session))
                     return false;
-                session.ReelRemaining = Math.Max(0f, session.ReelRemaining - RetrieveSpeed(session) * step);
+                if (!session.PassiveLoad)
+                    session.ReelRemaining = Math.Max(0f, session.ReelRemaining - RetrieveSpeed(session) * step);
                 break;
-            case FloatIntent.Release when step > 0f:
+            // Easing the reel reduces a passive load; the item cannot take line by itself.
+            case FloatIntent.Release when !session.PassiveLoad && step > 0f:
                 if (!TryPayOut(session, step, ref distance))
                 {
                     if (IsCurrent(session))

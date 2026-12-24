@@ -26,6 +26,15 @@ public abstract partial class SharedFishingSystem
     /// The caller must retire its own session before awarding a fish.
     /// </summary>
     public bool EndExternalFishing(EntityUid rod, EntityUid lure, EntityUid actor, EntProtoId? reward = null)
+    // Arcane-Start
+        => EndExternalFishingOutcome(rod, lure, actor,
+            reward is { } fish ? new FishingCatchOutcome(FishingCatchKind.Fish, fish) : null);
+
+    /// <summary>
+    /// Retires the exact external session's lure before saying what was retrieved.
+    /// </summary>
+    public bool EndExternalFishingOutcome(EntityUid rod, EntityUid lure, EntityUid actor, FishingCatchOutcome? reward)
+    // Arcane-End
     {
         if (_net.IsClient || !_rodQuery.TryComp(rod, out var rodComp) || !rodComp.ExternalCycle ||
             rodComp.FishingLure != lure)
@@ -54,8 +63,10 @@ public abstract partial class SharedFishingSystem
                 _actions.RemoveAction(rodComp.PullLureActionEntity);
         }
 
-        if (reward is { } fish && position is { } at)
-            ThrowFishReward(fish, at, actor);
+        // Arcane-Edit-Start
+        if (reward is { } outcome && position is { } at)
+            return AwardSelectedFishingCatch(outcome, at, actor, showJunkPopup: false);
+        // Arcane-Edit-End
 
         return reward == null || position != null;
     }

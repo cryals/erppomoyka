@@ -10,6 +10,7 @@ using Content.Shared.Interaction;
 using Content.Shared.Item;
 using Content.Shared.Mind;
 using Content.Shared.Movement.Pulling.Components;
+using Content.Shared.Random.Helpers;
 using Content.Trauma.Common.Knowledge.Systems;
 using Content.Trauma.Shared.Knowledge.Systems;
 using Robust.Shared.Enums;
@@ -241,7 +242,20 @@ public sealed partial class FloatCycleSystem : EntitySystem
         return xform.ParentUid == session.Plan.Grid &&
                TryComp<MapGridComponent>(session.Plan.Grid, out var grid) &&
                TryGetProfile((session.Plan.Grid, grid), xform.Coordinates, out var water) &&
-               MetaData(water.Owner).EntityPrototype?.ID == session.Plan.Profile;
+               MetaData(water.Owner).EntityPrototype?.ID == session.Plan.Profile &&
+               (session.Phase != FloatPhase.Settled || MatchesSettledMixedWater(session, water));
+    }
+
+    private static bool MatchesSettledMixedWater(Session session, Entity<FishingSpotComponent> current)
+    {
+        if (session.MixedCatchTable is not { } expectedTable)
+            return true;
+
+        // A cautious delay and synchronous bait-deletion callbacks must not turn a roll
+        // from the original physical water into a catch from a replaced/retabled water.
+        return session.MixedSource is { } source && source.Owner == current.Owner &&
+               ReferenceEquals(source.Comp, current.Comp) &&
+               current.Comp.MixedCatchTable == expectedTable;
     }
 
     /// <summary>
@@ -266,18 +280,47 @@ public sealed partial class FloatCycleSystem : EntitySystem
             return;
         }
 
-        // Draw once from the same weighted loot source as ordinary fishing; never replicate this result.
-        using var fish = _tables.GetSpawns(water.Comp.FishList).GetEnumerator();
-        if (!fish.MoveNext() || !_prototypes.TryIndex(fish.Current, out EntityPrototype? prototype) ||
-            !prototype.TryComp<FishComponent>(out _, Factory))
+        session.MixedCatchTable = water.Comp.MixedCatchTable;
+        if (session.MixedCatchTable != null)
+            session.MixedSource = water;
+        var cautious = false;
+        if (session.MixedCatchTable is null)
         {
-            Abort(session);
-            return;
+            // Preserve the usual selection timing and cautious behavior on all unflagged maps.
+            using var fish = _tables.GetSpawns(water.Comp.FishList).GetEnumerator();
+            if (!fish.MoveNext() || !_prototypes.TryIndex(fish.Current, out EntityPrototype? prototype) ||
+                !prototype.TryComp<FishComponent>(out _, Factory))
+            {
+                Abort(session);
+                return;
+            }
+
+            session.Fish = fish.Current;
+            cautious = SetFishBehavior(session, prototype);
         }
 
         RemComp<ItemComponent>(lure);
         RemComp<PullableComponent>(lure);
-        session.Fish = fish.Current;
+        session.ReelRemaining = Math.Max(distance, 0.5f);
+        session.Tension = 0.35f;
+        var delay = Math.Clamp(water.Comp.FishDefaultTimer, 0.1f, 45f);
+        if (session.Plan.Gear is not null)
+        {
+            var variance = water.Comp.FishTimerVariety;
+            // Independent, local draw: don't perturb the weighted table RNG or legacy casts.
+            var sample = float.IsFinite(variance) && variance > 0f
+                ? SharedRandomExtensions.PredictedRandom(_timing, GetNetEntity(session.Rod),
+                    GetNetEntity(session.Lure)).NextFloat()
+                : 0.5f;
+            delay = GetMeasuredBiteDelay(water.Comp.FishDefaultTimer, variance, cautious, sample);
+        }
+        session.SettledDelaySeconds = delay;
+        session.Phase = FloatPhase.Settled;
+        session.Deadline = now + TimeSpan.FromSeconds(delay);
+    }
+
+    private bool SetFishBehavior(Session session, EntityPrototype prototype)
+    {
         var cautious = false;
         if (session.Plan.Gear is not null &&
             prototype.TryComp<MeasuredFloatFishBehaviorComponent>(out var behavior, Factory))
@@ -289,14 +332,27 @@ public sealed partial class FloatCycleSystem : EntitySystem
         session.NibbleDuration = prototype.TryComp<FloatStrikeFishComponent>(out var strikeFish, Factory)
             ? FloatStrikeTiming.DurationFor(strikeFish.Rarity)
             : FloatStrikeTiming.NibbleDuration;
-        session.ReelRemaining = Math.Max(distance, 0.5f);
-        session.Tension = 0.35f;
-        var delay = Math.Clamp(water.Comp.FishDefaultTimer, 0.1f, 45f);
-        if (cautious)
-            delay = Math.Min(45f, delay + 0.6f);
-        session.Phase = FloatPhase.Settled;
-        session.Deadline = now + TimeSpan.FromSeconds(delay);
+        return cautious;
     }
+
+    internal static float GetMeasuredBiteDelay(float mean, float variance, bool cautious, float sample)
+    {
+        if (!float.IsFinite(mean))
+            mean = 0.1f;
+
+        // Bound before arithmetic so invalid or extreme map values cannot create a bad deadline.
+        var spread = float.IsFinite(variance) ? Math.Clamp(variance, 0f, 45f) : 0f;
+        var delay = Math.Clamp(mean + (2f * sample - 1f) * spread, 0.1f, 45f);
+        return Math.Min(45f, delay + (cautious ? 0.6f : 0f));
+    }
+
+    /// <summary>
+    /// Server-only observation of the scheduled bite time, without revealing fish identity.
+    /// </summary>
+    internal TimeSpan? GetSettledBiteDeadline(EntityUid actor)
+        => _sessions.TryGetValue(actor, out var session) && session.Phase == FloatPhase.Settled
+            ? session.Deadline
+            : null;
 
     /// <summary>
     /// Indicates the current authoritative state without exposing the selected fish.
@@ -406,6 +462,42 @@ public sealed partial class FloatCycleSystem : EntitySystem
 
         if (session.Phase == FloatPhase.Settled && now >= session.Deadline)
         {
+            if (session.MixedCatchTable != null && session.MixedOutcome is null)
+            {
+                var xform = Transform(session.Lure);
+                if (!TryComp<MapGridComponent>(session.Plan.Grid, out var grid) ||
+                    !TryGetProfile((session.Plan.Grid, grid), xform.Coordinates, out var water) ||
+                    !MatchesSettledMixedWater(session, water) ||
+                    (session.Bait is { } reservation && !_baitSlots.MatchesUsable(reservation)) ||
+                    !_fishing.TrySelectMixedCatch(water.Comp, out var outcome))
+                {
+                    Abort(session);
+                    return;
+                }
+
+                session.MixedOutcome = outcome;
+                if (outcome.Kind == FishingCatchKind.Fish &&
+                    _prototypes.TryIndex(outcome.Prototype, out EntityPrototype? prototype) &&
+                    SetFishBehavior(session, prototype))
+                {
+                    // In this opt-in path the type is known only at the first valid bite deadline.
+                    // Preserve the existing cautious pause without drawing again or charging bait early.
+                    var extra = Math.Clamp(45f - session.SettledDelaySeconds, 0f, 0.6f);
+                    session.Deadline += TimeSpan.FromSeconds(extra);
+                    if (now < session.Deadline)
+                        return;
+                }
+            }
+
+            // Revalidate after the draw and any callbacks in its authorization, before
+            // debiting bait. TryDebitBait also calls StillValid after synchronous deletion.
+            if (session.MixedCatchTable != null &&
+                (!IsCurrent(session) || !StillValid(session, out distance) || !IsCurrent(session)))
+            {
+                Abort(session);
+                return;
+            }
+
             if (!TryDebitBait(session, ref distance))
             {
                 Abort(session, session.DeferredBaitAbort ?? FloatOutcome.Cancelled);
@@ -440,6 +532,19 @@ public sealed partial class FloatCycleSystem : EntitySystem
             PublishView(session, now, distance);
     }
 
+    private static FloatLinePresentation GetPresentation(Session session)
+    {
+        if (session.Phase == FloatPhase.Nibble && session.MixedCatchTable != null)
+            return FloatLinePresentation.NeutralContact;
+
+        if (!session.PassiveLoad || session.Phase is not (FloatPhase.Strike or FloatPhase.Fight or FloatPhase.Ready))
+            return FloatLinePresentation.Ordinary;
+
+        return session.Phase == FloatPhase.Fight && session.MeasuredDrag is not null
+            ? FloatLinePresentation.PassiveMeasuredLoad
+            : FloatLinePresentation.PassiveRetrieve;
+    }
+
     private void PublishView(Session session, TimeSpan now, float distance)
     {
         var tensionRatio = session.Plan.Gear is { } gear && session.MeasuredDrag is { } measured
@@ -447,7 +552,8 @@ public sealed partial class FloatCycleSystem : EntitySystem
             : session.Tension;
         var tension = (byte) Math.Clamp((int) MathF.Round(tensionRatio * 100f), 0, 100);
         var tenths = (ushort) Math.Clamp((int) MathF.Round(distance * 10f), 0, ushort.MaxValue);
-        if (session.LastViewPhase == session.Phase &&
+        var presentation = GetPresentation(session);
+        if (session.LastViewPhase == session.Phase && session.LastPresentation == presentation &&
             (now < session.NextView ||
              session.LastTension == tension && session.LastDistance == tenths && now < session.LastViewAt + ViewHeartbeat))
         {
@@ -455,6 +561,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
         }
 
         session.LastViewPhase = session.Phase;
+        session.LastPresentation = presentation;
         session.LastTension = tension;
         session.LastDistance = tenths;
         session.LastViewAt = now;
@@ -463,7 +570,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
         RaiseNetworkEvent(new FloatCycleViewEvent(session.Nonce, GetNetEntity(session.Actor), GetNetEntity(session.Rod),
             session.Phase, tension, tenths, nibble ? session.NibbleStartedAt : default,
             nibble ? session.NibbleEndsAt : default, nibble ? session.StrikeZoneMin : 0f,
-            nibble ? session.StrikeZoneMax : 0f),
+            nibble ? session.StrikeZoneMax : 0f, presentation),
             session.Plan.Player.Channel);
     }
 
@@ -497,11 +604,13 @@ public sealed partial class FloatCycleSystem : EntitySystem
                     }
 
                     session.Tension += 0.38f * step;
-                    session.ReelRemaining = Math.Max(0f, session.ReelRemaining - RetrieveSpeed(session) * step);
+                    if (!session.PassiveLoad)
+                        session.ReelRemaining = Math.Max(0f, session.ReelRemaining - RetrieveSpeed(session) * step);
                     break;
                 case FloatIntent.Release:
                     session.Tension -= 0.5f * step;
-                    session.ReelRemaining += PayoutSpeed * step;
+                    if (!session.PassiveLoad)
+                        session.ReelRemaining += PayoutSpeed * step;
                     break;
                 default:
                     session.Tension -= 0.15f * step;
@@ -509,7 +618,10 @@ public sealed partial class FloatCycleSystem : EntitySystem
             }
         }
 
-        if (session.Tension < 0.05f || (session.Plan.Gear is null && session.Tension > 0.95f) ||
+        // A slack hook can rest on the bottom. Only an actual fish can use slack to escape.
+        if (session.PassiveLoad)
+            session.Tension = Math.Max(0f, session.Tension);
+        if ((!session.PassiveLoad && session.Tension < 0.05f) || (session.Plan.Gear is null && session.Tension > 0.95f) ||
             session.ReelRemaining > session.Plan.BreakDistance)
         {
             Abort(session, FloatOutcome.Escaped);
@@ -517,7 +629,8 @@ public sealed partial class FloatCycleSystem : EntitySystem
         }
 
         if (session.MeasuredDrag is not { SpoolSlips: true } &&
-            session.ReelRemaining <= 0.2f && distance <= LandingDistance && HasClearFishingLine(session))
+            (session.PassiveLoad ? intent == FloatIntent.Pull && step > 0f : session.ReelRemaining <= 0.2f) &&
+            distance <= LandingDistance && HasClearFishingLine(session))
         {
             session.Phase = FloatPhase.Ready;
             session.Deadline = now + TimeSpan.FromSeconds(4);
@@ -555,6 +668,33 @@ public sealed partial class FloatCycleSystem : EntitySystem
             return false;
 
         _transform.SetCoordinates(session.Lure, next);
+        if (session.PassiveLoad)
+        {
+            // A movement hook may redirect, block or retire the lure synchronously.
+            // Charge line only for travel on the same live water after that hook.
+            if (!IsCurrent(session) || !StillValid(session, out distance) || !IsCurrent(session) ||
+                !TryComp<MapGridComponent>(session.Plan.Grid, out var liveGrid) || !HasClearFishingLine(session) || !IsCurrent(session))
+                return false;
+
+            var actual = Transform(session.Lure).Coordinates;
+            if (actual.EntityId != position.EntityId)
+                return false;
+
+            if (Vector2.DistanceSquared(actual.Position, position.Position) <= PayoutEpsilon * PayoutEpsilon)
+                return true;
+
+            var fromTile = _map.TileIndicesFor(session.Plan.Grid, liveGrid, position);
+            if (!MatchesProfile((session.Plan.Grid, liveGrid), fromTile, session.Plan.Profile) ||
+                Vector2.DistanceSquared(actual.Position, next.Position) > PayoutEpsilon * PayoutEpsilon ||
+                !IsClearWaterStep(session, (session.Plan.Grid, liveGrid), position, actual) || !IsCurrent(session))
+                return false;
+
+            var travel = Vector2.Distance(position.Position, playerLocal) - Vector2.Distance(actual.Position, playerLocal);
+            session.ReelRemaining = Math.Max(0f, session.ReelRemaining -
+                Math.Clamp(travel, 0f, RetrieveSpeed(session) * step));
+            return true;
+        }
+
         distance = (_transform.ToMapCoordinates(next).Position - playerPosition).Length();
         return true;
     }
@@ -682,14 +822,26 @@ public sealed partial class FloatCycleSystem : EntitySystem
 
         if (session.Phase != FloatPhase.Ready || now >= session.Deadline ||
             !StillValid(session, out var distance) || distance > LandingDistance || !HasClearFishingLine(session) ||
-            session.Fish is not { } fish)
+            (session.MixedOutcome is null && session.Fish is null))
         {
             return;
         }
 
         _sessions.Remove(session.Actor);
-        PublishEnd(session, FloatOutcome.Landed);
-        _fishing.EndExternalFishing(session.Rod, session.Lure, session.Actor, fish);
+        if (session.MixedOutcome is { } mixed)
+        {
+            // The HUD is the one B2 terminal result. Report success only after awarding
+            // the authoritative outcome; the packet contains a category, not an item or species ID.
+            var awarded = _fishing.EndExternalFishingOutcome(session.Rod, session.Lure, session.Actor, mixed);
+            PublishEnd(session, !awarded
+                ? FloatOutcome.Cancelled
+                : mixed.Kind == FishingCatchKind.Junk ? FloatOutcome.JunkLanded : FloatOutcome.Landed);
+        }
+        else
+        {
+            PublishEnd(session, FloatOutcome.Landed);
+            _fishing.EndExternalFishing(session.Rod, session.Lure, session.Actor, session.Fish);
+        }
     }
 
     private void OnDetached(PlayerDetachedEvent args)
@@ -709,7 +861,9 @@ public sealed partial class FloatCycleSystem : EntitySystem
         }
 
         _sessions.Remove(session.Actor);
-        PublishEnd(session, outcome);
+        PublishEnd(session, outcome == FloatOutcome.Escaped && session.PassiveLoad
+            ? FloatOutcome.RetrieveFailed
+            : outcome);
         _fishing.EndExternalFishing(session.Rod, session.Lure, session.Actor);
     }
 
@@ -742,9 +896,15 @@ public sealed partial class FloatCycleSystem : EntitySystem
         public TimeSpan LastViewAt;
         public TimeSpan NextView;
         public FloatPhase? LastViewPhase;
+        public FloatLinePresentation LastPresentation;
         public byte LastTension;
         public ushort LastDistance;
         public EntProtoId? Fish;
+        public ProtoId<EntityTablePrototype>? MixedCatchTable;
+        public Entity<FishingSpotComponent>? MixedSource;
+        public FishingCatchOutcome? MixedOutcome;
+        public bool PassiveLoad => MixedOutcome is { Kind: FishingCatchKind.Junk };
+        public float SettledDelaySeconds;
         public float Tension;
         public float ReelRemaining;
         public int DragClick = plan.Gear?.Balance.HighestSafeDragClick(MeasuredDragSteps) ?? 0;

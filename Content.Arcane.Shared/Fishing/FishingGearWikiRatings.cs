@@ -10,6 +10,9 @@ public static class FishingGearWikiRatings
 {
     public const string SourceRevision = "88d31253318f33206726785a02c880b3415969011c6815a6621b3247971a6cb1";
 
+    // The pinned mono, braid and fluorocarbon tables label the BASIC retail spool in yards.
+    private const double BasicSpoolMetres = 150 * 0.9144;
+
     public static FishingRodRating? Rod(string? bodyId) => bodyId switch
     {
         // Telescopic rods, TeleFloat 4.50 and 6.50 m. The second value is not a casting-weight rating.
@@ -45,10 +48,10 @@ public static class FishingGearWikiRatings
 
     public static FishingLineRating? Line(string? lineId) => lineId switch
     {
-        // Basic 150 m listings, weakest variant of each material.
-        "ArcaneFishingTackleLineMono" => new(FishingLineMaterial.Mono, 0.12, 0.90, 150),
-        "ArcaneFishingTackleLineBraid" => new(FishingLineMaterial.Braid, 0.12, 1.80, 150),
-        "ArcaneFishingTackleLineFluorocarbon" => new(FishingLineMaterial.Fluorocarbon, 0.20, 2.70, 150),
+        // BASIC retail listings, weakest measured variant of each material.
+        "ArcaneFishingTackleLineMono" => new(FishingLineMaterial.Mono, 0.12, 0.90, BasicSpoolMetres),
+        "ArcaneFishingTackleLineBraid" => new(FishingLineMaterial.Braid, 0.12, 1.80, BasicSpoolMetres),
+        "ArcaneFishingTackleLineFluorocarbon" => new(FishingLineMaterial.Fluorocarbon, 0.20, 2.70, BasicSpoolMetres),
         _ => null,
     };
 

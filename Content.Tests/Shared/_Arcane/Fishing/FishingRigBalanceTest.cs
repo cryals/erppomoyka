@@ -17,13 +17,23 @@ public sealed class FishingRigBalanceTest
     public void StarterStaysCalibratedToExistingRangeAndPickup()
     {
         var rig = FishingGearWikiRatings.Resolve(Ash, Reel, Mono)!.Value;
-        Assert.That(rig.Line.SpoolM, Is.EqualTo(150));
+        Assert.That(rig.Line.SpoolM, Is.EqualTo(137.16).Within(1e-8));
         Assert.That(rig.LoadedLineM, Is.EqualTo(65));
         Assert.That(rig.FloatCastTiles(0), Is.EqualTo(7));
         Assert.That(rig.FloatCastTiles(1), Is.EqualTo(9));
         Assert.That(rig.RetrieveTilesPerSecond, Is.EqualTo(1.7));
         Assert.That(rig.LineOutsideRecommendation, Is.True);
         Assert.That(rig.CheckCastLoad(5), Is.EqualTo(FishingCastLoad.Unknown));
+    }
+
+    [TestCase(Mono, 0.90)]
+    [TestCase(Braid, 1.80)]
+    [TestCase("ArcaneFishingTackleLineFluorocarbon", 2.70)]
+    public void BasicRetailSpoolUsesMetresButPreservesTheQuotedTestLoad(string lineId, double testKgf)
+    {
+        var line = FishingGearWikiRatings.Line(lineId)!.Value;
+        Assert.That(line.SpoolM, Is.EqualTo(137.16).Within(1e-8));
+        Assert.That(line.BreakKgf, Is.EqualTo(testKgf));
     }
 
     [Test]

@@ -24,6 +24,14 @@ public sealed partial class ActiveFishingRodComponent : Component
     [DataField, AutoNetworkedField]
     public float FishDifficulty;
 
+    // Arcane-Start
+    /// <summary>
+    /// Do not predict the mixed bite; only the server knows what took the line.
+    /// </summary>
+    [AutoNetworkedField]
+    public bool ServerAuthoritativeBite;
+    // Arcane-End
+
     /// <summary>
     /// Fish that we're currently trying to catch
     /// </summary>

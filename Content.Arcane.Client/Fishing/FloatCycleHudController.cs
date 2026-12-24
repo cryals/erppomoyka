@@ -190,11 +190,13 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             _phase.Text = Loc.GetString(outcome.Value switch
             {
                 FloatOutcome.Landed => "float-fishing-caught",
+                FloatOutcome.JunkLanded => "float-fishing-junk-retrieved",
+                FloatOutcome.RetrieveFailed => "float-fishing-retrieve-failed",
                 FloatOutcome.MissedBite => "float-fishing-missed",
                 FloatOutcome.Escaped => "float-fishing-escaped",
                 _ => "float-fishing-cancelled",
             });
-            if (outcome is FloatOutcome.Escaped or FloatOutcome.MissedBite)
+            if (outcome is FloatOutcome.Escaped or FloatOutcome.MissedBite or FloatOutcome.RetrieveFailed)
                 PlayCue(LostSound);
         }
 
@@ -214,7 +216,10 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         if (_shown?.Nonce != view.Nonce || view.TensionPercent < 60)
             _warnedHigh = false;
 
-        var high = view.TensionPercent >= FloatReelDial.HighTensionPercent;
+        var passive = IsPassive(view);
+        // An abstract passive retrieval is not a measured load or a fish score.
+        var high = (!passive || HasPassiveLoad(view)) &&
+            view.TensionPercent >= FloatReelDial.HighTensionPercent;
         var low = view.TensionPercent <= 24;
         if (view.Phase == FloatPhase.Fight && high && !_warnedHigh)
         {
@@ -228,15 +233,24 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         {
             FloatPhase.Cast => "float-fishing-casting",
             FloatPhase.Settled => "float-fishing-waiting",
+            FloatPhase.Nibble when view.Presentation == FloatLinePresentation.NeutralContact => "float-fishing-line-contact",
             FloatPhase.Nibble => "float-fishing-bite",
             FloatPhase.Ready => "float-fishing-at-shore",
             _ when high => "float-fishing-high-tension",
+            _ when passive => "float-fishing-reel-steadily",
             _ when low => "float-fishing-low-tension",
             _ => "float-fishing-playing",
         };
         _percent.Text = Loc.GetString("float-fishing-tension-short", ("tension", (int) view.TensionPercent));
         _reading.Text = FormatDistance(view.DistanceTenths);
     }
+
+    private static bool IsPassive(FloatCycleViewEvent view)
+        => view.Phase is FloatPhase.Strike or FloatPhase.Fight or FloatPhase.Ready &&
+           view.Presentation is FloatLinePresentation.PassiveRetrieve or FloatLinePresentation.PassiveMeasuredLoad;
+
+    private static bool HasPassiveLoad(FloatCycleViewEvent view)
+        => view.Phase == FloatPhase.Fight && view.Presentation == FloatLinePresentation.PassiveMeasuredLoad;
 
     private string FormatDistance(ushort distanceTenths)
     {
@@ -297,7 +311,8 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         var strike = view.Phase == FloatPhase.Nibble && acceptedAt == null &&
             _dial.ShowStrike(_timing.CurTime, view);
         var tension = view.Phase is FloatPhase.Strike or FloatPhase.Fight or FloatPhase.Ready;
-        if (tension)
+        var passive = IsPassive(view);
+        if (tension && (!passive || HasPassiveLoad(view)))
             _dial.ShowTension(view.TensionPercent);
         else if (!strike)
             _dial.ShowIdle();
@@ -307,7 +322,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         _centerKeycap.Modulate = strike && !wideBinding ? Color.White : Color.Transparent;
         _footerKeycap.Modulate = strike && wideBinding ? Color.White : Color.Transparent;
         _strikeCue.Modulate = cue ? Color.White : Color.Transparent;
-        _percent.Modulate = tension && !cue ? Color.White : Color.Transparent;
+        _percent.Modulate = tension && !passive && !cue ? Color.White : Color.Transparent;
         _reading.Modulate = tension ? Color.White : Color.Transparent;
     }
 
