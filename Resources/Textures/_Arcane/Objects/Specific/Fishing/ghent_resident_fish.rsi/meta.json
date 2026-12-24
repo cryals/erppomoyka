@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "states": [
+    {
+      "name": "common_bream"
+    },
+    {
+      "name": "european_flounder"
+    },
+    {
+      "name": "thicklip_grey_mullet"
+    },
+    {
+      "name": "zander"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "states": [
+    {
+      "name": "common_bleak"
+    },
+    {
+      "name": "common_rudd"
+    },
+    {
+      "name": "european_weatherfish"
+    },
+    {
+      "name": "gudgeon"
+    },
+    {
+      "name": "round_goby"
+    },
+    {
+      "name": "silver_bream"
+    }
+  ]
+}
