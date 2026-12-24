@@ -91,6 +91,7 @@ public sealed partial class QuantumServerSystem : EntitySystem
     [Dependency] private SharedAppearanceSystem _appearance = default!;
     [Dependency] private SharedPowerReceiverSystem _power = default!;
     [Dependency] private BitrunningPointsSystem _bitrunningPoints = default!;
+    [Dependency] private PrivateBaitAdmissionSystem _privateBait = default!;
     [Dependency] private ByteforgeSystem _byteforge = default!;
     [Dependency] private BitrunningDiskSystem _bitrunningDisk = default!;
     [Dependency] private IServerPreferencesManager _preferences = default!;
@@ -1075,8 +1076,9 @@ public sealed partial class QuantumServerSystem : EntitySystem
         if (ent.Comp.DisconnectBlockedUntil > _timing.CurTime)
             return;
 
-        DisconnectAvatar(ent.Owner, false);
         args.Handled = true;
+        if (_privateBait.TryReturnBeforeVoluntaryExit(ent.Owner, ent.Comp.Server))
+            DisconnectAvatar(ent.Owner, false);
     }
 
     public bool TryRequestDisconnectAvatar(EntityUid avatarUid, EntityUid userUid, bool showPopup)
