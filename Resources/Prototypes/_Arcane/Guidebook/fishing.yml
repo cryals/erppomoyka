@@ -7,3 +7,10 @@
   id: ArcaneFishingBitrun
   name: guide-entry-arcane-fishing-bitrun
   text: /ServerInfo/_Arcane/Guidebook/Fishing/Bitrun.xml
+  children:
+  - ArcaneFishingLoneStarBanks
+
+- type: guideEntry
+  id: ArcaneFishingLoneStarBanks
+  name: guide-entry-arcane-fishing-lone-star-banks
+  text: /ServerInfo/_Arcane/Guidebook/Fishing/LoneStarBanks.xml

@@ -1,0 +1,153 @@
+using System.Linq;
+using Content.Client.Guidebook;
+using Content.Goobstation.Shared.Fishing.Components;
+using Content.Shared.EntityTable;
+using Content.Shared.EntityTable.EntitySelectors;
+using Robust.Shared.ContentPack;
+using Content.Client.Guidebook.Controls;
+using Content.Shared.Guidebook;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
+using Robust.Shared;
+using Robust.Shared.Configuration;
+
+namespace Content.IntegrationTests.Tests._Arcane.Fishing;
+
+public sealed class LoneStarBankGuideTest : GameTest
+{
+    [Test]
+    public async Task SwitchLanguageAndFollowBankPage()
+    {
+        var coves = new[] { "ArcaneFishGoldenShiner", "ArcaneFishGrassPickerel", "ArcaneFishSpottedBass" };
+        var dams = new[] { "ArcaneFishChannelCatfish", "ArcaneFishSmallmouthBuffalo" };
+        var either = new[] { "ArcaneFishBlacktailShiner", "ArcaneFishBluegill", "ArcaneFishGreenSunfish",
+            "ArcaneFishRedearSunfish", "ArcaneFishWhiteCrappie" };
+        var held = new[] { "ArcaneFishGuadalupeBass", "ArcaneFishThreadfinShad", "ArcaneFishWarmouth", "ArcaneFishYellowBass" };
+        var active = coves.Concat(dams).Concat(either).ToHashSet(StringComparer.Ordinal);
+        await Server.WaitAssertion(() =>
+        {
+            var cove = ReadWater("ArcaneLoneStarCoveFishingWater", "ArcaneLoneStarCoveFishTable");
+            var dam = ReadWater("ArcaneLoneStarDamFishingWater", "ArcaneLoneStarDamFishTable");
+            Assert.That(cove, Is.EquivalentTo(coves.Concat(either)));
+            Assert.That(dam, Is.EquivalentTo(dams.Concat(either)));
+            Assert.That(cove.Except(dam), Is.EquivalentTo(coves));
+            Assert.That(dam.Except(cove), Is.EquivalentTo(dams));
+            Assert.That(cove.Intersect(dam), Is.EquivalentTo(either));
+            Assert.That(cove.Union(dam), Is.EquivalentTo(active));
+            Assert.That(cove.Concat(dam).Intersect(held), Is.Empty);
+
+            HashSet<string> ReadWater(string waterId, string tableId)
+            {
+                var water = SProtoMan.Index<EntityPrototype>(waterId);
+                Assert.That(water.TryComp<FishingSpotComponent>(out var spot, SEntMan.ComponentFactory));
+                Assert.That(spot!.ZoneWater);
+                Assert.That(spot.FishList, Is.TypeOf<NestedSelector>());
+                Assert.That(((NestedSelector) spot.FishList).TableId.Id, Is.EqualTo(tableId));
+                return SEntMan.System<EntityTableSystem>().ListSpawns(spot.FishList)
+                    .Select(entry => entry.Item1.Id).ToHashSet(StringComparer.Ordinal);
+            }
+        });
+
+        await Client.WaitAssertion(() =>
+        {
+            var config = Client.ResolveDependency<IConfigurationManager>();
+            var prototypes = Client.ResolveDependency<IPrototypeManager>();
+            var loc = Client.ResolveDependency<ILocalizationManager>();
+            var docs = Client.ResolveDependency<DocumentParsingManager>();
+            var resources = Client.ResolveDependency<IResourceManager>();
+            var previous = config.GetCVar(CVars.LocCultureName);
+            ProtoId<GuideEntryPrototype> parent = "ArcaneFishingBitrun";
+            ProtoId<GuideEntryPrototype> child = "ArcaneFishingLoneStarBanks";
+            Assert.That(prototypes.Index<GuideEntryPrototype>("Fishing").Children, Does.Contain(parent));
+            Assert.That(prototypes.Index(parent).Children, Does.Contain(child));
+
+            // The global Escape guide searches every registered guideEntry, including unparented entries.
+            // Non-catalog Arcane fishing guides must be explicitly classified; a card must be a live fish.
+            var allowedEntries = active.Select(id => "ArcaneFishingCard" + id["ArcaneFish".Length..]).ToHashSet();
+            allowedEntries.UnionWith(["ArcaneFishingLegacyRod", "ArcaneFishingBitrun", "ArcaneFishingLoneStarBanks"]);
+            var publicGuides = prototypes.EnumeratePrototypes<GuideEntryPrototype>().ToArray();
+            Assert.That(publicGuides.Where(g => g.ID.StartsWith("ArcaneFishing", StringComparison.Ordinal) ||
+                g.Text.CanonPath.StartsWith("/ServerInfo/_Arcane/Guidebook/Fishing/", StringComparison.Ordinal))
+                .Select(g => g.ID).Except(allowedEntries), Is.Empty, "Unlisted fishing guide is globally discoverable");
+
+            try
+            {
+                foreach (var culture in new[] { "en-US", "ru-RU", "en-US" })
+                {
+                    config.SetCVar(CVars.LocCultureName, culture);
+                    Assert.That(Client.ResolveDependency<ILocalizationManager>().DefaultCulture!.Name, Is.EqualTo(culture));
+                    var entries = prototypes.EnumeratePrototypes<GuideEntryPrototype>()
+                        .ToDictionary(e => new ProtoId<GuideEntryPrototype>(e.ID), e => (GuideEntry) e);
+                    using var window = new GuidebookWindow();
+                    window.UpdateGuides(entries, [parent], selected: parent);
+                    window.HandleClick("ArcaneFishingLoneStarBanks");
+                    Assert.That(window.Selected, Is.EqualTo(child));
+                    var article = Descendants(window).Single(c => c.Name == "EntryContainer");
+                    var page = Descendants(article).ToArray();
+                    Assert.That(page.OfType<GuidebookError>(), Is.Empty);
+                    var ru = culture == "ru-RU";
+                    var titles = page.OfType<Label>().Select(label => label.Text).ToArray();
+                    Assert.That(titles, Does.Contain(ru ? "Лоун Стар: выбор берега" : "Lone Star: choosing a bank"));
+                    foreach (var title in ru
+                                 ? new[] { "Только в заводи", "Только у дамбы", "У обоих берегов" }
+                                 : new[] { "Brushy Cove only", "Earthen Dam only", "Either bank" })
+                        Assert.That(titles, Does.Contain(title));
+
+                    var text = string.Concat(page.OfType<RichTextLabel>().SelectMany(label => label.Nodes)
+                        .Where(node => node.IsPlainText).Select(node => node.Value.StringValue));
+                    var headings = ru
+                        ? new[] { "Только в заводи", "Только у дамбы", "У обоих берегов" }
+                        : new[] { "Brushy Cove only", "Earthen Dam only", "Either bank" };
+                    var groups = new[] { coves, dams, either };
+                    using var file = resources.ContentFileReadText(docs.ResolveDocumentPath(prototypes.Index(child).Text));
+                    var sections = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+                    string? section = null;
+                    foreach (var raw in file.ReadToEnd().Split('\n'))
+                    {
+                        var line = raw.Trim();
+                        if (line.StartsWith("## ", StringComparison.Ordinal))
+                        {
+                            section = line[3..];
+                            sections.Add(section, []);
+                        }
+                        else if (line.StartsWith("- ", StringComparison.Ordinal) && section != null)
+                            sections[section].Add(line[2..].ToLowerInvariant());
+                    }
+                    Assert.That(sections.Keys, Is.EquivalentTo(headings));
+                    for (var i = 0; i < headings.Length; i++)
+                    {
+                        var expected = groups[i].Select(id => loc.GetEntityData(id).Name.ToLowerInvariant()).ToArray();
+                        Assert.That(sections[headings[i]], Is.EquivalentTo(expected), headings[i]);
+                        foreach (var species in expected)
+                            Assert.That(text.ToLowerInvariant(), Does.Contain(species), culture);
+                    }
+
+                    foreach (var id in held)
+                    {
+                        var name = loc.GetString("ent-" + id);
+                        Assert.That(name, Is.Not.Empty);
+                        Assert.That(name, Is.Not.EqualTo("ent-" + id));
+                        Assert.That(text.ToLowerInvariant(), Does.Not.Contain(name.ToLowerInvariant()), id);
+                        Assert.That(publicGuides.Any(g => string.Equals(loc.GetString(g.Name), name,
+                            StringComparison.OrdinalIgnoreCase)), Is.False, $"An article would expose {id} in global search");
+                    }
+
+                }
+            }
+            finally
+            {
+                config.SetCVar(CVars.LocCultureName, previous);
+            }
+        });
+    }
+
+    private static IEnumerable<Control> Descendants(Control root)
+    {
+        foreach (var child in root.Children)
+        {
+            yield return child;
+            foreach (var descendant in Descendants(child))
+                yield return descendant;
+        }
+    }
+}
