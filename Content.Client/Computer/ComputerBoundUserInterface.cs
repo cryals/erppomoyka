@@ -1,3 +1,4 @@
+using Content.Client._Arcane.SwkWebUI; // Arcane
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.CustomControls;
 
@@ -13,9 +14,30 @@ namespace Content.Client.Computer
         [ViewVariables]
         private TWindow? _window;
 
+        // Arcane-Start
+        protected virtual bool TryOpenCustom() => false;
+
+        protected void OpenLegacyFallback(TState? lastState = null)
+        {
+            if (_window == null)
+            {
+                _window = this.CreateFallbackWindow<TWindow>();
+                _window.SetupComputerWindow(this);
+            }
+
+            if (lastState != null)
+                _window.UpdateState(lastState);
+        }
+        // Arcane-End
+
         protected override void Open()
         {
             base.Open();
+
+            // Arcane-Start
+            if (TryOpenCustom())
+                return;
+            // Arcane-End
 
             _window = this.CreateWindow<TWindow>();
             _window.SetupComputerWindow(this);

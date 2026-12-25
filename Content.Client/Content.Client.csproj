@@ -17,6 +17,9 @@
   <Import Project="..\RobustToolbox\Imports\Lidgren.props" />
   <Import Project="..\RobustToolbox\Imports\Client.props" />
   <Import Project="..\RobustToolbox\Imports\Shared.props" />
+  <!-- Arcane-Start: Enable Robust.Client.WebView for SPACE-WEB-KIT WebUI -->
+  <Import Project="..\RobustToolbox\Imports\WebView.props" />
+  <!-- Arcane-End -->
 
   <ItemGroup>
     <ProjectReference Include="..\Content.Goobstation.Shared\Content.Goobstation.Shared.csproj" />
@@ -26,4 +29,19 @@
   <Import Project="..\RobustToolbox\MSBuild\Robust.Properties.targets" />
   <Import Project="..\RobustToolbox\MSBuild\XamlIL.targets" />
   <Import Project="..\RobustToolbox\MSBuild\Robust.EntitySystemSubscriptionsGenerator.targets" />
+
+  <!-- Arcane-Start: Copy Robust.Client.WebView subprocess host alongside Content.Client output -->
+  <Target Name="CopySwkWebViewSubprocess" AfterTargets="Build">
+    <PropertyGroup>
+      <_SwkWebViewBinDir>..\RobustToolbox\Robust.Client.WebView\bin\$(Configuration)\$(TargetFramework)\</_SwkWebViewBinDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_SwkWebViewSubprocessFiles Include="$(_SwkWebViewBinDir)Robust.Client.WebView.exe" Condition="Exists('$(_SwkWebViewBinDir)Robust.Client.WebView.exe')" />
+      <_SwkWebViewSubprocessFiles Include="$(_SwkWebViewBinDir)Robust.Client.WebView" Condition="Exists('$(_SwkWebViewBinDir)Robust.Client.WebView')" />
+      <_SwkWebViewSubprocessFiles Include="$(_SwkWebViewBinDir)Robust.Client.WebView.runtimeconfig.json" Condition="Exists('$(_SwkWebViewBinDir)Robust.Client.WebView.runtimeconfig.json')" />
+      <_SwkWebViewSubprocessFiles Include="$(_SwkWebViewBinDir)Robust.Client.WebView.deps.json" Condition="Exists('$(_SwkWebViewBinDir)Robust.Client.WebView.deps.json')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_SwkWebViewSubprocessFiles)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" Condition="'@(_SwkWebViewSubprocessFiles)' != ''" />
+  </Target>
+  <!-- Arcane-End -->
 </Project>

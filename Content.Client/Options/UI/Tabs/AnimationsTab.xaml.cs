@@ -12,11 +12,17 @@ public sealed partial class AnimationsTab : Control
     {
         RobustXamlLoader.Load(this);
         IoCManager.InjectDependencies(this);
+        InitializeSwkOptions();
         InitializeMotionOptions();
-        Control.ValuesReloaded += RefreshProfileSelection;
+        Control.ValuesReloaded += () =>
+        {
+            RefreshProfileSelection();
+            RefreshSwkModeVisibility();
+        };
         Control.Initialize();
         _profileReady = true;
         RefreshProfileSelection();
+        RefreshSwkModeVisibility();
     }
 
     public void ReloadLocalization()
@@ -32,8 +38,10 @@ public sealed partial class AnimationsTab : Control
         foreach (var refresh in _motionLocalization)
             refresh();
 
+        ReloadSwkLocalization();
         Control.ReloadLocalization();
         RefreshProfileSelection();
+        RefreshSwkModeVisibility();
     }
 
     public void ReloadValues()
@@ -42,6 +50,7 @@ public sealed partial class AnimationsTab : Control
         Control.ReloadValues();
         _profileReady = true;
         RefreshProfileSelection();
+        RefreshSwkModeVisibility();
     }
 }
 // Arcane-End

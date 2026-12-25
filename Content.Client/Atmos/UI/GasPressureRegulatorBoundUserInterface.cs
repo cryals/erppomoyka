@@ -1,3 +1,5 @@
+using Content.Client._Arcane.SwkWebUI; // Arcane
+using Content.Client._Arcane.SwkWebUI.Windows; // Arcane
 using Content.Shared.Atmos.Piping.Binary.Components;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Localizations;
@@ -9,25 +11,78 @@ public sealed class GasPressureRegulatorBoundUserInterface(EntityUid owner, Enum
     : BoundUserInterface(owner, uiKey)
 {
     private GasPressureRegulatorWindow? _window;
+    // Arcane-Start
+    private SwkGasPressureRegulatorWindow? _swkWindow;
+    // Arcane-End
 
     protected override void Open()
     {
         base.Open();
 
-        _window = this.CreateWindow<GasPressureRegulatorWindow>();
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            _swkWindow = this.CreateWindow<SwkGasPressureRegulatorWindow>();
+            _swkWindow.SetEntity(Owner);
+            _swkWindow.OnFallbackToLegacy += SwitchToLegacy;
+            _swkWindow.OnThresholdChanged += OnSwkThresholdChanged;
+            Update();
+            return;
+        }
+        // Arcane-End
 
+        OpenLegacy(); // Arcane-Edit: extracted legacy window setup for SWK fallback
+        Update();
+    }
+
+    // Arcane-Start
+    private void OpenLegacy(bool isFallback = false)
+    {
+        _window = isFallback ? this.CreateFallbackWindow<GasPressureRegulatorWindow>() : this.CreateWindow<GasPressureRegulatorWindow>();
         _window.SetEntity(Owner);
-
         _window.ThresholdPressureChanged += OnThresholdChanged;
 
         if (EntMan.TryGetComponent(Owner, out GasPressureRegulatorComponent? comp))
             _window.SetThresholdPressureInput(comp.Threshold);
-
-        Update();
     }
+
+    private void SwitchToLegacy()
+    {
+        if (_swkWindow != null)
+        {
+            _swkWindow.OnClose -= Close;
+            _swkWindow.Close();
+            _swkWindow.Dispose();
+            _swkWindow = null;
+        }
+
+        if (_window == null)
+        {
+            OpenLegacy(isFallback: true);
+            Update();
+        }
+    }
+
+    private void OnSwkThresholdChanged(float threshold)
+    {
+        SendPredictedMessage(new GasPressureRegulatorChangeThresholdMessage(threshold));
+    }
+    // Arcane-End
 
     public override void Update()
     {
+        // Arcane-Start
+        if (_swkWindow != null)
+        {
+            var title = Identity.Name(Owner, EntMan);
+            if (!EntMan.TryGetComponent(Owner, out GasPressureRegulatorComponent? swkComp))
+                return;
+
+            _swkWindow.UpdateRegulator(title, swkComp.Threshold, swkComp.InletPressure, swkComp.OutletPressure, swkComp.FlowRate);
+            return;
+        }
+        // Arcane-End
+
         if (_window == null)
             return;
 

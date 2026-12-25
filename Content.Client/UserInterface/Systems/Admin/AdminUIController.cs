@@ -1,3 +1,5 @@
+using Content.Client._Arcane.SwkWebUI; // Arcane
+using Content.Client._Arcane.SwkWebUI.Windows; // Arcane
 using Content.Client.Administration.Managers;
 using Content.Client.Administration.Systems;
 using Content.Client.Administration.UI;
@@ -16,6 +18,7 @@ using Robust.Client.Input;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controllers;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Configuration; // Arcane
 using Robust.Shared.Input;
 using Robust.Shared.Input.Binding;
 using static Robust.Client.UserInterface.Controls.BaseButton;
@@ -31,10 +34,15 @@ public sealed partial class AdminUIController : UIController,
     [Dependency] private IClientAdminManager _admin = default!;
     [Dependency] private IClientConGroupController _conGroups = default!;
     [Dependency] private IClientConsoleHost _conHost = default!;
+    [Dependency] private IConfigurationManager _cfg = default!; // Arcane
     [Dependency] private IInputManager _input = default!;
     [Dependency] private VerbMenuUIController _verb = default!;
 
     private AdminMenuWindow? _window;
+    // Arcane-Start
+    private SwkAdminMenuWindow? _swkWindow;
+    private bool _forceLegacyForSession;
+    // Arcane-End
     private MenuButton? AdminButton => UIManager.GetActiveUIWidgetOrNull<MenuBar.Widgets.GameTopMenuBar>()?.AdminButton;
     private PanicBunkerStatus? _panicBunker;
 
@@ -42,6 +50,7 @@ public sealed partial class AdminUIController : UIController,
     {
         base.Initialize();
         SubscribeNetworkEvent<PanicBunkerChangedEvent>(OnPanicBunkerUpdated);
+        _cfg.OnValueChanged(SwkUiCVars.UiMode, _ => _forceLegacyForSession = false); // Arcane
     }
 
     private void OnPanicBunkerUpdated(PanicBunkerChangedEvent msg, EntitySessionEventArgs args)
@@ -49,6 +58,7 @@ public sealed partial class AdminUIController : UIController,
         var showDialog = _panicBunker == null && msg.Status.Enabled;
         _panicBunker = msg.Status;
         _window?.PanicBunkerControl.UpdateStatus(msg.Status);
+        _swkWindow?.UpdatePanicBunkerStatus(msg.Status); // Arcane
 
         if (showDialog)
         {
@@ -82,6 +92,11 @@ public sealed partial class AdminUIController : UIController,
         if (_window != null)
             _window.Dispose();
 
+        // Arcane-Start
+        if (_swkWindow != null)
+            _swkWindow.Dispose();
+        // Arcane-End
+
         _admin.AdminStatusUpdated -= AdminStatusUpdated;
 
         CommandBinds.Unregister<AdminUIController>();
@@ -107,6 +122,54 @@ public sealed partial class AdminUIController : UIController,
         _window.OnClose += OnWindowClosed;
         _window.OnDisposed += OnWindowDisposed;
     }
+
+    // Arcane-Start
+    private void EnsureSwkWindow()
+    {
+        if (_swkWindow is { Disposed: false })
+            return;
+
+        if (_swkWindow?.Disposed ?? false)
+            OnSwkWindowDisposed();
+
+        _swkWindow = UIManager.CreateWindow<SwkAdminMenuWindow>();
+        if (_panicBunker != null)
+            _swkWindow.UpdatePanicBunkerStatus(_panicBunker);
+
+        _swkWindow.OnOpen += OnWindowOpen;
+        _swkWindow.OnClose += OnWindowClosed;
+        _swkWindow.OnDisposed += OnSwkWindowDisposed;
+        _swkWindow.OnFallbackToLegacy += SwitchAdminToLegacy;
+    }
+
+    private void SwitchAdminToLegacy()
+    {
+        _forceLegacyForSession = true;
+        if (_swkWindow is { IsOpen: true })
+            _swkWindow.Close();
+
+        if (_conGroups.CanAdminMenu())
+        {
+            EnsureWindow();
+            _window?.Open();
+        }
+    }
+
+    private void OnSwkWindowDisposed()
+    {
+        if (AdminButton != null && _window is not { IsOpen: true })
+            AdminButton.Pressed = false;
+
+        if (_swkWindow == null)
+            return;
+
+        _swkWindow.OnOpen -= OnWindowOpen;
+        _swkWindow.OnClose -= OnWindowClosed;
+        _swkWindow.OnDisposed -= OnSwkWindowDisposed;
+        _swkWindow.OnFallbackToLegacy -= SwitchAdminToLegacy;
+        _swkWindow = null;
+    }
+    // Arcane-End
 
     public void UnloadButton()
     {
@@ -167,14 +230,32 @@ public sealed partial class AdminUIController : UIController,
 
     public void Toggle()
     {
-        if (_window is {IsOpen: true})
+        // Arcane-Start
+        if (_swkWindow is { IsOpen: true })
+        {
+            _swkWindow.Close();
+            return;
+        }
+
+        if (_window is { IsOpen: true })
         {
             _window.Close();
+            return;
         }
-        else if (_conGroups.CanAdminMenu())
+
+        if (!_conGroups.CanAdminMenu())
+            return;
+
+        if (!_forceLegacyForSession && SwkWebUiSupport.IsSwkEnabled())
         {
-            _window?.Open();
+            EnsureSwkWindow();
+            _swkWindow?.OpenCentered();
+            return;
         }
+
+        EnsureWindow();
+        _window?.Open();
+        // Arcane-End
     }
 
     private void PlayerTabEntryKeyBindDown(GUIBoundKeyEventArgs args, ListData? data)

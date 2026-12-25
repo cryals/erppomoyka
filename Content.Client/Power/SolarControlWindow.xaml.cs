@@ -1,4 +1,6 @@
 using System.Numerics;
+using Content.Client._Arcane.SwkWebUI; // Arcane
+using Content.Client._Arcane.SwkWebUI.Windows; // Arcane
 using Content.Client.Computer;
 using Content.Shared.Solar;
 using JetBrains.Annotations;
@@ -163,8 +165,62 @@ namespace Content.Client.Power
     [UsedImplicitly]
     public sealed partial class SolarControlConsoleBoundUserInterface : ComputerBoundUserInterface<SolarControlWindow, SolarControlConsoleBoundInterfaceState>
     {
+        // Arcane-Start
+        [ViewVariables]
+        private SwkSolarControlWindow? _swkWindow;
+        private SolarControlConsoleBoundInterfaceState? _lastSwkState;
+        // Arcane-End
+
         public SolarControlConsoleBoundUserInterface(EntityUid owner, Enum uiKey) : base(owner, uiKey)
         {
         }
+
+        // Arcane-Start
+        protected override bool TryOpenCustom()
+        {
+            if (!SwkWebUiSupport.IsSwkEnabled())
+                return false;
+
+            _swkWindow = this.CreateWindow<SwkSolarControlWindow>();
+            _swkWindow.OnFallbackToLegacy += SwitchToLegacy;
+            _swkWindow.OnAdjust += (rot, vel) =>
+            {
+                SendMessage(new SolarControlConsoleAdjustMessage
+                {
+                    Rotation = rot,
+                    AngularVelocity = vel,
+                });
+            };
+            return true;
+        }
+
+        private void SwitchToLegacy()
+        {
+            if (_swkWindow != null)
+            {
+                _swkWindow.OnClose -= Close;
+                _swkWindow.Close();
+                _swkWindow.Dispose();
+                _swkWindow = null;
+            }
+
+            OpenLegacyFallback(_lastSwkState);
+        }
+
+        protected override void UpdateState(BoundUserInterfaceState state)
+        {
+            if (state is SolarControlConsoleBoundInterfaceState scc)
+            {
+                _lastSwkState = scc;
+                if (_swkWindow != null)
+                {
+                    _swkWindow.UpdateState(scc);
+                    return;
+                }
+            }
+
+            base.UpdateState(state);
+        }
+        // Arcane-End
     }
 }

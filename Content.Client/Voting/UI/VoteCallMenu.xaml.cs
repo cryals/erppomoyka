@@ -1,5 +1,7 @@
 using System.Linq;
 using System.Numerics;
+using Content.Client._Arcane.SwkWebUI; // Arcane
+using Content.Client._Arcane.SwkWebUI.Windows; // Arcane
 using Content.Client.Gameplay;
 using Content.Client.Stylesheets;
 using Content.Shared.Administration;
@@ -281,6 +283,20 @@ namespace Content.Client.Voting.UI
 
         public override void Execute(IConsoleShell shell, string argStr, string[] args)
         {
+            // Arcane-Start
+            if (SwkWebUiSupport.IsSwkEnabled())
+            {
+                var swk = new SwkVoteCallWindow();
+                swk.OnFallbackToLegacy += () =>
+                {
+                    swk.Close();
+                    swk.Dispose();
+                    new VoteCallMenu().OpenCentered();
+                };
+                swk.OpenCentered();
+                return;
+            }
+            // Arcane-End
             new VoteCallMenu().OpenCentered();
         }
     }

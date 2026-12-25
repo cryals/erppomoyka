@@ -1,0 +1,4 @@
+interface:
+  display_name: "SWK WebUI"
+  short_description: "Migrate Legacy SS14 menus to SPACE-WEB-KIT WebUI, build C# SwkWindow bridges and React views with @swk/components."
+  default_prompt: "Use $swk-webui and the nearest scoped AGENTS.md for this task."

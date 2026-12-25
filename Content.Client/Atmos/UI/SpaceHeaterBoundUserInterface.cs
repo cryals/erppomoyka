@@ -1,3 +1,5 @@
+using Content.Client._Arcane.SwkWebUI; // Arcane
+using Content.Client._Arcane.SwkWebUI.Windows; // Arcane
 using Content.Shared.Atmos.Piping.Portable.Components;
 using JetBrains.Annotations;
 using Robust.Client.UserInterface;
@@ -13,6 +15,11 @@ public sealed class SpaceHeaterBoundUserInterface : BoundUserInterface
 {
     [ViewVariables]
     private SpaceHeaterWindow? _window;
+    // Arcane-Start
+    [ViewVariables]
+    private SwkSpaceHeaterWindow? _swkWindow;
+    private SpaceHeaterBoundUserInterfaceState? _lastState;
+    // Arcane-End
 
     public SpaceHeaterBoundUserInterface(EntityUid owner, Enum uiKey) : base(owner, uiKey)
     {
@@ -22,7 +29,26 @@ public sealed class SpaceHeaterBoundUserInterface : BoundUserInterface
     {
         base.Open();
 
-        _window = this.CreateWindow<SpaceHeaterWindow>();
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            _swkWindow = this.CreateWindow<SwkSpaceHeaterWindow>();
+            _swkWindow.OnFallbackToLegacy += SwitchToLegacy;
+            _swkWindow.OnToggle += OnToggleStatusButtonPressed;
+            _swkWindow.OnDeltaTemperature += OnTemperatureRangeChanged;
+            _swkWindow.OnModeChanged += mode => SendMessage(new SpaceHeaterChangeModeMessage(mode));
+            _swkWindow.OnPowerLevelChanged += lvl => SendMessage(new SpaceHeaterChangePowerLevelMessage(lvl));
+            return;
+        }
+        // Arcane-End
+
+        OpenLegacy(); // Arcane-Edit: extracted legacy window setup for SWK fallback
+    }
+
+    // Arcane-Start
+    private void OpenLegacy(bool isFallback = false)
+    {
+        _window = isFallback ? this.CreateFallbackWindow<SpaceHeaterWindow>() : this.CreateWindow<SpaceHeaterWindow>();
 
         _window.ToggleStatusButton.OnToggled += _ => OnToggleStatusButtonPressed();
         _window.IncreaseTempRange.OnPressed += _ => OnTemperatureRangeChanged(_window.TemperatureChangeDelta);
@@ -31,6 +57,38 @@ public sealed class SpaceHeaterBoundUserInterface : BoundUserInterface
 
         _window.PowerLevelSelector.OnItemSelected += OnPowerLevelChange;
     }
+
+    private void SwitchToLegacy()
+    {
+        if (_swkWindow != null)
+        {
+            _swkWindow.OnClose -= Close;
+            _swkWindow.Close();
+            _swkWindow.Dispose();
+            _swkWindow = null;
+        }
+
+        if (_window == null)
+        {
+            OpenLegacy(isFallback: true);
+            if (_lastState != null)
+                ApplyLegacyState(_lastState);
+        }
+    }
+
+    private void ApplyLegacyState(SpaceHeaterBoundUserInterfaceState cast)
+    {
+        if (_window == null)
+            return;
+
+        _window.SetActive(cast.Enabled);
+        _window.ModeSelector.SelectId((int) cast.Mode);
+        _window.PowerLevelSelector.Select((int) cast.PowerLevel);
+        _window.MinTemp = cast.MinTemperature;
+        _window.MaxTemp = cast.MaxTemperature;
+        _window.SetTemperature(cast.TargetTemperature);
+    }
+    // Arcane-End
 
     private void OnToggleStatusButtonPressed()
     {
@@ -61,16 +119,19 @@ public sealed class SpaceHeaterBoundUserInterface : BoundUserInterface
     protected override void UpdateState(BoundUserInterfaceState state)
     {
         base.UpdateState(state);
-        if (_window == null || state is not SpaceHeaterBoundUserInterfaceState cast)
+        if (state is not SpaceHeaterBoundUserInterfaceState cast)
             return;
 
-        _window.SetActive(cast.Enabled);
-        _window.ModeSelector.SelectId((int)cast.Mode);
-        _window.PowerLevelSelector.Select((int)cast.PowerLevel);
+        // Arcane-Start
+        _lastState = cast;
+        if (_swkWindow != null)
+        {
+            _swkWindow.UpdateState(cast);
+            return;
+        }
+        // Arcane-End
 
-        _window.MinTemp = cast.MinTemperature;
-        _window.MaxTemp = cast.MaxTemperature;
-        _window.SetTemperature(cast.TargetTemperature);
+        ApplyLegacyState(cast); // Arcane-Edit
     }
 
     protected override void Dispose(bool disposing)
@@ -79,5 +140,6 @@ public sealed class SpaceHeaterBoundUserInterface : BoundUserInterface
         if (!disposing)
             return;
         _window?.Dispose();
+        _swkWindow?.Dispose(); // Arcane
     }
 }

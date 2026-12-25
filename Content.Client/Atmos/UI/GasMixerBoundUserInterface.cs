@@ -1,3 +1,5 @@
+using Content.Client._Arcane.SwkWebUI; // Arcane
+using Content.Client._Arcane.SwkWebUI.Windows; // Arcane
 using Content.Shared.Atmos.Piping.Trinary.Components;
 using Content.Shared.Localizations;
 using JetBrains.Annotations;
@@ -13,23 +15,81 @@ public sealed class GasMixerBoundUserInterface(EntityUid owner, Enum uiKey) : Bo
 {
     [ViewVariables]
     private GasMixerWindow? _window;
+    // Arcane-Start
+    [ViewVariables]
+    private SwkGasMixerWindow? _swkWindow;
+    // Arcane-End
 
     protected override void Open()
     {
         base.Open();
 
-        _window = this.CreateWindow<GasMixerWindow>();
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            _swkWindow = this.CreateWindow<SwkGasMixerWindow>();
+            _swkWindow.OnFallbackToLegacy += SwitchToLegacy;
+            _swkWindow.OnToggleStatus += OnToggleStatusButtonPressed;
+            _swkWindow.OnPressureChanged += OnSwkPressureChanged;
+            _swkWindow.OnNode1PercentChanged += OnSwkNode1PercentChanged;
+            Update();
+            return;
+        }
+        // Arcane-End
 
+        OpenLegacy(); // Arcane-Edit: extracted legacy window setup for SWK fallback
+        Update();
+    }
+
+    // Arcane-Start
+    private void OpenLegacy(bool isFallback = false)
+    {
+        _window = isFallback ? this.CreateFallbackWindow<GasMixerWindow>() : this.CreateWindow<GasMixerWindow>();
         _window.ToggleStatusButtonPressed += OnToggleStatusButtonPressed;
         _window.MixerOutputPressureChanged += OnMixerOutputPressurePressed;
         _window.MixerNodePercentageChanged += OnMixerSetPercentagePressed;
-
-        Update();
     }
+
+    private void SwitchToLegacy()
+    {
+        if (_swkWindow != null)
+        {
+            _swkWindow.OnClose -= Close;
+            _swkWindow.Close();
+            _swkWindow.Dispose();
+            _swkWindow = null;
+        }
+
+        if (_window == null)
+        {
+            OpenLegacy(isFallback: true);
+            Update();
+        }
+    }
+
+    private void OnSwkPressureChanged(float pressure)
+    {
+        SendPredictedMessage(new GasMixerChangeOutputPressureMessage(pressure));
+    }
+
+    private void OnSwkNode1PercentChanged(float pct)
+    {
+        SendPredictedMessage(new GasMixerChangeNodePercentageMessage(Math.Clamp(pct, 0f, 100f)));
+    }
+    // Arcane-End
 
     public override void Update()
     {
         base.Update();
+
+        // Arcane-Start
+        if (_swkWindow != null && EntMan.TryGetComponent(Owner, out GasMixerComponent? swkMixer))
+        {
+            var title = EntMan.GetComponent<MetaDataComponent>(Owner).EntityName;
+            _swkWindow.UpdateMixer(title, swkMixer.Enabled, swkMixer.TargetPressure, swkMixer.MaxTargetPressure, swkMixer.InletOneConcentration);
+            return;
+        }
+        // Arcane-End
 
         if (_window == null || !EntMan.TryGetComponent(Owner, out GasMixerComponent? mixer))
             return;

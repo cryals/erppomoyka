@@ -1,3 +1,5 @@
+using Content.Client._Arcane.SwkWebUI; // Arcane
+using Content.Client._Arcane.SwkWebUI.Windows; // Arcane
 using Content.Shared.Atmos.Piping.Binary.Components;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Localizations;
@@ -17,6 +19,10 @@ namespace Content.Client.Atmos.UI
 
         [ViewVariables]
         private GasVolumePumpWindow? _window;
+        // Arcane-Start
+        [ViewVariables]
+        private SwkGasVolumePumpWindow? _swkWindow;
+        // Arcane-End
 
         public GasVolumePumpBoundUserInterface(EntityUid owner, Enum uiKey) : base(owner, uiKey)
         {
@@ -26,17 +32,58 @@ namespace Content.Client.Atmos.UI
         {
             base.Open();
 
-            _window = this.CreateWindow<GasVolumePumpWindow>();
-
             if (EntMan.TryGetComponent(Owner, out GasVolumePumpComponent? pump))
             {
                 _maxTransferRate = pump.MaxTransferRate;
             }
 
-            _window.ToggleStatusButtonPressed += OnToggleStatusButtonPressed;
-            _window.PumpTransferRateChanged += OnPumpTransferRatePressed;
+            // Arcane-Start
+            if (SwkWebUiSupport.IsSwkEnabled())
+            {
+                _swkWindow = this.CreateWindow<SwkGasVolumePumpWindow>();
+                _swkWindow.OnFallbackToLegacy += SwitchToLegacy;
+                _swkWindow.OnToggleStatus += OnToggleStatusButtonPressed;
+                _swkWindow.OnValueChanged += OnSwkTransferRateChanged;
+                Update();
+                return;
+            }
+            // Arcane-End
+
+            OpenLegacy(); // Arcane-Edit: extracted legacy window setup for SWK fallback
             Update();
         }
+
+        // Arcane-Start
+        private void OpenLegacy(bool isFallback = false)
+        {
+            _window = isFallback ? this.CreateFallbackWindow<GasVolumePumpWindow>() : this.CreateWindow<GasVolumePumpWindow>();
+            _window.ToggleStatusButtonPressed += OnToggleStatusButtonPressed;
+            _window.PumpTransferRateChanged += OnPumpTransferRatePressed;
+        }
+
+        private void SwitchToLegacy()
+        {
+            if (_swkWindow != null)
+            {
+                _swkWindow.OnClose -= Close;
+                _swkWindow.Close();
+                _swkWindow.Dispose();
+                _swkWindow = null;
+            }
+
+            if (_window == null)
+            {
+                OpenLegacy(isFallback: true);
+                Update();
+            }
+        }
+
+        private void OnSwkTransferRateChanged(float value)
+        {
+            var rate = Math.Clamp(value, 0f, _maxTransferRate);
+            SendPredictedMessage(new GasVolumePumpChangeTransferRateMessage(rate));
+        }
+        // Arcane-End
 
         private void OnToggleStatusButtonPressed(bool status)
         {
@@ -54,6 +101,15 @@ namespace Content.Client.Atmos.UI
         public override void Update()
         {
             base.Update();
+
+            // Arcane-Start
+            if (_swkWindow != null && EntMan.TryGetComponent(Owner, out GasVolumePumpComponent? swkPump))
+            {
+                _maxTransferRate = swkPump.MaxTransferRate;
+                _swkWindow.UpdatePump(Identity.Name(Owner, EntMan), swkPump.Enabled, swkPump.TransferRate, swkPump.MaxTransferRate);
+                return;
+            }
+            // Arcane-End
 
             if (_window is null || !EntMan.TryGetComponent(Owner, out GasVolumePumpComponent? pump))
                 return;

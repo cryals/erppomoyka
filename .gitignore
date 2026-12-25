@@ -319,3 +319,7 @@ error.glsl
 
 # C# Dev Kit cache file
 *.lscache
+
+# Arcane-Start: SPACE-WEB-KIT WebUI Node dependencies
+SwkWebUI/node_modules/
+# Arcane-End

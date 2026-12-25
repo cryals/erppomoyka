@@ -1,3 +1,5 @@
+using Content.Client._Arcane.SwkWebUI; // Arcane
+using Content.Client._Arcane.SwkWebUI.Windows; // Arcane
 using Content.Shared.Access;
 using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
@@ -14,6 +16,11 @@ namespace Content.Client.Access.UI
         private readonly SharedAccessOverriderSystem _accessOverriderSystem = default!;
 
         private AccessOverriderWindow? _window;
+        // Arcane-Start
+        private SwkAccessOverriderWindow? _swkWindow;
+        private List<ProtoId<AccessLevelPrototype>> _allLevels = new();
+        private AccessOverriderBoundUserInterfaceState? _lastState;
+        // Arcane-End
 
         public AccessOverriderBoundUserInterface(EntityUid owner, Enum uiKey) : base(owner, uiKey)
         {
@@ -24,13 +31,52 @@ namespace Content.Client.Access.UI
         {
             base.Open();
 
-            _window = this.CreateWindow<AccessOverriderWindow>();
+            // Arcane-Start
+            if (SwkWebUiSupport.IsSwkEnabled())
+            {
+                _swkWindow = this.CreateWindow<SwkAccessOverriderWindow>();
+                _swkWindow.Title = EntMan.GetComponent<MetaDataComponent>(Owner).EntityName;
+                _swkWindow.OnFallbackToLegacy += SwitchToLegacy;
+                _swkWindow.OnSubmitAccess += SubmitData;
+                _swkWindow.OnTogglePrivilegedId += () => SendMessage(new ItemSlotButtonPressedEvent(PrivilegedIdCardSlotId));
+                RefreshAccess();
+                return;
+            }
+            // Arcane-End
+
+            OpenLegacy(); // Arcane-Edit: extracted legacy window setup for SWK fallback
             RefreshAccess();
+        }
+
+        // Arcane-Start
+        private void OpenLegacy(bool isFallback = false)
+        {
+            _window = isFallback ? this.CreateFallbackWindow<AccessOverriderWindow>() : this.CreateWindow<AccessOverriderWindow>();
             _window.Title = EntMan.GetComponent<MetaDataComponent>(Owner).EntityName;
             _window.OnSubmit += SubmitData;
 
             _window.PrivilegedIdButton.OnPressed += _ => SendMessage(new ItemSlotButtonPressedEvent(PrivilegedIdCardSlotId));
         }
+
+        private void SwitchToLegacy()
+        {
+            if (_swkWindow != null)
+            {
+                _swkWindow.OnClose -= Close;
+                _swkWindow.Close();
+                _swkWindow.Dispose();
+                _swkWindow = null;
+            }
+
+            if (_window == null)
+            {
+                OpenLegacy(isFallback: true);
+                RefreshAccess();
+                if (_lastState != null)
+                    _window?.UpdateState(_prototypeManager, _lastState);
+            }
+        }
+        // Arcane-End
 
         public override void OnProtoReload(PrototypesReloadedEventArgs args)
         {
@@ -41,7 +87,18 @@ namespace Content.Client.Access.UI
             RefreshAccess();
 
             if (State != null)
-                _window?.UpdateState(_prototypeManager, (AccessOverriderBoundUserInterfaceState) State);
+            {
+                var cast = (AccessOverriderBoundUserInterfaceState) State;
+                // Arcane-Start
+                _lastState = cast;
+                if (_swkWindow != null)
+                {
+                    _swkWindow.UpdateOverrider(_prototypeManager, _allLevels, cast);
+                    return;
+                }
+                // Arcane-End
+                _window?.UpdateState(_prototypeManager, cast);
+            }
         }
 
         private void RefreshAccess()
@@ -59,6 +116,16 @@ namespace Content.Client.Access.UI
                 _accessOverriderSystem.Log.Error($"No AccessOverrider component found for {EntMan.ToPrettyString(Owner)}!");
             }
 
+            // Arcane-Start
+            _allLevels = accessLevels;
+            if (_swkWindow != null)
+            {
+                if (_lastState != null)
+                    _swkWindow.UpdateOverrider(_prototypeManager, _allLevels, _lastState);
+                return;
+            }
+            // Arcane-End
+
             _window?.SetAccessLevels(_prototypeManager, accessLevels);
         }
 
@@ -66,6 +133,14 @@ namespace Content.Client.Access.UI
         {
             base.UpdateState(state);
             var castState = (AccessOverriderBoundUserInterfaceState) state;
+            // Arcane-Start
+            _lastState = castState;
+            if (_swkWindow != null)
+            {
+                _swkWindow.UpdateOverrider(_prototypeManager, _allLevels, castState);
+                return;
+            }
+            // Arcane-End
             _window?.UpdateState(_prototypeManager, castState);
         }
 

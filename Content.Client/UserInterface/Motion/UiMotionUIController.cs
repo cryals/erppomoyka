@@ -20,6 +20,7 @@ using Content.Client.Chemistry.UI;
 using Content.Client.CrewManifest.UI;
 using Content.Client.HealthAnalyzer.UI;
 using Content.Client.PDA;
+using Content.Client._Arcane.SwkWebUI;
 
 namespace Content.Client.UserInterface.Motion;
 
@@ -134,7 +135,7 @@ public sealed partial class UiMotionUIController : UIController
 
     private void Queue(Control control)
     {
-        if (control is AlertControl or ReagentButton || IsInsideRebuiltList(control))
+        if (control is AlertControl or ReagentButton or SwkWindow || IsInsideRebuiltList(control))
             return;
         if (control.VisibleInTree && (control is BaseWindow or BaseButton or Popup or ActionButton or ItemGridPiece
             || control.Parent is TabContainer

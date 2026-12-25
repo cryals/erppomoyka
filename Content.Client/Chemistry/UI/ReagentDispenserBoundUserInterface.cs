@@ -1,3 +1,5 @@
+using Content.Client._Arcane.SwkWebUI; // Arcane
+using Content.Client._Arcane.SwkWebUI.Windows; // Arcane
 using Content.Client.Guidebook.Components;
 using Content.Client.UserInterface.Controls;
 using Content.Shared.Chemistry;
@@ -15,6 +17,11 @@ namespace Content.Client.Chemistry.UI
     {
         [ViewVariables]
         private ReagentDispenserWindow? _window;
+        // Arcane-Start
+        [ViewVariables]
+        private SwkReagentDispenserWindow? _swkWindow;
+        private ReagentDispenserBoundUserInterfaceState? _lastState;
+        // Arcane-End
 
         public ReagentDispenserBoundUserInterface(EntityUid owner, Enum uiKey) : base(owner, uiKey)
         {
@@ -29,8 +36,30 @@ namespace Content.Client.Chemistry.UI
         {
             base.Open();
 
+            // Arcane-Start
+            if (SwkWebUiSupport.IsSwkEnabled())
+            {
+                _swkWindow = this.CreateWindow<SwkReagentDispenserWindow>();
+                _swkWindow.SetEntity(Owner);
+                _swkWindow.OnFallbackToLegacy += SwitchToLegacy;
+                _swkWindow.OnEjectBeaker += () => SendMessage(new ItemSlotButtonPressedEvent(SharedReagentDispenser.OutputSlotName));
+                _swkWindow.OnClearBeaker += () => SendMessage(new ReagentDispenserClearContainerSolutionMessage());
+                _swkWindow.OnSetAmount += s => SendMessage(new ReagentDispenserSetDispenseAmountMessage(s));
+                _swkWindow.OnDispenseReagent += location => SendMessage(new ReagentDispenserDispenseReagentMessage(location));
+                _swkWindow.OnEjectJug += location => SendMessage(new ReagentDispenserEjectContainerMessage(location));
+                return;
+            }
+            // Arcane-End
+
+            OpenLegacy(); // Arcane-Edit: extracted legacy window setup for SWK fallback
+        }
+
+        // Arcane-Start
+        private void OpenLegacy(bool isFallback = false)
+        {
             // Setup window layout/elements
-            _window = this.CreateWindow<ReagentDispenserWindow>();
+            _window = isFallback ? this.CreateFallbackWindow<ReagentDispenserWindow>() : this.CreateWindow<ReagentDispenserWindow>();
+        // Arcane-End
             _window.SetInfoFromEntity(EntMan, Owner);
 
             // Setup static button actions.
@@ -42,6 +71,26 @@ namespace Content.Client.Chemistry.UI
             _window.OnDispenseReagentButtonPressed += (location) => SendMessage(new ReagentDispenserDispenseReagentMessage(location));
             _window.OnEjectJugButtonPressed += (location) => SendMessage(new ReagentDispenserEjectContainerMessage(location));
         }
+
+        // Arcane-Start
+        private void SwitchToLegacy()
+        {
+            if (_swkWindow != null)
+            {
+                _swkWindow.OnClose -= Close;
+                _swkWindow.Close();
+                _swkWindow.Dispose();
+                _swkWindow = null;
+            }
+
+            if (_window == null)
+            {
+                OpenLegacy(isFallback: true);
+                if (_lastState != null)
+                    _window?.UpdateState(_lastState);
+            }
+        }
+        // Arcane-End
 
         /// <summary>
         /// Update the UI each time new state data is sent from the server.
@@ -55,6 +104,14 @@ namespace Content.Client.Chemistry.UI
             base.UpdateState(state);
 
             var castState = (ReagentDispenserBoundUserInterfaceState) state;
+            // Arcane-Start
+            _lastState = castState;
+            if (_swkWindow != null)
+            {
+                _swkWindow.UpdateState(castState);
+                return;
+            }
+            // Arcane-End
             _window?.UpdateState(castState); //Update window state
         }
     }

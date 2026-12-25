@@ -1,7 +1,7 @@
 ---
-description: Arcane client presentation and XAML guidance adapter
-globs: "Content.Client/**/*.cs,Content.*.Client/**/*.cs,**/*.xaml"
+description: Arcane client presentation, XAML, and SWK WebUI guidance adapter
+globs: "Content.Client/**/*.cs,Content.*.Client/**/*.cs,**/*.xaml,SwkWebUI/**/*"
 alwaysApply: false
 ---
 
-For client presentation or XAML, select the applicable UI and prediction skills through `AGENTS.md`. Keep protected decisions on the server and verify lifecycle cleanup for changed UI behavior.
+For client presentation, XAML, or SPACE-WEB-KIT WebUI (`SwkWebUI/`, `Content.Client/_Arcane/SwkWebUI/`), select the applicable UI (`swk-webui`, `xaml-ui`, `bound-user-interface`, `eui`) and prediction skills through `AGENTS.md` and `.agents/CATALOG.md`. Keep protected decisions on the server and verify lifecycle cleanup for changed UI behavior.

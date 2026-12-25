@@ -1,4 +1,7 @@
+using Content.Client._Arcane.SwkWebUI; // Arcane
+using Content.Client._Arcane.SwkWebUI.Windows; // Arcane
 using Robust.Client.UserInterface.Controls;
+using Robust.Client.UserInterface.CustomControls; // Arcane
 
 namespace Content.Client.Voting.UI
 {
@@ -10,7 +13,7 @@ namespace Content.Client.Voting.UI
     {
         [Dependency] private IVoteManager _voteManager = default!;
 
-        private VoteCallMenu? _voteCallMenu;
+        private BaseWindow? _voteCallMenu; // Arcane-Edit: VoteCallMenu > BaseWindow for SWK/Legacy support
 
         public VoteCallMenuButton()
         {
@@ -29,10 +32,44 @@ namespace Content.Client.Voting.UI
                 return;
             }
 
-            _voteCallMenu = new VoteCallMenu();
-            _voteCallMenu.OnClose += () => Pressed = false;
-            _voteCallMenu.OpenCentered();
+            // Arcane-Start
+            if (SwkWebUiSupport.IsSwkEnabled())
+            {
+                var swk = new SwkVoteCallWindow();
+                swk.OnFallbackToLegacy += () =>
+                {
+                    swk.Close();
+                    swk.Dispose();
+                    OpenLegacyMenu();
+                };
+                swk.OnClose += () =>
+                {
+                    if (_voteCallMenu == swk)
+                        Pressed = false;
+                };
+                _voteCallMenu = swk;
+                swk.OpenCentered();
+                return;
+            }
+
+            OpenLegacyMenu();
+            // Arcane-End
         }
+
+        // Arcane-Start
+        private void OpenLegacyMenu()
+        {
+            var legacy = new VoteCallMenu();
+            legacy.OnClose += () =>
+            {
+                if (_voteCallMenu == legacy)
+                    Pressed = false;
+            };
+            _voteCallMenu = legacy;
+            Pressed = true;
+            legacy.OpenCentered();
+        }
+        // Arcane-End
 
         protected override void EnteredTree()
         {

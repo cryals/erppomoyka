@@ -5,10 +5,26 @@
     <BoxContainer Orientation="Vertical">
         <ScrollContainer VerticalExpand="True" HorizontalExpand="True">
             <BoxContainer Orientation="Vertical" Margin="8" VerticalExpand="True">
-                <Label Name="MotionPageDescription" Text="{Loc 'ui-motion-page-description'}" StyleClasses="LabelSubtext" />
-                <ui:OptionDropDown Name="MotionProfile" Title="{Loc 'ui-motion-profile'}" />
-                <Label Name="MotionProfileDescription" StyleClasses="LabelSubtext" Margin="0 0 0 8" />
-                <BoxContainer Name="MotionOptions" Orientation="Vertical" />
+                <ui:OptionDropDown Name="UiModeOption" Title="{Loc 'ui-swk-mode'}" />
+                <Label Name="UiModeDescription" StyleClasses="LabelSubtext" Margin="0 0 0 8" />
+
+                <BoxContainer Name="LegacyMotionContainer" Orientation="Vertical">
+                    <Label Name="MotionPageDescription" Text="{Loc 'ui-motion-page-description'}" StyleClasses="LabelSubtext" />
+                    <ui:OptionDropDown Name="MotionProfile" Title="{Loc 'ui-motion-profile'}" />
+                    <Label Name="MotionProfileDescription" StyleClasses="LabelSubtext" Margin="0 0 0 8" />
+                    <BoxContainer Name="MotionOptions" Orientation="Vertical" />
+                </BoxContainer>
+
+                <BoxContainer Name="SwkOptionsContainer" Orientation="Vertical" Visible="False" SeparationOverride="6">
+                    <Label Name="SwkSectionHeader" Text="{Loc 'ui-swk-section-header'}" StyleClasses="LabelKeyText" />
+                    <Label Name="SwkSectionDescription" Text="{Loc 'ui-swk-section-description'}" StyleClasses="LabelSubtext" Margin="0 0 0 6" />
+                    <ui:OptionDropDown Name="SwkPaletteOption" Title="{Loc 'ui-swk-palette'}" />
+                    <ui:OptionDropDown Name="SwkColorModeOption" Title="{Loc 'ui-swk-color-mode'}" />
+                    <ui:OptionDropDown Name="SwkShapeOption" Title="{Loc 'ui-swk-shape'}" />
+                    <ui:OptionDropDown Name="SwkMotionProfileOption" Title="{Loc 'ui-swk-motion-profile'}" />
+                    <ui:OptionSlider Name="SwkAnimationSpeedSlider" Title="{Loc 'ui-swk-animation-speed'}" />
+                    <Label Name="SwkLiveNote" Text="{Loc 'ui-swk-live-note'}" StyleClasses="LabelSubtext" Margin="0 6 0 0" />
+                </BoxContainer>
             </BoxContainer>
         </ScrollContainer>
         <ui:OptionsTabControlRow Name="Control" Access="Public" />

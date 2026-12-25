@@ -1,3 +1,5 @@
+using Content.Client._Arcane.SwkWebUI; // Arcane
+using Content.Client._Arcane.SwkWebUI.Windows; // Arcane
 using Content.Client.Power.EntitySystems;
 using Content.Client.UserInterface.Controls;
 using Content.Shared.Access.Systems;
@@ -12,11 +14,37 @@ namespace Content.Client.Disposal.Unit
     {
         [ViewVariables]
         private DisposalUnitWindow? _disposalUnitWindow;
+        // Arcane-Start
+        [ViewVariables]
+        private SwkDisposalUnitWindow? _swkWindow;
+        // Arcane-End
 
         protected override void Open()
         {
             base.Open();
-            _disposalUnitWindow = this.CreateWindow<DisposalUnitWindow>();
+
+            // Arcane-Start
+            if (SwkWebUiSupport.IsSwkEnabled())
+            {
+                _swkWindow = this.CreateWindowCenteredRight<SwkDisposalUnitWindow>();
+                _swkWindow.OnFallbackToLegacy += SwitchToLegacy;
+                _swkWindow.OnTogglePower += ButtonPressed;
+                _swkWindow.OnEject += ButtonPressed;
+                _swkWindow.OnEngage += ButtonPressed;
+                _swkWindow.OnChangeRouting += OpenRoutingWindow;
+                Update();
+                return;
+            }
+            // Arcane-End
+
+            OpenLegacy(); // Arcane-Edit: extracted legacy window setup for SWK fallback
+            Update();
+        }
+
+        // Arcane-Start
+        private void OpenLegacy(bool isFallback = false)
+        {
+            _disposalUnitWindow = isFallback ? this.CreateFallbackWindow<DisposalUnitWindow>() : this.CreateWindow<DisposalUnitWindow>();
             _disposalUnitWindow.OpenCenteredRight();
             _disposalUnitWindow.SetInfoFromEntity(EntMan, Owner);
 
@@ -25,15 +53,31 @@ namespace Content.Client.Disposal.Unit
             _disposalUnitWindow.OnEngage += ButtonPressed;
 
             _disposalUnitWindow.OnChangeRouting += OpenRoutingWindow;
-
-            Update();
         }
+
+        private void SwitchToLegacy()
+        {
+            if (_swkWindow != null)
+            {
+                _swkWindow.OnClose -= Close;
+                _swkWindow.Close();
+                _swkWindow.Dispose();
+                _swkWindow = null;
+            }
+
+            if (_disposalUnitWindow == null)
+            {
+                OpenLegacy(isFallback: true);
+                Update();
+            }
+        }
+        // Arcane-End
 
         public override void Update()
         {
             base.Update();
 
-            if (_disposalUnitWindow == null)
+            if (_disposalUnitWindow == null && _swkWindow == null) // Arcane-Edit
                 return;
 
             // Update general fields
@@ -41,11 +85,41 @@ namespace Content.Client.Disposal.Unit
                 return;
 
             var disposalSystem = EntMan.System<DisposalUnitSystem>();
-            _disposalUnitWindow.Populate(
-                    EntMan.System<PowerReceiverSystem>().IsPowered(Owner),
+            var powered = EntMan.System<PowerReceiverSystem>().IsPowered(Owner);
+            var disposalState = disposalSystem.GetState((Owner, component));
+            var fullPressure = disposalSystem.EstimatedFullPressure((Owner, component));
+
+            // Arcane-Start
+            if (_swkWindow != null)
+            {
+                var title = EntMan.TryGetComponent<MetaDataComponent>(Owner, out var meta)
+                    ? meta.EntityName
+                    : Loc.GetString("ui-disposal-unit-title");
+                _swkWindow.Populate(title, powered, component.Engaged, disposalState, fullPressure, component.PressurePerSecond);
+
+                if (!EntMan.TryGetComponent<DisposalTaggerComponent>(Owner, out var swkTagger))
+                {
+                    _swkWindow.PopulateRouting(false, false);
+                    return;
+                }
+
+                var swkAccess = false;
+                if (PlayerManager.LocalEntity != null)
+                {
+                    var accessReader = EntMan.System<AccessReaderSystem>();
+                    swkAccess = accessReader.IsAllowed((EntityUid) PlayerManager.LocalEntity, Owner);
+                }
+
+                _swkWindow.PopulateRouting(swkTagger.Editable, swkAccess);
+                return;
+            }
+            // Arcane-End
+
+            _disposalUnitWindow!.Populate(
+                    powered,
                     component.Engaged,
-                    disposalSystem.GetState((Owner, component)),
-                    disposalSystem.EstimatedFullPressure((Owner, component)),
+                    disposalState,
+                    fullPressure,
                     component.PressurePerSecond);
 
             // Update if routing is enabled or accessible

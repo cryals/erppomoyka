@@ -1,3 +1,5 @@
+using Content.Client._Arcane.SwkWebUI; // Arcane
+using Content.Client._Arcane.SwkWebUI.Windows; // Arcane
 using Content.Shared.PDA;
 using Content.Shared.PDA.Ringer;
 using JetBrains.Annotations;
@@ -11,18 +13,58 @@ namespace Content.Client.PDA.Ringer
     {
         [ViewVariables]
         private RingtoneMenu? _menu;
+        // Arcane-Start
+        [ViewVariables]
+        private SwkRingerWindow? _swkMenu;
+        // Arcane-End
 
         protected override void Open()
         {
             base.Open();
-            _menu = this.CreateWindow<RingtoneMenu>();
+
+            // Arcane-Start
+            if (SwkWebUiSupport.IsSwkEnabled())
+            {
+                _swkMenu = this.CreateWindowCenteredLeft<SwkRingerWindow>();
+                _swkMenu.OnFallbackToLegacy += SwitchToLegacy;
+                _swkMenu.OnTestRingtone += () => SendPredictedMessage(new RingerPlayRingtoneMessage());
+                _swkMenu.OnSetRingtone += notes => SendPredictedMessage(new RingerSetRingtoneMessage(notes));
+                Update();
+                return;
+            }
+            // Arcane-End
+
+            OpenLegacy(); // Arcane-Edit: extracted legacy window setup for SWK fallback
+            Update();
+        }
+
+        // Arcane-Start
+        private void OpenLegacy(bool isFallback = false)
+        {
+            _menu = isFallback ? this.CreateFallbackWindow<RingtoneMenu>() : this.CreateWindow<RingtoneMenu>();
             _menu.OpenToLeft();
 
             _menu.TestRingtoneButtonPressed += OnTestRingtoneButtonPressed;
             _menu.SetRingtoneButtonPressed += OnSetRingtoneButtonPressed;
-
-            Update();
         }
+
+        private void SwitchToLegacy()
+        {
+            if (_swkMenu != null)
+            {
+                _swkMenu.OnClose -= Close;
+                _swkMenu.Close();
+                _swkMenu.Dispose();
+                _swkMenu = null;
+            }
+
+            if (_menu == null)
+            {
+                OpenLegacy(isFallback: true);
+                Update();
+            }
+        }
+        // Arcane-End
 
         private bool TryGetRingtone(out Note[] ringtone)
         {
@@ -48,10 +90,18 @@ namespace Content.Client.PDA.Ringer
         {
             base.Update();
 
-            if (_menu == null)
+            if (!EntMan.TryGetComponent(Owner, out RingerComponent? ringer))
                 return;
 
-            if (!EntMan.TryGetComponent(Owner, out RingerComponent? ringer))
+            // Arcane-Start
+            if (_swkMenu != null)
+            {
+                _swkMenu.UpdateRinger(ringer.Ringtone, ringer.Active);
+                return;
+            }
+            // Arcane-End
+
+            if (_menu == null)
                 return;
 
             for (var i = 0; i < _menu.RingerNoteInputs.Length; i++)

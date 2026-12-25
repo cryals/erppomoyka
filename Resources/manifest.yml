@@ -12,5 +12,9 @@ defaultWindowTitle: Space Station 14
 windowIconSet: /Textures/_Arcane/Logo/icon-arcane
 splashLogo: /Textures/_Arcane/Logo/logo-arcane.png
 # Arcane-Edit-End
+# Arcane-Start: Load Robust.Client.WebView for SPACE-WEB-KIT WebUI windows
+modules:
+  - Robust.Client.WebView
+# Arcane-End
 
 # PJB PLEASE
