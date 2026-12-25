@@ -39,7 +39,7 @@ public sealed class CatchFishObjectiveTest : GameTest
                 objective.DomainMapUid = SComp<TransformComponent>(server).MapUid;
 
                 var visitor = SSpawnAtPosition(null, coordinates);
-                CatchFish(visitor, coordinates);
+                var rejectedFish = CatchFish(visitor, coordinates);
                 Assert.That(objective.ObjectivePoints, Is.Zero, "A non-avatar must not count.");
 
                 var otherCoordinates = new EntityCoordinates(otherMap, Vector2.Zero);
@@ -48,11 +48,31 @@ public sealed class CatchFishObjectiveTest : GameTest
                 objective.ActiveConnections.Add(otherAvatar);
 
                 CatchFish(otherAvatar, otherCoordinates);
-                CatchFish(avatar, otherCoordinates);
+                var outsideFish = CatchFish(avatar, otherCoordinates);
                 Assert.That(objective.ObjectivePoints, Is.Zero,
                     "Neither fishing outside the domain nor a fish from another map counts.");
 
-                for (var i = 0; i < 4; i++)
+                var mismatched = new FishCaughtEvent(outsideFish, avatar);
+                SEntMan.EventBus.RaiseLocalEvent(rejectedFish, ref mismatched);
+                Assert.That(objective.ObjectivePoints, Is.Zero, "A different event UID must not be credited.");
+
+                objective.State = BitrunningServerState.Ready;
+                RaiseCatch(rejectedFish, avatar);
+                Assert.That(objective.ObjectivePoints, Is.Zero, "An inactive objective must not claim a fish.");
+                objective.State = BitrunningServerState.Running;
+
+                RaiseCatch(rejectedFish, avatar);
+                Assert.That(objective.ObjectivePoints, Is.EqualTo(1), "The earlier invalid callbacks must not claim this UID.");
+                RaiseCatch(rejectedFish, avatar);
+                Assert.That(objective.ObjectivePoints, Is.EqualTo(1), "A replay of the now-credited UID must not count twice.");
+
+                var teammate = SSpawnAtPosition(null, coordinates);
+                SEntMan.AddComponent<AvatarConnectionComponent>(teammate).Server = server;
+                objective.ActiveConnections.Add(teammate);
+                RaiseCatch(rejectedFish, teammate);
+                Assert.That(objective.ObjectivePoints, Is.EqualTo(1), "The same physical fish must not score again for another valid avatar.");
+
+                for (var i = 0; i < 3; i++)
                     CatchFish(avatar, coordinates);
 
                 Assert.That(objective.ObjectivePoints, Is.EqualTo(4));
@@ -80,9 +100,15 @@ public sealed class CatchFishObjectiveTest : GameTest
         });
     }
 
-    private void CatchFish(EntityUid fisher, EntityCoordinates coordinates, string prototype = "FishBass")
+    private EntityUid CatchFish(EntityUid fisher, EntityCoordinates coordinates, string prototype = "FishBass")
     {
         var fish = SSpawnAtPosition(prototype, coordinates);
+        RaiseCatch(fish, fisher);
+        return fish;
+    }
+
+    private void RaiseCatch(EntityUid fish, EntityUid fisher)
+    {
         var ev = new FishCaughtEvent(fish, fisher);
         SEntMan.EventBus.RaiseLocalEvent(fish, ref ev);
     }

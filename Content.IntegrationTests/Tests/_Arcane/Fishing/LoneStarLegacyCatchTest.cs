@@ -27,8 +27,16 @@ public sealed class LoneStarLegacyCatchTest : GameTest
     [TestCase("LoneStarLake", "ArcaneLoneStarCoveFishingWater", 7.5f, 11.5f, 11.5f)]
     [TestCase("LoneStarLake", "ArcaneLoneStarDamFishingWater", 28.5f, 13.5f, 24.5f)]
     [TestCase("BreezeBay", "ArcaneBreezeBayFishingZone", 12.5f, -11.5f, 8.5f)]
-    public async Task OrdinaryThrowAndTimedHandUseAwardOneStockCatch(
+    public Task OrdinaryThrowAndTimedHandUseAwardOneStockCatch(
         string domain, string expectedWater, float originX, float originY, float aimX)
+        => RunOrdinaryStockCatches(domain, expectedWater, originX, originY, aimX, 1, false);
+
+    [Test]
+    public Task ReplayedRealCatchUidDoesNotCountAndSecondRealCatchStillCounts()
+        => RunOrdinaryStockCatches("LoneStarLake", "ArcaneLoneStarCoveFishingWater", 7.5f, 11.5f, 11.5f, 2, true);
+
+    private async Task RunOrdinaryStockCatches(
+        string domain, string expectedWater, float originX, float originY, float aimX, int catchCount, bool replay)
     {
         await Pair.CreateTestMap();
         var quantum = SEntMan.System<QuantumServerSystem>();
@@ -44,6 +52,7 @@ public sealed class LoneStarLegacyCatchTest : GameTest
         QuantumServerComponent? run = null;
         HashSet<EntityUid> baseline = [];
         string? selected = null;
+        HashSet<EntityUid> credited = [];
         var pulses = 0;
         var cadence = Pair.SecondsToTicks(0.095f);
 
@@ -85,74 +94,109 @@ public sealed class LoneStarLegacyCatchTest : GameTest
                 Assert.That(hands.TryPickup(fisher, rod, animate: false), Is.True);
                 Assert.That(SComp<FishingRodComponent>(rod).ExternalCycle, Is.False);
                 Assert.That(zones.TryGetZone(fisher, out _), Is.False, "The fixture starts on the bank, not in fishing water.");
-                baseline = FishOnMap(grid);
-
-                var action = new ThrowFishingLureActionEvent
-                {
-                    Performer = fisher,
-                    Target = new EntityCoordinates(grid, new Vector2(aimX, originY)),
-                };
-                SEntMan.EventBus.RaiseLocalEvent(rod, action);
-                Assert.That(SComp<FishingRodComponent>(rod).FishingLure, Is.Not.Null);
-                lure = SComp<FishingRodComponent>(rod).FishingLure!.Value;
-                Assert.That(SEntMan.HasComponent<ThrownItemComponent>(lure), Is.True, "The stock action must create a physical throw.");
-                Assert.That(SEntMan.HasComponent<ActiveFisherComponent>(fisher), Is.False);
             });
 
-            // Poll the real server ticks through the untouched 5–35s bite delay.
-            var reeling = false;
-            for (var elapsed = 0; elapsed < Pair.SecondsToTicks(45) && !reeling; elapsed += cadence)
-            {
-                await Pair.RunTicksSync(cadence);
-                await Server.WaitAssertion(() =>
-                {
-                    Assert.That(SComp<FishingRodComponent>(rod).FishingLure, Is.EqualTo(lure), "Cast was cancelled before a bite.");
-                    reeling = SEntMan.HasComponent<ActiveFisherComponent>(fisher);
-                });
-            }
-
-            Assert.That(reeling, Is.True, "No ordinary bite after allowing time for landing and the full stock bite interval.");
-            await Server.WaitAssertion(() =>
-            {
-                Assert.That(SEntMan.HasComponent<ThrownItemComponent>(lure), Is.False);
-                Assert.That(zones.TryGetZone(lure, out var zone), Is.True);
-                Assert.That(SComp<MetaDataComponent>(zone.Owner).EntityPrototype?.ID, Is.EqualTo(expectedWater));
-                var active = SComp<ActiveFishingRodComponent>(rod);
-                Assert.That(active.Reeling, Is.True);
-                Assert.That(active.Fisher, Is.EqualTo(fisher));
-                selected = active.Fish?.Id;
-                Assert.That(Allowed(expectedWater), Does.Contain(selected));
-                Assert.That(run!.ObjectivePoints, Is.Zero);
-                Assert.That(FishOnMap(grid), Is.EquivalentTo(baseline));
-            });
-
-            var finished = false;
-            for (var elapsed = 0; elapsed < Pair.SecondsToTicks(20) && !finished; elapsed += cadence)
+            for (var catchIndex = 0; catchIndex < catchCount; catchIndex++)
             {
                 await Server.WaitAssertion(() =>
                 {
-                    if (!SEntMan.TryGetComponent<ActiveFisherComponent>(fisher, out var active))
+                    Assert.That(SComp<FishingRodComponent>(rod).FishingLure, Is.Null);
+                    Assert.That(run!.ObjectivePoints, Is.EqualTo(catchIndex));
+                    pulses = 0;
+                    selected = null;
+                    baseline = FishOnMap(grid);
+
+                    var action = new ThrowFishingLureActionEvent
                     {
-                        finished = true;
-                        return;
-                    }
-
-                    var before = active.TotalProgress;
-                    Assert.That(hands.TryUseItemInHand(fisher), Is.True);
-                    // UseInHandInteraction can return true on cooldown. Insist on
-                    // actual progress from this input, before another server tick.
-                    Assert.That(active.TotalProgress, Is.GreaterThan(before),
-                        $"Pulse {pulses + 1} was reported handled but gave no progress.");
-                    pulses++;
+                        Performer = fisher,
+                        Target = new EntityCoordinates(grid, new Vector2(aimX, originY)),
+                    };
+                    SEntMan.EventBus.RaiseLocalEvent(rod, action);
+                    Assert.That(SComp<FishingRodComponent>(rod).FishingLure, Is.Not.Null);
+                    lure = SComp<FishingRodComponent>(rod).FishingLure!.Value;
+                    Assert.That(SEntMan.HasComponent<ThrownItemComponent>(lure), Is.True, "The stock action must create a physical throw.");
+                    Assert.That(SEntMan.HasComponent<ActiveFisherComponent>(fisher), Is.False);
                 });
-                if (!finished)
-                    await Pair.RunTicksSync(cadence);
-            }
 
-            await Server.WaitAssertion(AssertCatch);
-            await Pair.RunTicksSync(Pair.SecondsToTicks(1));
-            await Server.WaitAssertion(AssertCatch);
-            TestContext.Out.WriteLine($"{domain}/{expectedWater}: {selected}; {pulses} accepted stock inputs at {cadence} ticks each.");
+                // Poll the real server ticks through the untouched 5–35s bite delay.
+                var reeling = false;
+                for (var elapsed = 0; elapsed < Pair.SecondsToTicks(45) && !reeling; elapsed += cadence)
+                {
+                    await Pair.RunTicksSync(cadence);
+                    await Server.WaitAssertion(() =>
+                    {
+                        Assert.That(SComp<FishingRodComponent>(rod).FishingLure, Is.EqualTo(lure), "Cast was cancelled before a bite.");
+                        reeling = SEntMan.HasComponent<ActiveFisherComponent>(fisher);
+                    });
+                }
+
+                Assert.That(reeling, Is.True, "No ordinary bite after allowing time for landing and the full stock bite interval.");
+                await Server.WaitAssertion(() =>
+                {
+                    Assert.That(SEntMan.HasComponent<ThrownItemComponent>(lure), Is.False);
+                    Assert.That(zones.TryGetZone(lure, out var zone), Is.True);
+                    Assert.That(SComp<MetaDataComponent>(zone.Owner).EntityPrototype?.ID, Is.EqualTo(expectedWater));
+                    var active = SComp<ActiveFishingRodComponent>(rod);
+                    Assert.That(active.Reeling, Is.True);
+                    Assert.That(active.Fisher, Is.EqualTo(fisher));
+                    selected = active.Fish?.Id;
+                    Assert.That(Allowed(expectedWater), Does.Contain(selected));
+                    Assert.That(run!.ObjectivePoints, Is.EqualTo(catchIndex));
+                    Assert.That(FishOnMap(grid), Is.EquivalentTo(baseline));
+                });
+
+                var finished = false;
+                for (var elapsed = 0; elapsed < Pair.SecondsToTicks(20) && !finished; elapsed += cadence)
+                {
+                    await Server.WaitAssertion(() =>
+                    {
+                        if (!SEntMan.TryGetComponent<ActiveFisherComponent>(fisher, out var active))
+                        {
+                            finished = true;
+                            return;
+                        }
+
+                        var before = active.TotalProgress;
+                        Assert.That(hands.TryUseItemInHand(fisher), Is.True);
+                        // UseInHandInteraction can return true on cooldown. Insist on
+                        // actual progress from this input, before another server tick.
+                        Assert.That(active.TotalProgress, Is.GreaterThan(before),
+                            $"Pulse {pulses + 1} was reported handled but gave no progress.");
+                        pulses++;
+                    });
+                    if (!finished)
+                        await Pair.RunTicksSync(cadence);
+                }
+
+                EntityUid caught = default;
+                await Server.WaitAssertion(() =>
+                {
+                    caught = AssertCatch(catchIndex + 1);
+                    if (!replay)
+                        return;
+
+                    Assert.That(credited.Add(caught), Is.True, "Each native catch must spawn a distinct physical reward UID.");
+                    // Replay genuine already-awarded reward events before the five-fish objective finishes.
+                    // No synthetic fish rewards or direct calls to AddObjectiveProgress.
+                    foreach (var original in credited)
+                    {
+                        for (var attempt = 0; attempt < 3; attempt++)
+                        {
+                            var duplicate = new FishCaughtEvent(original, fisher);
+                            SEntMan.EventBus.RaiseLocalEvent(original, ref duplicate);
+                        }
+                    }
+                    Assert.That(run!.ObjectiveCompleted, Is.False);
+                    Assert.That(AssertCatch(catchIndex + 1), Is.EqualTo(caught));
+                });
+                // Let the first physical reward settle and the full native cast cooldown expire
+                // before a second legitimate catch on this same held stock rod.
+                await Pair.RunTicksSync(Pair.SecondsToTicks(replay && catchIndex + 1 < catchCount ? 2.6f : 1f));
+                await Server.WaitAssertion(() => Assert.That(AssertCatch(catchIndex + 1), Is.EqualTo(caught)));
+                TestContext.Out.WriteLine($"{domain}/{expectedWater} catch {catchIndex + 1}/{catchCount}: {selected}; {pulses} accepted stock inputs at {cadence} ticks each.");
+            }
+            if (replay)
+                Assert.That(credited, Has.Count.EqualTo(catchCount));
         }
         finally
         {
@@ -168,7 +212,7 @@ public sealed class LoneStarLegacyCatchTest : GameTest
             });
         }
 
-        void AssertCatch()
+        EntityUid AssertCatch(int expectedCount)
         {
             Assert.That(pulses, Is.Positive);
             Assert.That(SEntMan.HasComponent<ActiveFisherComponent>(fisher), Is.False);
@@ -176,11 +220,13 @@ public sealed class LoneStarLegacyCatchTest : GameTest
             Assert.That(SComp<FishingRodComponent>(rod).FishingLure, Is.Null);
             Assert.That(SEntMan.Deleted(lure), Is.True);
             Assert.That(hands.IsHolding(fisher, rod), Is.True);
-            Assert.That(run!.ObjectivePoints, Is.EqualTo(1), "Exactly one genuine directed catch event should count.");
+            Assert.That(run!.ObjectivePoints, Is.EqualTo(expectedCount), "Each distinct genuine catch should grant exactly one objective point.");
             var catches = FishOnMap(grid);
             catches.ExceptWith(baseline);
             Assert.That(catches, Has.Count.EqualTo(1));
-            Assert.That(SComp<MetaDataComponent>(catches.Single()).EntityPrototype?.ID, Is.EqualTo(selected));
+            var caught = catches.Single();
+            Assert.That(SComp<MetaDataComponent>(caught).EntityPrototype?.ID, Is.EqualTo(selected));
+            return caught;
         }
     }
 

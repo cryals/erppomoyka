@@ -2,6 +2,7 @@ using System.Linq;
 using Content.Trauma.Common.Effects;
 using Content.Goobstation.Shared.Fishing.Components;
 using Content.Goobstation.Shared.Fishing.Events;
+using Content.Arcane.Server.Bitrunning.Components;
 using Content.Arcane.Shared.Bitrunning;
 using Content.Arcane.Shared.Bitrunning.Components;
 using Content.Shared.Interaction;
@@ -205,6 +206,9 @@ public sealed partial class BitrunningObjectiveSystem : EntitySystem
     {
         if (fish.Owner != args.Fish
             || !HasComp<FishComponent>(fish)
+            || HasComp<BitrunningFishObjectiveCreditedComponent>(fish)
+            || TerminatingOrDeleted(fish.Owner)
+            || EntityManager.IsQueuedForDeletion(fish.Owner)
             || !TryComp<AvatarConnectionComponent>(args.User, out var connection)
             || connection.Disconnecting
             || connection.Server is not { } serverUid
@@ -212,13 +216,20 @@ public sealed partial class BitrunningObjectiveSystem : EntitySystem
             || !server.ActiveConnections.Contains(args.User))
             return;
 
-        if (server.ObjectiveType != BitrunningObjectiveType.CatchFish
+        if (server.State != BitrunningServerState.Running
+            || server.ObjectiveCompleted
+            || server.ObjectiveGoal <= 0
+            || server.ObjectiveType != BitrunningObjectiveType.CatchFish
             || server.DomainMapUid is not { } domainMapUid
             || !TryResolveDomainMapUid(args.User, null, out var avatarMapUid)
             || avatarMapUid != domainMapUid
             || fish.Comp.MapUid != domainMapUid)
             return;
 
+        // A genuine reward entity may be observed more than once. Claim it before incrementing
+        // progress (which may synchronously complete the objective) and only after every
+        // applicability check. A different physical fish is a different claim.
+        AddComp<BitrunningFishObjectiveCreditedComponent>(fish.Owner);
         _server.AddObjectiveProgress(serverUid, 1);
     }
 

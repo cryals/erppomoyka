@@ -1365,20 +1365,29 @@ public sealed partial class QuantumServerSystem : EntitySystem
 
     public string? GetRandomDomainId(EntityUid serverUid)
     {
+        var allowed = GetRandomDomainCandidates(serverUid);
+        return allowed.Count == 0
+            ? null
+            : _random.Pick(allowed);
+    }
+
+    /// <summary>
+    /// Builds the ordinary random-domain pool. Fishing destinations are deliberately selected
+    /// through the explicit Fishing view, never through an ordinary random draw.
+    /// </summary>
+    internal List<string> GetRandomDomainCandidates(EntityUid serverUid)
+    {
         if (!TryComp<QuantumServerComponent>(serverUid, out var server))
-            return null;
+            return [];
 
         var emagged = HasComp<EmaggedComponent>(serverUid);
-        var allowed = _domains.GetAllDomains()
+        return _domains.GetAllDomains()
+            .Where(d => !d.IsFishing)
             .Where(d => d.Cost <= server.Points)
             .Where(d => CanAccessDomain(server, d))
             .Where(d => emagged || d.Difficulty != BitrunningDifficulty.Extreme)
             .Select(d => d.ID)
             .ToList();
-
-        return allowed.Count == 0
-            ? null
-            : _random.Pick(allowed);
     }
 
     private static bool CanAccessDomain(QuantumServerComponent server, BitrunningVirtualDomainPrototype domain)
