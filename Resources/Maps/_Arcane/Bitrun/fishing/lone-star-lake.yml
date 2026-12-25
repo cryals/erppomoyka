@@ -364,7 +364,10 @@ entities:
         chunkSize: 4
     - type: GridPathfinding
     - type: GridSplitNode
-    - type: ImplicitRoof
+    - type: Roof
+      data:
+        0,2: 70079542436823040
+        1,2: 282578800148480
     - type: MapGrid
       chunks:
         0,0:

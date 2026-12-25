@@ -133,6 +133,32 @@ public sealed class FishingWeatherScheduleTest
             new[] { Clear with { NightBite = null! } }), Throws.ArgumentException);
     }
 
+    [TestCase(-0.001f)]
+    [TestCase(0.13f)]
+    [TestCase(float.NaN)]
+    [TestCase(float.PositiveInfinity)]
+    public void InvalidPressureDoesNotCreateAnUnplayableRule(float load)
+    {
+        Assert.That(() => new FishingWeatherSchedule("A", 36, 420, 365, 1160, 240,
+            new[] { Clear with { LinePressure = load } }), Throws.TypeOf<ArgumentOutOfRangeException>());
+    }
+
+    [TestCase(FishingWeather.Clear, 0f)]
+    [TestCase(FishingWeather.Wind, 0.035f)]
+    [TestCase(FishingWeather.Rain, 0.11f)]
+    public void PressureIsStableAcrossDayAndNightAndMatchesForecast(FishingWeather kind, float load)
+    {
+        var schedule = new FishingWeatherSchedule("A", 36, 420, 365, 1160, 240,
+            new[] { Clear with { Weather = kind, LinePressure = load } });
+        var day = schedule.GetConditions(TimeSpan.Zero, 42);
+        var night = schedule.GetConditions(TimeSpan.FromMinutes(24), 42);
+        Assert.That(day.Daylight, Is.True);
+        Assert.That(night.Daylight, Is.False);
+        Assert.That(day.LinePressure, Is.EqualTo(load));
+        Assert.That(night.LinePressure, Is.EqualTo(load));
+        Assert.That(schedule.GetForecast(TimeSpan.FromMinutes(24), 42).Current, Is.EqualTo(night));
+    }
+
     private static FishingWeatherSchedule Standard() =>
         new("LoneStarLake", 24, 360, 360, 1080, 240, new[] { Clear });
 }

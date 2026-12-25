@@ -18,3 +18,9 @@ float-fishing-caught = Fish landed
 float-fishing-missed = You missed the bite
 float-fishing-escaped = The fish got away
 float-fishing-cancelled = Fishing stopped
+
+float-fishing-waiting-calm = Waiting · { $phase } · Calm
+float-fishing-waiting-wind = Waiting · { $phase } · Wind
+float-fishing-waiting-rain = Waiting · { $phase } · Rain
+float-fishing-local-day = Day
+float-fishing-local-night = Night

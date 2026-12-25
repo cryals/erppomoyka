@@ -21,7 +21,7 @@ public sealed partial class FishingWeatherPrototype : IPrototype
         for (var i = 0; i < patterns.Length; i++)
         {
             var rule = Weather[i];
-            patterns[i] = new(rule.Kind, rule.Weight, rule.DayBite, rule.NightBite);
+            patterns[i] = new(rule.Kind, rule.Weight, rule.DayBite, rule.NightBite) { LinePressure = rule.LinePressure };
         }
         return new(ID, CycleMinutes, InitialLocalMinute, SunriseMinute, SunsetMinute, WeatherWindowMinutes, patterns);
     }
@@ -33,5 +33,8 @@ public sealed partial class FishingWeatherPrototype : IPrototype
         [DataField(required: true)] public int Weight;
         [DataField(required: true)] public List<double> DayBite = new();
         [DataField(required: true)] public List<double> NightBite = new();
+
+        /// <summary>Added normalized line demand per second while fighting, not fish weight or physical kgf.</summary>
+        [DataField] public float LinePressure;
     }
 }

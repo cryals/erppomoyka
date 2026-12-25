@@ -1,3 +1,4 @@
+using Content.Arcane.Server.Fishing.Weather;
 using Content.Arcane.Shared.Fishing;
 using Content.Goobstation.Shared.Fishing.Components;
 using Content.Goobstation.Shared.Fishing.Events;
@@ -41,6 +42,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
     [Dependency] private EntityTableSystem _tables = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
+    [Dependency] private FishingMapEnvironmentSystem _environment = default!;
     [Dependency] private SharedFishingSystem _fishing = default!;
     [Dependency] private FishingRigSystem _rigs = default!;
     [Dependency] private SharedFishingWaterSystem _water = default!;
@@ -303,6 +305,11 @@ public sealed partial class FloatCycleSystem : EntitySystem
         RemComp<PullableComponent>(lure);
         session.ReelRemaining = Math.Max(distance, 0.5f);
         session.Tension = 0.35f;
+        // Take one activity sample for this bite. A front crossing does not restart the timer or redraw a catch.
+        session.HasWeather = _environment.TryGetConditions(session.Plan.Map, out var conditions);
+        var biteActivity = session.HasWeather ? (float) conditions.BiteMultiplier : 1f;
+        session.LinePressure = session.HasWeather ? conditions.LinePressure : 0f;
+        session.NextWeatherSample = now + TimeSpan.FromSeconds(1);
         var delay = Math.Clamp(water.Comp.FishDefaultTimer, 0.1f, 45f);
         if (session.Plan.Gear is not null)
         {
@@ -312,7 +319,14 @@ public sealed partial class FloatCycleSystem : EntitySystem
                 ? SharedRandomExtensions.PredictedRandom(_timing, GetNetEntity(session.Rod),
                     GetNetEntity(session.Lure)).NextFloat()
                 : 0.5f;
-            delay = GetMeasuredBiteDelay(water.Comp.FishDefaultTimer, variance, cautious, sample);
+            delay = GetMeasuredBiteDelay(water.Comp.FishDefaultTimer, variance, false, sample);
+        }
+
+        delay = Math.Clamp(delay / biteActivity, 0.1f, 45f);
+        if (cautious && session.Plan.Gear is not null)
+        {
+            // The fish-specific pause and the strike window do not shrink in the rain.
+            delay = Math.Min(45f, delay + 0.6f);
         }
         session.SettledDelaySeconds = delay;
         session.Phase = FloatPhase.Settled;
@@ -586,6 +600,14 @@ public sealed partial class FloatCycleSystem : EntitySystem
         var step = (float) Math.Clamp((now - session.LastStep).TotalSeconds, 0, 0.15);
         session.LastStep = now;
         var intent = now < session.IntentUntil ? session.Intent : FloatIntent.Neutral;
+        if (session.HasWeather && now >= session.NextWeatherSample)
+        {
+            session.HasWeather = _environment.TryGetConditions(session.Plan.Map, out var current);
+            session.LinePressure = session.HasWeather ? current.LinePressure : 0f;
+            session.NextWeatherSample = now + TimeSpan.FromSeconds(1);
+        }
+        // Physical line load precedes the normal drag/weakest-link calculation. No jump at a weather boundary.
+        session.Tension += session.LinePressure * step;
         if (session.Plan.Gear is { } gear)
         {
             if (!AdvanceMeasuredDrag(session, gear.Balance, intent, step, ref distance))
@@ -905,6 +927,9 @@ public sealed partial class FloatCycleSystem : EntitySystem
         public FishingCatchOutcome? MixedOutcome;
         public bool PassiveLoad => MixedOutcome is { Kind: FishingCatchKind.Junk };
         public float SettledDelaySeconds;
+        public bool HasWeather;
+        public float LinePressure;
+        public TimeSpan NextWeatherSample;
         public float Tension;
         public float ReelRemaining;
         public int DragClick = plan.Gear?.Balance.HighestSafeDragClick(MeasuredDragSteps) ?? 0;

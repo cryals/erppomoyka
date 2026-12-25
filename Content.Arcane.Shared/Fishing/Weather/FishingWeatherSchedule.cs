@@ -1,20 +1,28 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using Robust.Shared.Serialization;
 
 namespace Content.Arcane.Shared.Fishing.Weather;
 
-public enum FishingWeather : byte { Clear, PartlyCloudy, Overcast, Rain, Snow }
+[Serializable, NetSerializable]
+public enum FishingWeather : byte { Clear, PartlyCloudy, Overcast, Rain, Snow, Wind }
 
 /// <summary>
 /// Weather weight and equally spaced multipliers within the local day/night phases.
 /// </summary>
 public readonly record struct FishingWeatherPattern(FishingWeather Weather, int Weight,
-    IReadOnlyList<double> DayBite, IReadOnlyList<double> NightBite);
+    IReadOnlyList<double> DayBite, IReadOnlyList<double> NightBite)
+{
+    public float LinePressure { get; init; }
+}
 
 public readonly record struct FishingLocalTime(long Day, double MinuteOfDay);
 public readonly record struct FishingConditions(FishingLocalTime LocalTime, bool Daylight, FishingWeather Weather,
-    double BiteMultiplier);
+    double BiteMultiplier)
+{
+    public float LinePressure { get; init; }
+}
 public readonly record struct FishingWeatherWindow(FishingLocalTime Start, FishingLocalTime End, FishingWeather Weather);
 public sealed record FishingForecast(FishingConditions Current, IReadOnlyList<FishingWeatherWindow> WeatherWindows,
     FishingConditions? NextPeak);
@@ -67,8 +75,12 @@ public sealed class FishingWeatherSchedule
             var pattern = patterns[i];
             if (!Enum.IsDefined(pattern.Weather) || !seen.Add(pattern.Weather) || pattern.Weight is < 1 or > 100)
                 throw new ArgumentException("Weather must be unique with positive bounded weight.", nameof(patterns));
+            // Keep easing the line effective even at the strongest authored pressure.
+            if (!float.IsFinite(pattern.LinePressure) || pattern.LinePressure is < 0f or > 0.12f)
+                throw new ArgumentOutOfRangeException(nameof(patterns), "Line pressure must be within 0..0.12 per second.");
             _totalWeight += pattern.Weight;
-            _rules[i] = new Rule(pattern.Weather, pattern.Weight, CopyCurve(pattern.DayBite), CopyCurve(pattern.NightBite));
+            _rules[i] = new Rule(pattern.Weather, pattern.Weight, CopyCurve(pattern.DayBite), CopyCurve(pattern.NightBite),
+                pattern.LinePressure);
         }
         Array.Sort(_rules, static (a, b) => a.Weather.CompareTo(b.Weather));
     }
@@ -122,7 +134,8 @@ public sealed class FishingWeatherSchedule
         var values = day ? rule.Day : rule.Night;
         var point = Math.Clamp(phase, 0, 1) * (values.Length - 1);
         var i = Math.Min((int) point, values.Length - 2);
-        return new(clock, day, rule.Weather, values[i] + (values[i + 1] - values[i]) * (point - i));
+        return new(clock, day, rule.Weather, values[i] + (values[i + 1] - values[i]) * (point - i))
+            { LinePressure = rule.LinePressure };
     }
 
     private Rule Pick(long window, ulong seed)
@@ -173,5 +186,5 @@ public sealed class FishingWeatherSchedule
         return result;
     }
 
-    private readonly record struct Rule(FishingWeather Weather, int Weight, double[] Day, double[] Night);
+    private readonly record struct Rule(FishingWeather Weather, int Weight, double[] Day, double[] Night, float LinePressure);
 }

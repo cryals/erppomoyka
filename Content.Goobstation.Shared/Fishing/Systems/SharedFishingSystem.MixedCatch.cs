@@ -27,6 +27,7 @@ public sealed partial class PendingMixedLegacyFishingComponent : Component
     public FishingSpotComponent Spot = default!;
     public ProtoId<EntityTablePrototype>? Table;
     public float Struggle;
+    public float LinePressure;
     public EntityUid Lure;
     public FishingCatchOutcome? Outcome;
 }
@@ -120,7 +121,7 @@ public abstract partial class SharedFishingSystem
         if (outcome.Kind == FishingCatchKind.Fish)
         {
             ProtoMan.Index(outcome.Prototype).TryComp<FishComponent>(_fishName, out var fish);
-            pending.Struggle = fish?.FishDifficulty ?? FishComponent.DefaultDifficulty;
+            pending.Struggle = (fish?.FishDifficulty ?? FishComponent.DefaultDifficulty) * (1f + pending.LinePressure);
         }
         else
         {

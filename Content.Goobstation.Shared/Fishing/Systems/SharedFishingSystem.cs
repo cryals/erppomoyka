@@ -584,10 +584,15 @@ public abstract partial class SharedFishingSystem : EntitySystem
     /// Start the normal bite and reeling sequence without attaching the lure to an entity.
     /// </summary>
     public bool TryStartZoneFishing(Entity<FishingLureComponent> lure, FishingSpotComponent spot)
+        => TryStartZoneFishing(lure, spot, 1f, 0f);
+
+    public bool TryStartZoneFishing(Entity<FishingLureComponent> lure, FishingSpotComponent spot,
+        float biteActivity, float linePressure)
     {
         var fisher = lure.Comp.Fisher;
         var rod = lure.Comp.FishingRod;
-        if (_net.IsClient ||
+        if (_net.IsClient || !float.IsFinite(biteActivity) || biteActivity is < 0.05f or > 3f ||
+            !float.IsFinite(linePressure) || linePressure is < 0f or > 0.12f ||
             TerminatingOrDeleted(lure) ||
             TerminatingOrDeleted(fisher) ||
             lure.Comp.AttachedEntity is not null ||
@@ -609,11 +614,12 @@ public abstract partial class SharedFishingSystem : EntitySystem
 
         RemComp<ItemComponent>(lure);
         RemComp<PullableComponent>(lure);
-        StartFishing(lure, spot);
+        StartFishing(lure, spot, biteActivity, linePressure);
         return true;
     }
 
-    private void StartFishing(Entity<FishingLureComponent> ent, FishingSpotComponent spotComp)
+    private void StartFishing(Entity<FishingLureComponent> ent, FishingSpotComponent spotComp,
+        float biteActivity = 1f, float linePressure = 0f)
     {
         // Arcane-End
         // Arcane-Edit-Start
@@ -632,6 +638,7 @@ public abstract partial class SharedFishingSystem : EntitySystem
                 pending.Spot = spotComp;
                 pending.Table = spotComp.MixedCatchTable;
                 pending.Struggle = 0f;
+                pending.LinePressure = linePressure;
                 pending.Lure = ent.Owner;
                 pending.Outcome = null;
             }
@@ -646,13 +653,18 @@ public abstract partial class SharedFishingSystem : EntitySystem
             var fish = _table.GetSpawns(spotComp.FishList).First();
             ProtoMan.Index(fish).TryComp<FishComponent>(_fishName, out var fishComp);
             active.Fish = fish;
-            active.FishDifficulty = fishComp?.FishDifficulty ?? FishComponent.DefaultDifficulty;
+            // The legacy minigame represents load as resistance per reel step, not a separate tension meter.
+            active.FishDifficulty = (fishComp?.FishDifficulty ?? FishComponent.DefaultDifficulty) * (1f + linePressure);
         }
         // Arcane-Edit-End
 
         // Assign things that depend on the spot
         var rand = SharedRandomExtensions.PredictedRandom(_timing, GetNetEntity(rod));
         var time = spotComp.FishDefaultTimer + rand.NextFloat(-spotComp.FishTimerVariety, spotComp.FishTimerVariety);
+        // Arcane-Start
+        if (biteActivity != 1f)
+            time = Math.Clamp(time / biteActivity, 0.1f, 45f);
+        // Arcane-End
         active.FishingStartTime = _timing.CurTime + TimeSpan.FromSeconds(time);
         active.Fisher = ent.Comp.Fisher;
         Dirty(rod, active);

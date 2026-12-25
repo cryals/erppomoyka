@@ -1,4 +1,5 @@
 using Content.Shared.Roles;
+using Content.Arcane.Shared.Fishing.Weather;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.TypeSerializers.Implementations;
 using Robust.Shared.Utility;
@@ -38,6 +39,13 @@ public sealed partial class BitrunningVirtualDomainPrototype : IPrototype
     /// </summary>
     [DataField]
     public BitrunningFishingLighting? FishingLighting { get; private set; }
+
+    /// <summary>
+    /// Explicit alternative visual environment using the round-clock fishing weather model.
+    /// Cannot coexist with FishingLighting. No profile is opted in by default and this does not change catches.
+    /// </summary>
+    [DataField]
+    public ProtoId<FishingWeatherPrototype>? FishingEnvironmentProfile { get; private set; }
 
     /// <summary>
     /// Optional loot tier override used when selecting delivery reward loot tables.

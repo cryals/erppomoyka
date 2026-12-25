@@ -45,7 +45,9 @@ public sealed class FishingWeatherRuntimeTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.InRound));
-            var profiles = SProtoMan.EnumeratePrototypes<FishingWeatherPrototype>().ToArray();
+            // This separate clock fixture is globally registered by the native test prototype loader.
+            var profiles = SProtoMan.EnumeratePrototypes<FishingWeatherPrototype>()
+                .Where(p => p.ID != "TestFishingEnvironmentClockProfile").ToArray();
             Assert.That(profiles, Has.Length.EqualTo(26));
             Assert.That(profiles.Where(p => !p.Draft).Select(p => p.ID), Is.EquivalentTo(new[] { Texas.Id, Czech.Id }));
             Assert.That(SProtoMan.Index(Texas).CycleMinutes, Is.EqualTo(36));

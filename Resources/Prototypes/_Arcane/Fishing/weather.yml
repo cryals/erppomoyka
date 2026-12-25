@@ -1,5 +1,7 @@
-# Original tuning from qualitative chart patterns, no chart graphics or prose copied.
+# Arcane's Texas weather for a station shift: game calibration, not measured Fishing Planet odds.
+# Baseline time curve retained from qualitative Texas chart patterns, not a transcription of probabilities.
 # https://wiki.fishingplanet.com/Lone_Star_Lake_-_Texas/ru
+# Wind keeps the same activity. Rain = 1.10 times the same time-of-day curve, not a rarity bonus.
 - type: fishingWeather
   id: LoneStarLake
   cycleMinutes: 36
@@ -12,14 +14,16 @@
     weight: 55
     dayBite: [0.85, 1.18, 0.62, 0.49, 0.73, 1.35, 1.06]
     nightBite: [1.01, 0.62, 0.38, 0.47, 0.78]
-  - kind: PartlyCloudy
+  - kind: Wind
     weight: 35
-    dayBite: [1.05, 1.34, 0.72, 0.58, 0.71, 1.40, 1.21]
-    nightBite: [1.12, 0.76, 0.50, 0.59, 0.85]
-  - kind: Overcast
+    dayBite: [0.85, 1.18, 0.62, 0.49, 0.73, 1.35, 1.06]
+    nightBite: [1.01, 0.62, 0.38, 0.47, 0.78]
+    linePressure: 0.035
+  - kind: Rain
     weight: 10
-    dayBite: [0.65, 0.85, 1.18, 1.45, 1.19, 0.82, 0.73]
-    nightBite: [0.76, 0.50, 0.34, 0.46, 0.65]
+    dayBite: [0.935, 1.298, 0.682, 0.539, 0.803, 1.485, 1.166]
+    nightBite: [1.111, 0.682, 0.418, 0.517, 0.858]
+    linePressure: 0.11
 
 # https://wiki.fishingplanet.com/Lesni_Vila_Fishery_-_Czech_Republic/ru
 - type: fishingWeather

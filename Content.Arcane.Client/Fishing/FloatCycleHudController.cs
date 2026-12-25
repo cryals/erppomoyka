@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using Content.Arcane.Shared.Fishing;
+using Content.Arcane.Shared.Fishing.Weather;
 using Content.Client.Gameplay;
 using Content.Client.Localizations;
 using Content.Client.UserInterface.Systems.Hotbar.Widgets;
@@ -299,7 +300,22 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     private void UpdateStrikeFeedback(FloatCycleViewEvent view, TimeSpan? acceptedAt)
     {
         var cue = acceptedAt is { } time && _timing.RealTime - time < StrikeCueDuration;
-        var header = Loc.GetString(cue ? "float-fishing-strike-accepted" : _phaseKey);
+        // Replace the waiting caption, not the action, binding, tension, or timing sector.
+        var key = cue ? "float-fishing-strike-accepted" : _phaseKey;
+        var header = Loc.GetString(key);
+        if (!cue && view.Phase == FloatPhase.Settled && _fishing != null &&
+            _fishing.TryGetLocalWeather(out var weather, out var daylight))
+        {
+            var skyKey = weather switch
+            {
+                FishingWeather.Clear => "float-fishing-waiting-calm",
+                FishingWeather.Wind => "float-fishing-waiting-wind",
+                FishingWeather.Rain => "float-fishing-waiting-rain",
+                _ => null,
+            };
+            if (skyKey != null)
+                header = Loc.GetString(skyKey, ("phase", Loc.GetString(daylight ? "float-fishing-local-day" : "float-fishing-local-night")));
+        }
         if (_phase.Text != header)
             _phase.Text = header;
         if (cue && _playedStrikeNonce != view.Nonce)

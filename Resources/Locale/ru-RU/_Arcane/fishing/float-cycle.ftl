@@ -18,3 +18,9 @@ float-fishing-caught = Рыба поймана
 float-fishing-missed = Поклёвка пропущена
 float-fishing-escaped = Рыба сошла
 float-fishing-cancelled = Рыбалка прервана
+
+float-fishing-waiting-calm = Ждём · { $phase } · Штиль
+float-fishing-waiting-wind = Ждём · { $phase } · Ветер
+float-fishing-waiting-rain = Ждём · { $phase } · Дождь
+float-fishing-local-day = День
+float-fishing-local-night = Ночь

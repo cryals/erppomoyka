@@ -1,0 +1,12 @@
+# Gentle outdoor gusts. The transparent native RSI is sparse enough not to mask shore, line or fish.
+# Roof stencilling is handled by the stock weather overlay; this effect does not affect physics.
+- type: entity
+  id: ArcaneFishingWind
+  parent: WeatherBase
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: WeatherStatusEffect
+    sprite:
+      sprite: /Textures/_Arcane/Effects/fishing_breeze.rsi
+      state: breeze
+    scrolling: 0.34,0.07

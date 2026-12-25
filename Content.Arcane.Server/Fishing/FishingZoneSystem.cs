@@ -1,3 +1,4 @@
+using Content.Arcane.Server.Fishing.Weather;
 using Content.Arcane.Shared.Fishing;
 using Content.Goobstation.Shared.Fishing.Components;
 using Content.Goobstation.Shared.Fishing.Systems;
@@ -17,6 +18,7 @@ public sealed partial class FishingZoneSystem : EntitySystem
     private const float SettledSpeedSquared = 0.01f;
     private static readonly TimeSpan SettlementTimeout = TimeSpan.FromSeconds(8);
 
+    [Dependency] private FishingMapEnvironmentSystem _environment = default!;
     [Dependency] private SharedFishingSystem _fishing = default!;
     [Dependency] private FloatCycleSystem _floatCycle = default!;
     [Dependency] private SharedMapSystem _map = default!;
@@ -86,7 +88,12 @@ public sealed partial class FishingZoneSystem : EntitySystem
             return;
         }
 
-        if (TryGetZone(lure.Owner, out var zone))
+        if (!TryGetZone(lure.Owner, out var zone))
+            return;
+
+        if (_environment.TryGetConditions(Transform(lure).MapID, out var conditions))
+            _fishing.TryStartZoneFishing(lure, zone.Comp, (float) conditions.BiteMultiplier, conditions.LinePressure);
+        else
             _fishing.TryStartZoneFishing(lure, zone.Comp);
     }
 

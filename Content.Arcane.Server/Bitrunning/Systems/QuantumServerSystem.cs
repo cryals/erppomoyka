@@ -5,6 +5,7 @@ using Content.Server.Mind;
 using Content.Server.Radio.EntitySystems;
 using Content.Server.Popups;
 using Content.Arcane.Server.Bitrunning.Components;
+using Content.Arcane.Server.Fishing.Weather;
 using Content.Server.Actions;
 using Content.Server.Antag.Components;
 using Content.Server.Chat.Systems;
@@ -73,6 +74,7 @@ namespace Content.Arcane.Server.Bitrunning.Systems;
 public sealed partial class QuantumServerSystem : EntitySystem
 {
     [Dependency] private BitrunningDomainSystem _domains = default!;
+    [Dependency] private FishingMapEnvironmentSystem _fishingEnvironment = default!;
     [Dependency] private MapSystem _map = default!;
     [Dependency] private MapLoaderSystem _mapLoader = default!;
     [Dependency] private PopupSystem _popup = default!;
@@ -197,9 +199,23 @@ public sealed partial class QuantumServerSystem : EntitySystem
             return false;
 
         var fishingLighting = domain.IsFishing ? domain.FishingLighting : null;
-        var mapEntity = _map.CreateMap(out var mapId, runMapInit: fishingLighting == null);
+        FishingMapEnvironmentSystem.Prepared? environment = null;
+        if (domain.FishingEnvironmentProfile != null)
+        {
+            // Validate the explicit visual profile before creating the map or debiting deployment.
+            if (!_fishingEnvironment.TryPrepare(domain, out var prepared))
+                return false;
+            environment = prepared;
+        }
+
+        var mapEntity = _map.CreateMap(out var mapId, runMapInit: fishingLighting == null && environment == null);
         if (fishingLighting != null)
             InitializeFishingMap(mapEntity, mapId, fishingLighting);
+        else if (environment is { } visual && !_fishingEnvironment.TryInitializeMap(serverUid, mapEntity, mapId, domain.ID, visual))
+        {
+            _map.DeleteMap(mapId);
+            return false;
+        }
 
         EnsureComp<BitrunningDomainRuntimeComponent>(mapEntity);
         _metaData.SetEntityName(mapEntity, Loc.GetString(domain.Name));
@@ -235,6 +251,8 @@ public sealed partial class QuantumServerSystem : EntitySystem
         server.AllowProfileLoad = domain.AllowProfileLoad;
         server.WasRandomizedRun = randomized;
         server.GrantedItemDisks.Clear();
+        if (environment != null)
+            _fishingEnvironment.BindInitializedMap(mapEntity);
 
         var netpodQuery = EntityQueryEnumerator<NetpodComponent>();
         while (netpodQuery.MoveNext(out var uid, out var pod))

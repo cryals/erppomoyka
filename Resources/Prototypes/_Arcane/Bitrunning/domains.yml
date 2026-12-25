@@ -31,6 +31,7 @@
   description: bitrunning-domain-lone-star-lake-desc
   difficulty: Peaceful
   isFishing: true
+  fishingEnvironmentProfile: LoneStarLake
   cost: 0
   serverRewardPoints: 1
   bitrunningRewardPoints: 60

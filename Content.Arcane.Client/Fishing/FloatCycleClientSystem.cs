@@ -1,4 +1,5 @@
 using Content.Arcane.Shared.Fishing;
+using Content.Arcane.Shared.Fishing.Weather;
 using Robust.Client.Player;
 using Robust.Shared.Player;
 
@@ -24,6 +25,22 @@ public sealed partial class FloatCycleClientSystem : EntitySystem
         SubscribeNetworkEvent<FloatCycleStrikeAcceptedEvent>(OnStrikeAccepted);
         SubscribeLocalEvent<LocalPlayerDetachedEvent>(OnDetached);
         InitializeInput();
+    }
+
+    /// <summary>
+    /// Exposes only the weather already rendered on the local actor's currently loaded map.
+    /// No lookup by domain name, no forecast, and no inferred fish identity.
+    /// </summary>
+    internal bool TryGetLocalWeather(out FishingWeather weather, out bool daylight)
+    {
+        weather = default;
+        daylight = false;
+        if (_player.LocalEntity is not { } actor || !TryComp(actor, out TransformComponent? xform) ||
+            !TryComp<FishingSkyComponent>(xform.MapUid, out var sky))
+            return false;
+        weather = sky.Weather;
+        daylight = sky.Daylight;
+        return true;
     }
 
     private void OnView(FloatCycleViewEvent view)
