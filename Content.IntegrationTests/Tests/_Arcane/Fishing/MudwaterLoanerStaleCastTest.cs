@@ -28,24 +28,9 @@ public sealed class MudwaterLoanerStaleCastTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true, Fresh = true, Destructive = true, ServerSeed = 47301 };
 
-    private const string PilotDomain = """
-- type: bitrunningVirtualDomain
-  id: MudwaterRiver
-  name: bitrunning-domain-mudwater-river-name
-  description: bitrunning-domain-mudwater-river-desc
-  difficulty: Peaceful
-  isFishing: true
-  cost: 0
-  hiddenUntilScanned: false
-  mapPath: /Maps/_Arcane/Bitrun/fishing/mudwater-river.yml
-  objectiveType: CatchFish
-  objectiveTarget: 5
-""";
-
     [Test]
     public async Task OldLoanerAbortNativeActionCallbackCannotInstallStaleMudwaterSession()
     {
-        await Pair.LoadPrototypes([PilotDomain]);
         await Pair.CreateTestMap();
         var quantum = SEntMan.System<QuantumServerSystem>();
         var cycle = SEntMan.System<FloatCycleSystem>();
@@ -68,7 +53,10 @@ public sealed class MudwaterLoanerStaleCastTest : GameTest
                 pod = SSpawnAtPosition("Netpod", station.Offset(Vector2.UnitX));
                 SEntMan.RemoveComponent<ApcPowerReceiverComponent>(server);
                 SEntMan.RemoveComponent<ApcPowerReceiverComponent>(pod);
+                // Explicit fixture funding only, as in the actual public Mudwater route test.
+                SComp<QuantumServerComponent>(server).Points = 1;
                 Assert.That(quantum.TryColdBoot(server, "MudwaterRiver"), Is.True);
+                Assert.That(SComp<QuantumServerComponent>(server).Points, Is.Zero);
                 var run = SComp<QuantumServerComponent>(server);
                 grid = run.DomainGridUid!.Value;
                 var rods = SEntMan.AllEntityQueryEnumerator<MudwaterLoanerRuntimeComponent, TransformComponent, MetaDataComponent>();

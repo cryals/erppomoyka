@@ -24,26 +24,11 @@ using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._Arcane.Fishing;
 
-/// <summary>Private direct-domain custody, no production catalogue registration or paid personal admission.</summary>
+/// <summary>Native original Mudwater domain custody; no personal admission.</summary>
 [TestOf(typeof(MudwaterLoanerCustodySystem))]
 public sealed class MudwaterLoanerCustodyTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true, Fresh = true, Destructive = true, ServerSeed = 47301 };
-
-    // Same exact fixture registration as MudwaterLoanerCircularPilotTest.
-    private const string PilotDomain = """
-- type: bitrunningVirtualDomain
-  id: MudwaterRiver
-  name: bitrunning-domain-mudwater-river-name
-  description: bitrunning-domain-mudwater-river-desc
-  difficulty: Peaceful
-  isFishing: true
-  cost: 0
-  hiddenUntilScanned: false
-  mapPath: /Maps/_Arcane/Bitrun/fishing/mudwater-river.yml
-  objectiveType: CatchFish
-  objectiveTarget: 5
-""";
 
     [Test]
     public Task StopDomainWhileActiveAvatarHoldsAndPacksOriginalsReturnsBodyAndDeletesBoth()
@@ -55,7 +40,6 @@ public sealed class MudwaterLoanerCustodyTest : GameTest
 
     private async Task Exercise(bool nativeTransportProbe)
     {
-        await Pair.LoadPrototypes([PilotDomain]);
         await Pair.CreateTestMap();
         var quantum = SEntMan.System<QuantumServerSystem>();
         var minds = SEntMan.System<SharedMindSystem>();
@@ -82,7 +66,10 @@ public sealed class MudwaterLoanerCustodyTest : GameTest
                 pod = SSpawnAtPosition("Netpod", station.Offset(Vector2.UnitX));
                 SEntMan.RemoveComponent<ApcPowerReceiverComponent>(server);
                 SEntMan.RemoveComponent<ApcPowerReceiverComponent>(pod);
+                // Explicit fixture funding only, as in the actual public Mudwater route test.
+                SComp<QuantumServerComponent>(server).Points = 1;
                 Assert.That(quantum.TryColdBoot(server, "MudwaterRiver"), Is.True);
+                Assert.That(SComp<QuantumServerComponent>(server).Points, Is.Zero);
                 var run = SComp<QuantumServerComponent>(server);
                 map = run.DomainMapUid!.Value;
                 grid = run.DomainGridUid!.Value;
