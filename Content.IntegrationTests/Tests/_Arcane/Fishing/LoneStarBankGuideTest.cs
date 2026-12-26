@@ -182,7 +182,8 @@ public sealed class LoneStarBankGuideTest : GameTest
                             .Where(node => node.IsPlainText).Select(node => node.Value.StringValue));
                         Assert.That(mudwaterText, Does.Contain(ru ? "две базовые прокатные удочки" : "Two basic loaner rods"));
                         Assert.That(mudwaterText, Does.Contain(ru ? "отдельная наживка для них не нужна" : "no separate bait is required"));
-                        Assert.That(mudwaterText, Does.Contain(ru ? "система ветра, дождя и смены дня и ночи пока не активна" : "regional wind, rain and day/night cycle are not active"));
+                        Assert.That(mudwaterText, Does.Contain(ru ? "Работают смена дня и ночи, штиль, ветер и дождь" : "The regional day and night, calm, wind and rain are active"));
+                        Assert.That(mudwaterText, Does.Contain(ru ? "Состав улова не меняется" : "without changing which species can be caught"));
                         Assert.That(mudwaterText, Does.Not.Contain(ru ? "шесть порций хлебной наживки" : "six bread bait portions"));
                         using var mudFile = resources.ContentFileReadText(docs.ResolveDocumentPath(prototypes.Index(mudwaterGuideId).Text));
                         var regionalLists = mudFile.ReadToEnd().Split('\n').Select(raw => raw.Trim())

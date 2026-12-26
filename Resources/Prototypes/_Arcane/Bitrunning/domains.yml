@@ -46,6 +46,7 @@
   description: bitrunning-domain-mudwater-river-desc
   difficulty: Peaceful
   isFishing: true
+  fishingEnvironmentProfile: MudwaterRiver
   cost: 1
   requiredScannerTier: 1
   serverRewardPoints: 1

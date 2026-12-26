@@ -20,6 +20,7 @@ public sealed class FishingWeatherRuntimeTest : GameTest
 {
     private static readonly ProtoId<FishingWeatherPrototype> Texas = "LoneStarLake";
     private static readonly ProtoId<FishingWeatherPrototype> Czech = "LesniVilaFishery";
+    private static readonly ProtoId<FishingWeatherPrototype> Missouri = "MudwaterRiver";
     private static readonly ProtoId<FishingWeatherPrototype> Unknown = "UnknownFishingWaterway";
 
     public override PoolSettings PoolSettings => new()
@@ -49,9 +50,12 @@ public sealed class FishingWeatherRuntimeTest : GameTest
             var profiles = SProtoMan.EnumeratePrototypes<FishingWeatherPrototype>()
                 .Where(p => p.ID != "TestFishingEnvironmentClockProfile").ToArray();
             Assert.That(profiles, Has.Length.EqualTo(26));
-            Assert.That(profiles.Where(p => !p.Draft).Select(p => p.ID), Is.EquivalentTo(new[] { Texas.Id, Czech.Id }));
+            Assert.That(profiles.Where(p => !p.Draft).Select(p => p.ID), Is.EquivalentTo(new[] { Texas.Id, Czech.Id, Missouri.Id }));
             Assert.That(SProtoMan.Index(Texas).CycleMinutes, Is.EqualTo(36));
             Assert.That(SProtoMan.Index(Czech).CycleMinutes, Is.EqualTo(49));
+            Assert.That(SProtoMan.Index(Missouri).CycleMinutes, Is.EqualTo(39));
+            Assert.That(SProtoMan.Index<Content.Arcane.Shared.Bitrunning.Prototypes.BitrunningVirtualDomainPrototype>("MudwaterRiver")
+                .FishingEnvironmentProfile?.Id, Is.EqualTo(Missouri.Id));
             var world = CaptureWorld();
             foreach (var profile in profiles)
             {
@@ -62,6 +66,7 @@ public sealed class FishingWeatherRuntimeTest : GameTest
 
             AssertRejected(Unknown);
             var (offlineTexas, offlineCzech) = ReadForecasts();
+            var offlineMissouri = Read(Missouri);
             initialTime = offlineTexas.Current.LocalTime;
             AssertUnchanged(world);
             first = CreateServer();
@@ -77,6 +82,7 @@ public sealed class FishingWeatherRuntimeTest : GameTest
                 var (onlineTexas, onlineCzech) = ReadForecasts();
                 AssertEqual(onlineTexas, offlineTexas);
                 AssertEqual(onlineCzech, offlineCzech);
+                AssertEqual(Read(Missouri), offlineMissouri);
                 AssertUnchanged(activeWorld);
             }
             finally
