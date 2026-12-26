@@ -110,13 +110,15 @@ public sealed partial class FloatCycleSystem : EntitySystem
                 EndUntrackedCast(rod, args.Lure, args.Actor);
                 return;
             }
-            var fitted = MetaData(rod.Owner).EntityPrototype?.ID == LoneStarLoanerRuntimeComponent.FittedPrototype;
+            var prototype = MetaData(rod.Owner).EntityPrototype?.ID;
+            var revalidateLoaner = prototype == LoneStarLoanerRuntimeComponent.FittedPrototype ||
+                                   prototype == MudwaterLoanerRuntimeComponent.Prototype;
             Abort(old);
 
             // Retiring the previous session can synchronously restore its old action
-            // and run native action/container callbacks. A fitted loaner may not
-            // inherit a stale actor, map, active hand or physical plan from before that.
-            if (fitted &&
+            // and run native action/container callbacks. Fitted Texas and Missouri
+            // originals cannot inherit a stale actor, map, active hand or physical plan.
+            if (revalidateLoaner &&
                 (!TryPlanCast(rod, args.Actor, args.Target, out var revalidated) ||
                  !ReferenceEquals(plan.Player, revalidated.Player) || revalidated != plan))
             {
