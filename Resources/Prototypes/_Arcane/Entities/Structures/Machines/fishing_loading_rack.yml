@@ -1,7 +1,6 @@
 - type: entity
   parent: BaseMachine
   id: ArcaneFishingTackleLoadingRack
-  categories: [HideSpawnMenu]
   name: fishing tackle loading rack
   description: An open station rack for storing assembled rods, tackle and prepared bait. Links to the fishing workbench.
   components:

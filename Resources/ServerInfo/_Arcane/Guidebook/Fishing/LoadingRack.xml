@@ -5,7 +5,7 @@
 
 ## Construct the station devices
 
-Print the fishing tackle bench machine board in a Service TechFab or circuit imprinter connected to a station research server. The starting Cafeteria Equipment technology unlocks it. The board costs 1 steel sheet and 5 glass sheets (100 Steel, 500 Glass). Build an ordinary machine frame, add its wiring, insert the board, 1 matter bin and 1 servo, and finish with a screwdriver while the frame is unanchored. Anchor and power the completed bench.
+Print the fishing tackle bench machine board in a Service TechFab or circuit imprinter connected to a station research server. The starting Cafeteria Equipment technology unlocks it. The board costs 1 steel sheet and 5 glass sheets (100 Steel, 500 Glass). In the construction menu, choose the machine frame and build it with five steel sheets. Anchor the unfinished frame with a wrench, then add one cable. Insert the printed board, one basic matter bin and one basic servo, then finish the anchored frame with a screwdriver. Connect power to the completed bench. When engineering skills are enabled, these frame construction steps require level 1 Engineering Knowledge.
 
 Build the fishing tackle loading rack from 2 steel sheets in the construction menu.
 
@@ -22,6 +22,14 @@ Tab and Shift+Tab move keyboard focus; Enter activates a focused action. If stoc
 The tackle rack and the material silo are separate devices. On the same station grid, use a multitool to connect the workbench's Fishing depot request port to one rack's Fishing depot stock port. An additional rack link is ambiguous.
 
 The bench can take raw materials directly. If using a material silo, separately connect the bench through the silo window's Machines list. This link is for raw materials, not rods or tackle. Keep the bench anchored, powered and its maintenance panel closed.
+
+## Prepare dough bait
+
+Mix 15 units of flour and 10 units of water in a suitable solution container to make ordinary dough. Slice the dough with a kitchen knife into eight full slices.
+
+Hold one full, clean dough slice in your active hand. Right-click the anchored, powered fishing workbench on the registered station's main grid and select [bold]Prepare dough bait[/bold]. One slice is consumed; one prepared bait portion appears at your feet. Ordinary food, a partly eaten slice or a slice containing other reagents is refused.
+
+Pick up the portion and use it on the loading rack to store it. This is a physical station item; preparation does not grant a Bitrun admission receipt or enable fishing with a station rig in a virtual domain.
 
 ## Assemble or change a rod
 

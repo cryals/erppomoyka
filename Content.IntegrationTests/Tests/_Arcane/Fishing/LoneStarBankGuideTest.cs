@@ -110,6 +110,17 @@ public sealed class LoneStarBankGuideTest : GameTest
                         Assert.That(rackPage.OfType<GuidebookError>(), Is.Empty);
                         Assert.That(rackPage.OfType<Label>().Select(label => label.Text),
                             Does.Contain(ru ? "Хранилище рыболовных снастей" : "Fishing tackle stock"));
+                        Assert.That(rackPage.OfType<Label>().Select(label => label.Text),
+                            Does.Contain(ru ? "Приготовить наживку из теста" : "Prepare dough bait"));
+                        var rackText = string.Concat(rackPage.OfType<RichTextLabel>().SelectMany(label => label.Nodes)
+                            .Where(node => node.IsPlainText).Select(node => node.Value.StringValue));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "15 единиц муки и 10 единиц воды" : "15 units of flour and 10 units of water"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "Один кусочек расходуется; у ног появляется одна готовая порция наживки"
+                            : "One slice is consumed; one prepared bait portion appears at your feet"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "не выдаёт подтверждение допуска в Битран" : "does not grant a Bitrun admission receipt"));
                     }
 
                     var titles = page.OfType<Label>().Select(label => label.Text).ToArray();

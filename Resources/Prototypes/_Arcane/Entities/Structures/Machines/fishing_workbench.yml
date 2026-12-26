@@ -1,7 +1,6 @@
 - type: entity
   parent: [ BaseMachinePowered, ConstructibleMachine, BaseConstructibleMachineDestructible ]
   id: ArcaneFishingWorkbench
-  categories: [ HideSpawnMenu ]
   name: fishing tackle bench
   description: A powered workshop for fabricating fishing tackle.
   components:

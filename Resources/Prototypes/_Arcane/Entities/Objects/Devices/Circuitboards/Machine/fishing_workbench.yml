@@ -1,7 +1,6 @@
 - type: entity
   parent: [ BaseMachineCircuitboard ]
   id: ArcaneFishingWorkbenchBoard
-  categories: [ HideSpawnMenu ]
   name: fishing tackle bench machine board
   description: A printed circuit board for a fishing tackle bench.
   components:
