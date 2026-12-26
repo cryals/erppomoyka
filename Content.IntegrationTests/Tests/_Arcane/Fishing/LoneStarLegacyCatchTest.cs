@@ -77,20 +77,28 @@ public sealed class LoneStarLegacyCatchTest : GameTest
                 SEntMan.AddComponent<AvatarConnectionComponent>(fisher).Server = server;
                 run.ActiveConnections.Add(fisher);
 
-                // Reuse a rod actually supplied by the loaded domain; move it into
-                // pickup range for setup only, without modifying its components.
-                var rods = SEntMan.AllEntityQueryEnumerator<FishingRodComponent, TransformComponent, MetaDataComponent>();
-                while (rods.MoveNext(out var candidate, out _, out var xform, out var metadata))
+                // Texas now provides only the scoped loaner. Deliberately test the
+                // unchanged real base rod against its exact public water as a
+                // compatibility fixture. Breeze Bay still supplies its own stock rod.
+                if (domain == "LoneStarLake")
                 {
-                    if (xform.GridUid != grid || metadata.EntityPrototype?.ID != "FishingRod")
-                        continue;
-
-                    rod = candidate;
-                    break;
+                    rod = SSpawnAtPosition("FishingRod", origin);
                 }
+                else
+                {
+                    var rods = SEntMan.AllEntityQueryEnumerator<FishingRodComponent, TransformComponent, MetaDataComponent>();
+                    while (rods.MoveNext(out var candidate, out _, out var xform, out var metadata))
+                    {
+                        if (xform.GridUid != grid || metadata.EntityPrototype?.ID != "FishingRod")
+                            continue;
 
-                Assert.That(rod, Is.Not.EqualTo(default(EntityUid)), "The domain should supply an ordinary rod.");
-                SEntMan.System<SharedTransformSystem>().SetCoordinates(rod, origin);
+                        rod = candidate;
+                        break;
+                    }
+
+                    Assert.That(rod, Is.Not.EqualTo(default(EntityUid)), "Breeze Bay should still supply an ordinary rod.");
+                    SEntMan.System<SharedTransformSystem>().SetCoordinates(rod, origin);
+                }
                 Assert.That(hands.TryPickup(fisher, rod, animate: false), Is.True);
                 Assert.That(SComp<FishingRodComponent>(rod).ExternalCycle, Is.False);
                 Assert.That(zones.TryGetZone(fisher, out _), Is.False, "The fixture starts on the bank, not in fishing water.");

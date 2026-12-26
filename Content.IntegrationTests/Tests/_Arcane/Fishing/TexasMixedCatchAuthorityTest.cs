@@ -858,16 +858,9 @@ public sealed class TexasMixedCatchAuthorityTest : GameTest
             ctx.Rod = SSpawnAtPosition("ArcaneFishingRig", origin);
         else
         {
-            var rods = SEntMan.AllEntityQueryEnumerator<FishingRodComponent, TransformComponent, MetaDataComponent>();
-            while (rods.MoveNext(out var candidate, out _, out var xform, out var metadata))
-            {
-                if (xform.GridUid != ctx.Grid || metadata.EntityPrototype?.ID != "FishingRod")
-                    continue;
-                ctx.Rod = candidate;
-                break;
-            }
-            Assert.That(ctx.Rod, Is.Not.EqualTo(default(EntityUid)), "Use an actual stock rod supplied by the grid.");
-            SEntMan.System<SharedTransformSystem>().SetCoordinates(ctx.Rod, origin);
+            // Lone Star now provides only scoped loaners. Exercise the unchanged public
+            // base rod on the intentionally substituted legacy test lane.
+            ctx.Rod = SSpawnAtPosition("FishingRod", origin);
         }
         Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(ctx.Actor, ctx.Rod, animate: false), Is.True);
     }

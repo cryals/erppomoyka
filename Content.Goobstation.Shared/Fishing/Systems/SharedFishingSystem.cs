@@ -295,24 +295,43 @@ public abstract partial class SharedFishingSystem : EntitySystem
         ThrowFishReward(fishId, Transform(lure).Coordinates, target);
     }
 
-    private void ThrowFishReward(EntProtoId fishId, EntityCoordinates position, EntityUid target)
+    private bool ThrowFishReward(EntProtoId fishId, EntityCoordinates position, EntityUid target,
+        bool verifyAuthoritative = false)
     {
         // Arcane-Edit-End
         var fish = PredictedSpawnAtPosition(fishId, position);
 
+        // The original predicted legacy path remains unchanged. Authoritative
+        // external/mixed awards must be a live physical fish on the original map.
+        bool LiveAward()
+        {
+            return !TerminatingOrDeleted(fish) && !EntityManager.IsQueuedForDeletion(fish) &&
+                   !TerminatingOrDeleted(target) && !EntityManager.IsQueuedForDeletion(target) &&
+                   HasComp<FishComponent>(fish) && HasComp<ItemComponent>(fish) &&
+                   MetaData(fish).EntityPrototype?.ID == fishId.Id && _transform.IsValid(position) &&
+                   _transform.GetMapCoordinates(fish).MapId == _transform.GetMapId(position) &&
+                   _transform.GetMapCoordinates(target).MapId == _transform.GetMapId(position);
+        }
+
+        if (verifyAuthoritative && !LiveAward())
+            return false;
+
         var ev = new FishCaughtEvent(fish, target);
         RaiseLocalEvent(fish, ref ev);
+        if (verifyAuthoritative && !LiveAward())
+            return false;
 
         // Throw da fish back to the player because it looks funny
         var direction = _transform.GetWorldPosition(target) - _transform.ToWorldPosition(position);
         if (direction == Vector2.Zero)
-            return;
+            return true;
 
         var length = direction.Length();
         var distance = Math.Clamp(length, 0.5f, 15f);
         direction *= distance / length;
 
         _throwing.TryThrow(fish, direction, 7f);
+        return !verifyAuthoritative || LiveAward();
     }
 
     /// <summary>

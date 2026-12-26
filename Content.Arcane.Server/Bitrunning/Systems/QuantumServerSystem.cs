@@ -5,6 +5,7 @@ using Content.Server.Mind;
 using Content.Server.Radio.EntitySystems;
 using Content.Server.Popups;
 using Content.Arcane.Server.Bitrunning.Components;
+using Content.Arcane.Server.Fishing;
 using Content.Arcane.Server.Fishing.Weather;
 using Content.Server.Actions;
 using Content.Server.Antag.Components;
@@ -25,6 +26,7 @@ using Content.Arcane.Shared.Bitrunning;
 using Content.Arcane.Shared.Bitrunning.Components;
 using Content.Arcane.Shared.Bitrunning.Prototypes;
 using Content.Arcane.Shared.Bitrunning.Systems;
+using Content.Goobstation.Shared.Fishing.Components;
 using Content.Medical.Common.Targeting;
 using Content.Shared.Chat;
 using Content.Shared.Damage;
@@ -230,6 +232,25 @@ public sealed partial class QuantumServerSystem : EntitySystem
         {
             _map.DeleteMap(mapId);
             return false;
+        }
+
+        // Issue runtime authority only to physical loaners loaded with the original
+        // grid, before an avatar can enter. A prototype spawned later has no such authority.
+        if (domainId == LoneStarLoanerRuntimeComponent.Domain)
+        {
+            var loaners = AllEntityQuery<FishingRodComponent, TransformComponent, MetaDataComponent>();
+            while (loaners.MoveNext(out var uid, out var rod, out var xform, out var metadata))
+            {
+                if (!rod.ExternalCycle || xform.MapUid != mapEntity ||
+                    xform.GridUid != grid.Value.Owner ||
+                    metadata.EntityPrototype?.ID != LoneStarLoanerRuntimeComponent.Prototype)
+                    continue;
+
+                var issued = EnsureComp<LoneStarLoanerRuntimeComponent>(uid);
+                issued.Server = serverUid;
+                issued.Map = mapEntity;
+                issued.Grid = grid.Value.Owner;
+            }
         }
 
         var objectiveType = PickObjectiveType(domain);

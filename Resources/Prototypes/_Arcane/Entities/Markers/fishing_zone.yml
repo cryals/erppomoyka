@@ -47,6 +47,7 @@
   - type: FishingWaterProfile
     region: fishing-water-region-texas
     sector: fishing-water-sector-brushy-cove
+    externalCycle: true
     rimColor: "#D59A42"
   - type: FishingSpot
     fishList: !type:NestedSelector
@@ -64,6 +65,7 @@
   - type: FishingWaterProfile
     region: fishing-water-region-texas
     sector: fishing-water-sector-earthen-dam
+    externalCycle: true
     rimColor: "#D59A42"
   - type: FishingSpot
     fishList: !type:NestedSelector

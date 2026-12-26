@@ -1782,7 +1782,7 @@ entities:
     - type: Transform
       parent: 1
       pos: 4.5,19.5
-- proto: FishingRod
+- proto: ArcaneLoneStarLoanerRod
   entities:
   - uid: 284
     components:

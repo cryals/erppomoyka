@@ -1,4 +1,6 @@
 using Content.Arcane.Server.Fishing.Weather;
+using Content.Arcane.Shared.Bitrunning;
+using Content.Arcane.Shared.Bitrunning.Components;
 using Content.Arcane.Shared.Fishing;
 using Content.Goobstation.Shared.Fishing.Components;
 using Content.Goobstation.Shared.Fishing.Events;
@@ -161,7 +163,15 @@ public sealed partial class FloatCycleSystem : EntitySystem
             return false;
         }
 
-        plan = new CastPlan(player, GetMind(actor), from.MapId, grid, MetaData(water.Owner).EntityPrototype!.ID,
+        var profile = MetaData(water.Owner).EntityPrototype!.ID;
+        // Exact production Texas water is enabled only for the original domain loaner.
+        // The separate modular rig/physical bait path is not being activated here.
+        var loaner = MetaData(rod.Owner).EntityPrototype?.ID == LoneStarLoanerRuntimeComponent.Prototype;
+        var publicTexas = profile is "ArcaneLoneStarCoveFishingWater" or "ArcaneLoneStarDamFishingWater";
+        if (loaner != publicTexas)
+            return false;
+
+        plan = new CastPlan(player, GetMind(actor), from.MapId, grid, profile,
             breakDistance, skill, gear);
         return true;
     }
@@ -205,8 +215,32 @@ public sealed partial class FloatCycleSystem : EntitySystem
             return false;
         }
 
+        if (MetaData(rod).EntityPrototype?.ID == LoneStarLoanerRuntimeComponent.Prototype &&
+            !CanUseLoneStarLoaner(actor, rod))
+        {
+            return false;
+        }
+
         player = owner.PlayerSession;
         return true;
+    }
+
+    private bool CanUseLoneStarLoaner(EntityUid actor, EntityUid rod)
+    {
+        if (!TryComp<LoneStarLoanerRuntimeComponent>(rod, out var issued) ||
+            !TryComp<AvatarConnectionComponent>(actor, out var connection) ||
+            connection.Disconnecting || connection.Server != issued.Server ||
+            !TryComp<QuantumServerComponent>(issued.Server, out var run) ||
+            run.State != BitrunningServerState.Running ||
+            run.CurrentDomain != LoneStarLoanerRuntimeComponent.Domain ||
+            run.DomainMapUid != issued.Map || run.DomainGridUid != issued.Grid ||
+            !run.ActiveConnections.Contains(actor))
+            return false;
+
+        var actorTransform = Transform(actor);
+        var rodTransform = Transform(rod);
+        return actorTransform.MapUid == issued.Map && actorTransform.GridUid == issued.Grid &&
+               rodTransform.MapUid == issued.Map && rodTransform.GridUid == issued.Grid;
     }
 
     private EntityUid? GetMind(EntityUid actor)
@@ -861,8 +895,8 @@ public sealed partial class FloatCycleSystem : EntitySystem
         }
         else
         {
-            PublishEnd(session, FloatOutcome.Landed);
-            _fishing.EndExternalFishing(session.Rod, session.Lure, session.Actor, session.Fish);
+            var awarded = _fishing.EndExternalFishing(session.Rod, session.Lure, session.Actor, session.Fish);
+            PublishEnd(session, awarded ? FloatOutcome.Landed : FloatOutcome.Cancelled);
         }
     }
 

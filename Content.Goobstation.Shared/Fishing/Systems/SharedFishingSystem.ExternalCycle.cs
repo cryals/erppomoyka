@@ -65,7 +65,7 @@ public abstract partial class SharedFishingSystem
 
         // Arcane-Edit-Start
         if (reward is { } outcome && position is { } at)
-            return AwardSelectedFishingCatch(outcome, at, actor, showJunkPopup: false);
+            return AwardSelectedFishingCatch(outcome, at, actor, showJunkPopup: false, verifyPhysicalFish: true);
         // Arcane-Edit-End
 
         return reward == null || position != null;

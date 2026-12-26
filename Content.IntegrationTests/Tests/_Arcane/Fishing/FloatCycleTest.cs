@@ -258,7 +258,7 @@ public sealed partial class FloatCycleTest : GameTest
                 Assert.That(SComp<FishingRodComponent>(_rod).BreakOnDistance, Is.EqualTo(8f));
 
                 Cast(_target.Offset(new Vector2(0f, 1f)));
-                Assert.That(Cycle.GetState(_actor), Is.Null, "Ordinary Texas water does not opt in.");
+                Assert.That(Cycle.GetState(_actor), Is.Null, "Canonical Texas water rejects an unissued test rod outside the active public domain.");
                 Cast(TestMap!.GridCoords);
                 Assert.That(Cycle.GetState(_actor), Is.Null, "The target is on another map.");
                 Cast(_target);

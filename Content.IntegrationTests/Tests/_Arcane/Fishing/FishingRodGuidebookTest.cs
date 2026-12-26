@@ -94,7 +94,8 @@ public sealed class FishingRodGuidebookTest : GameTest
                 Assert.That(string.Concat(nodes.Where(node => node.IsPlainText).Select(node => node.Value.StringValue)),
                     Does.Contain(phrase));
                 Assert.That(nodes.Count(node => node.Name == "keybind" && !node.Closing &&
-                    node.Value.TryGetString(out var binding) && binding == "ActivateItemInHand"), Is.EqualTo(1));
+                    node.Value.TryGetString(out var binding) && binding == "ActivateItemInHand"),
+                    Is.EqualTo(id.Id == "ArcaneFishingBitrun" ? 2 : 1));
             }
         });
     }
