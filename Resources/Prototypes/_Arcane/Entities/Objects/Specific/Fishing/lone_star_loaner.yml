@@ -10,3 +10,41 @@
   - type: GuideHelp
     guides:
     - ArcaneFishingBitrun
+
+- type: entity
+  parent: ArcaneFishingRig
+  id: ArcaneLoneStarFittedLoanerRod
+  name: fitted loaner fishing rod
+  description: A fitted float rig for Lone Star Lake. Load a bait portion before casting.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/modular_rods_pilot.rsi
+    layers:
+    - state: wood_assembled
+  - type: Item
+    size: Normal
+    sprite: _Arcane/Objects/Specific/Fishing/InHand/wood.rsi
+  - type: ContainerContainer
+    containers:
+      fishing-body: !type:ContainerSlot
+      fishing-reel: !type:ContainerSlot
+      fishing-line: !type:ContainerSlot
+      fishing-terminal: !type:ContainerSlot
+      fishing-float: !type:ContainerSlot
+      fishing-accessory: !type:ContainerSlot
+      fishing-bait: !type:ContainerSlot
+  - type: ContainerFill
+    containers:
+      fishing-body:
+      - ArcaneFishingBodyWood
+      fishing-reel:
+      - ArcaneFishingTackleReelOpenSpin
+      fishing-line:
+      - ArcaneFishingTackleLineMono
+      fishing-terminal:
+      - ArcaneFishingTackleHookBarbed
+      fishing-float:
+      - ArcaneFishingTackleFloatPear
+  - type: GuideHelp
+    guides:
+    - ArcaneFishingBitrun

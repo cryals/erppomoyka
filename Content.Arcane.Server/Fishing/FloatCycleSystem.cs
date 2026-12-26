@@ -47,6 +47,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
     [Dependency] private FishingMapEnvironmentSystem _environment = default!;
     [Dependency] private SharedFishingSystem _fishing = default!;
     [Dependency] private FishingRigSystem _rigs = default!;
+    [Dependency] private LoneStarLoanerAuthoritySystem _loanerAuthority = default!;
     [Dependency] private SharedFishingWaterSystem _water = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
@@ -164,9 +165,9 @@ public sealed partial class FloatCycleSystem : EntitySystem
         }
 
         var profile = MetaData(water.Owner).EntityPrototype!.ID;
-        // Exact production Texas water is enabled only for the original domain loaner.
-        // The separate modular rig/physical bait path is not being activated here.
-        var loaner = MetaData(rod.Owner).EntityPrototype?.ID == LoneStarLoanerRuntimeComponent.Prototype;
+        // Public Texas water accepts only the two exact original domain loaner types.
+        // Ordinary station-owned modular rigs remain separately unauthorized here.
+        var loaner = LoneStarLoanerRuntimeComponent.IsLoanerPrototype(MetaData(rod.Owner).EntityPrototype?.ID);
         var publicTexas = profile is "ArcaneLoneStarCoveFishingWater" or "ArcaneLoneStarDamFishingWater";
         if (loaner != publicTexas)
             return false;
@@ -215,32 +216,19 @@ public sealed partial class FloatCycleSystem : EntitySystem
             return false;
         }
 
-        if (MetaData(rod).EntityPrototype?.ID == LoneStarLoanerRuntimeComponent.Prototype &&
-            !CanUseLoneStarLoaner(actor, rod))
-        {
+        if (TerminatingOrDeleted(actor) || TerminatingOrDeleted(rod))
             return false;
-        }
+
+        // CanInteract above raises local events. Recheck the actual active hand and
+        // attached authority before accepting either original domain loaner.
+        if (LoneStarLoanerRuntimeComponent.IsLoanerPrototype(MetaData(rod).EntityPrototype?.ID) &&
+            (!_loanerAuthority.CanUse(actor, rod) ||
+             !_hands.TryGetActiveItem(actor, out var currentActive) || currentActive != rod ||
+             !TryComp<ActorComponent>(actor, out var currentOwner) || !ReferenceEquals(owner, currentOwner)))
+            return false;
 
         player = owner.PlayerSession;
         return true;
-    }
-
-    private bool CanUseLoneStarLoaner(EntityUid actor, EntityUid rod)
-    {
-        if (!TryComp<LoneStarLoanerRuntimeComponent>(rod, out var issued) ||
-            !TryComp<AvatarConnectionComponent>(actor, out var connection) ||
-            connection.Disconnecting || connection.Server != issued.Server ||
-            !TryComp<QuantumServerComponent>(issued.Server, out var run) ||
-            run.State != BitrunningServerState.Running ||
-            run.CurrentDomain != LoneStarLoanerRuntimeComponent.Domain ||
-            run.DomainMapUid != issued.Map || run.DomainGridUid != issued.Grid ||
-            !run.ActiveConnections.Contains(actor))
-            return false;
-
-        var actorTransform = Transform(actor);
-        var rodTransform = Transform(rod);
-        return actorTransform.MapUid == issued.Map && actorTransform.GridUid == issued.Grid &&
-               rodTransform.MapUid == issued.Map && rodTransform.GridUid == issued.Grid;
     }
 
     private EntityUid? GetMind(EntityUid actor)

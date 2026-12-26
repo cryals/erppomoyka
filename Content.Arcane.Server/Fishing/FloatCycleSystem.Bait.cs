@@ -29,7 +29,8 @@ public sealed partial class FloatCycleSystem
     {
         bait = null;
         if (!HasComp<FishingBaitSlotComponent>(rig))
-            return true;
+            return !TerminatingOrDeleted(rig) && !EntityManager.IsQueuedForDeletion(rig) &&
+                   MetaData(rig).EntityPrototype?.ID != LoneStarLoanerRuntimeComponent.FittedPrototype;
 
         if (plan.Gear is not { } gear || !_baitSlots.TryCaptureUsable(rig, out var current) ||
             current.Terminal != gear.Terminal)

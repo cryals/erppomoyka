@@ -11,11 +11,23 @@ The Fishing list in the quantum console shows peaceful fishing destinations. It 
 
 ## Lone Star Lake
 
-Basic loaner rods are already available at the lake; they stay in this domain. Take one and cast into the brushy cove by the wooden dock or the deeper water by the earthen dam. Aim at the water, not the boards of the pier.
+Six basic loaner rods are available around the lake; the cabin also has one fitted loaner fishing rod. All are owned by this domain. Take one and cast into the brushy cove by the wooden dock or the deeper water by the earthen dam. Aim at the water, not the boards of the pier.
+
+The basic loaners use the basic rig model. The fitted loaner uses its original physical blank, reel, line, hook and float; it measures tackle tension and requires prepared bait.
+
+## Bait for the fitted loaner
+
+The cabin crate has a shared finite stock: six bread bait portions and six dough bait portions. It does not refill during the run. Ordinary food is not the prepared bait.
+
+Hold the fitted loaner in one hand and one of these issued bait portions in the other. Right-click the fitted loaner and select [bold]Put bait on hook[/bold]. Keep the rod in your active hand for casting. When not fishing, you can select [bold]Remove bait from hook[/bold] with a free hand.
+
+Recalling the line before a bite keeps the loaded portion. Each valid bite consumes one portion, even if you miss the strike or fail to land the fish. The fitted loaner, its original parts and cabin bait stay in this domain. This does not grant personal gear or bait admission, or activate station rigs in this or any other domain.
+
+## Catch fish
 
 Catch [bold]five fish in total[/bold] during this domain run. Fish caught by the participating avatars count toward the same objective. Picking up a fish already lying on the ground does not count.
 
-Use the loaner's cast action. Wait for the circular indicator to show a bite, then press [keybind="ActivateItemInHand"/] when the fish enters the moving sector. During the fight, scroll up to reel in and down to release line (or use the fishing control bindings). Keep the tension away from both extremes. When the fish is at the bank, use [keybind="ActivateItemInHand"/] again to land it. The loaner uses the basic rig model, not the measured modular tackle setup.
+Use the loaner's cast action. Wait for the circular indicator to show a bite, then press [keybind="ActivateItemInHand"/] when the fish enters the moving sector. During the fight, scroll up to reel in and down to release line (or use the fishing control bindings). Keep the tension away from both extremes. When the fish is at the bank, use [keybind="ActivateItemInHand"/] again to land it.
 
 Completing the objective awards the usual Bitrunning rewards during the current shift. The § shown next to a trip's cost comes from the shared quantum server balance, not from any player's personal Bitrunning points.
 

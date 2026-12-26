@@ -77,6 +77,10 @@ public sealed partial class QuantumServerSystem : EntitySystem
 {
     [Dependency] private BitrunningDomainSystem _domains = default!;
     [Dependency] private FishingMapEnvironmentSystem _fishingEnvironment = default!;
+    [Dependency] private LoneStarLoanerAuthoritySystem _loanerAuthority = default!;
+    [Dependency] private FishingBaitSlotSystem _fishingBaitSlots = default!;
+    [Dependency] private FishingLoanerBaitIssueSystem _loanerBaitIssue = default!;
+    [Dependency] private LoneStarFittedGearCustodySystem _loanerGearCustody = default!;
     [Dependency] private MapSystem _map = default!;
     [Dependency] private MapLoaderSystem _mapLoader = default!;
     [Dependency] private PopupSystem _popup = default!;
@@ -234,23 +238,14 @@ public sealed partial class QuantumServerSystem : EntitySystem
             return false;
         }
 
-        // Issue runtime authority only to physical loaners loaded with the original
-        // grid, before an avatar can enter. A prototype spawned later has no such authority.
-        if (domainId == LoneStarLoanerRuntimeComponent.Domain)
+        // Cold boot is the only issuer of original loaner authority and finite bait stock.
+        // Fail before server activation or deployment debit if native fill is incomplete.
+        if (domainId == LoneStarLoanerRuntimeComponent.Domain &&
+            (!TryIssueLoneStarLoaners(serverUid, mapEntity, grid.Value.Owner) ||
+             !_loanerBaitIssue.TryIssueForRun(serverUid, mapEntity, grid.Value.Owner)))
         {
-            var loaners = AllEntityQuery<FishingRodComponent, TransformComponent, MetaDataComponent>();
-            while (loaners.MoveNext(out var uid, out var rod, out var xform, out var metadata))
-            {
-                if (!rod.ExternalCycle || xform.MapUid != mapEntity ||
-                    xform.GridUid != grid.Value.Owner ||
-                    metadata.EntityPrototype?.ID != LoneStarLoanerRuntimeComponent.Prototype)
-                    continue;
-
-                var issued = EnsureComp<LoneStarLoanerRuntimeComponent>(uid);
-                issued.Server = serverUid;
-                issued.Map = mapEntity;
-                issued.Grid = grid.Value.Owner;
-            }
+            _map.DeleteMap(mapId);
+            return false;
         }
 
         var objectiveType = PickObjectiveType(domain);
@@ -292,6 +287,55 @@ public sealed partial class QuantumServerSystem : EntitySystem
         UpdateServerVisuals((serverUid, server));
         Dirty(serverUid, server);
         return true;
+    }
+
+    private bool TryIssueLoneStarLoaners(EntityUid server, EntityUid map, EntityUid grid)
+    {
+        var basic = 0;
+        var fitted = 0;
+        var loaners = AllEntityQuery<FishingRodComponent, TransformComponent, MetaDataComponent>();
+        while (loaners.MoveNext(out var uid, out var rod, out var xform, out var metadata))
+        {
+            if (xform.MapUid != map || xform.GridUid != grid ||
+                !LoneStarLoanerRuntimeComponent.IsLoanerPrototype(metadata.EntityPrototype?.ID))
+                continue;
+
+            if (!rod.ExternalCycle || xform.ParentUid != grid ||
+                TerminatingOrDeleted(uid) || EntityManager.IsQueuedForDeletion(uid) ||
+                HasComp<LoneStarLoanerRuntimeComponent>(uid))
+                return false;
+
+            FishingFloatRigSnapshot? gear = null;
+            FishingBaitSlotState? baitSlot = null;
+            if (metadata.EntityPrototype?.ID == LoneStarLoanerRuntimeComponent.FittedPrototype)
+            {
+                if (++fitted != 1 || !_loanerAuthority.TryCaptureFittedGear(uid, out var captured) ||
+                    !_fishingBaitSlots.TryEnableFittedLoaner(uid, out var marker) ||
+                    !_fishingBaitSlots.TryReadSlotState(uid, out var native) ||
+                    !ReferenceEquals(marker, native.OptIn) || native.Bait is not null ||
+                    native.Terminal != captured.Terminal)
+                    return false;
+
+                if (!_loanerGearCustody.TryBindFittedSet(server, map, grid, uid, captured))
+                    return false;
+
+                gear = captured;
+                baitSlot = native;
+            }
+            else
+            {
+                basic++;
+            }
+
+            var issued = EnsureComp<LoneStarLoanerRuntimeComponent>(uid);
+            issued.Server = server;
+            issued.Map = map;
+            issued.Grid = grid;
+            issued.IssuedGear = gear;
+            issued.IssuedBaitSlot = baitSlot;
+        }
+
+        return basic == 6 && fitted == 1;
     }
 
     private void InitializeFishingMap(EntityUid mapUid, MapId mapId, BitrunningFishingLighting lighting)

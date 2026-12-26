@@ -90,10 +90,12 @@ public sealed class LoneStarLoanerCustodyTest : GameTest
                         stock = storage.Contents.ContainedEntities.ToArray();
                     }
                     Assert.That(crate.IsValid(), Is.True);
-                    Assert.That(stock.Distinct().Count(), Is.EqualTo(6));
+                    Assert.That(stock.Distinct().Count(), Is.EqualTo(18));
                     Assert.That(stock.Select(uid => SComp<MetaDataComponent>(uid).EntityPrototype?.ID),
                         Is.EquivalentTo(new[] { "ClothingHeadFishCap", "ClothingHeadFishCap",
-                            "DrinkWaterBottleFull", "DrinkWaterBottleFull", "FoodBreadPlainSlice", "FoodBreadPlainSlice" }));
+                            "DrinkWaterBottleFull", "DrinkWaterBottleFull", "FoodBreadPlainSlice", "FoodBreadPlainSlice" }
+                            .Concat(Enumerable.Repeat("ArcaneFishingBaitBread", 6))
+                            .Concat(Enumerable.Repeat("ArcaneFishingBaitDough", 6))));
                     foreach (var item in stock)
                     {
                         Assert.That(SComp<TransformComponent>(item).ParentUid, Is.EqualTo(crate));

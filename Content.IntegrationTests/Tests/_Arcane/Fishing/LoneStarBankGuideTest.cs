@@ -92,6 +92,27 @@ public sealed class LoneStarBankGuideTest : GameTest
                         .ToDictionary(e => new ProtoId<GuideEntryPrototype>(e.ID), e => (GuideEntry) e);
                     using var window = new GuidebookWindow();
                     window.UpdateGuides(entries, [parent], selected: parent);
+                    window.HandleClick(parent.Id);
+                    Assert.That(window.Selected, Is.EqualTo(parent));
+                    var bitrunPage = Descendants(Descendants(window).Single(c => c.Name == "EntryContainer")).ToArray();
+                    Assert.That(bitrunPage.OfType<GuidebookError>(), Is.Empty);
+                    var bitrunRu = culture == "ru-RU";
+                    Assert.That(bitrunPage.OfType<Label>().Select(label => label.Text),
+                        Does.Contain(bitrunRu ? "Наживка для оснащённой удочки" : "Bait for the fitted loaner"));
+                    var bitrunText = string.Concat(bitrunPage.OfType<RichTextLabel>().SelectMany(label => label.Nodes)
+                        .Where(node => node.IsPlainText).Select(node => node.Value.StringValue));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu
+                        ? "шесть порций хлебной наживки и шесть порций наживки из теста"
+                        : "six bread bait portions and six dough bait portions"));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu ? "он не пополняется" : "does not refill during the run"));
+                    Assert.That(bitrunText, Does.Contain(loc.GetString("fishing-loaner-bait-load")));
+                    Assert.That(bitrunText, Does.Contain(loc.GetString("fishing-loaner-bait-unload")));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu
+                        ? "Каждая действительная поклёвка расходует одну порцию"
+                        : "Each valid bite consumes one portion"));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu
+                        ? "не выдаёт допуск для личных снастей или наживки"
+                        : "does not grant personal gear or bait admission"));
                     window.HandleClick("ArcaneFishingLoneStarBanks");
                     Assert.That(window.Selected, Is.EqualTo(child));
                     var article = Descendants(window).Single(c => c.Name == "EntryContainer");
