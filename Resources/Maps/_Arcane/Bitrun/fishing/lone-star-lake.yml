@@ -5,7 +5,7 @@ meta:
   forkId: ""
   forkVersion: ""
   time: 12/21/2026 16:23:39
-  entityCount: 483
+  entityCount: 489
 maps: []
 grids:
 - 1
@@ -2819,6 +2819,22 @@ entities:
     - type: Transform
       pos: 4.5,20.5
       parent: 1
+    - type: ContainerContainer
+      containers:
+        entity_storage: !type:Container
+          showEnts: False
+          occludes: True
+          ents:
+          - 499
+          - 500
+          - 501
+          - 502
+          - 503
+          - 504
+        paper_label: !type:ContainerSlot
+          showEnts: False
+          occludes: True
+          ent: null
 - proto: DebugAPCRecharging
   entities:
   - uid: 461
@@ -2906,4 +2922,52 @@ entities:
     - type: Transform
       parent: 1
       pos: 10.75,19.41
+- proto: ClothingHeadFishCap
+  entities:
+  - uid: 499
+    components:
+    - type: Transform
+      parent: 473
+    - type: Physics
+      canCollide: False
+    - type: InsideEntityStorage
+  - uid: 500
+    components:
+    - type: Transform
+      parent: 473
+    - type: Physics
+      canCollide: False
+    - type: InsideEntityStorage
+- proto: DrinkWaterBottleFull
+  entities:
+  - uid: 501
+    components:
+    - type: Transform
+      parent: 473
+    - type: Physics
+      canCollide: False
+    - type: InsideEntityStorage
+  - uid: 502
+    components:
+    - type: Transform
+      parent: 473
+    - type: Physics
+      canCollide: False
+    - type: InsideEntityStorage
+- proto: FoodBreadPlainSlice
+  entities:
+  - uid: 503
+    components:
+    - type: Transform
+      parent: 473
+    - type: Physics
+      canCollide: False
+    - type: InsideEntityStorage
+  - uid: 504
+    components:
+    - type: Transform
+      parent: 473
+    - type: Physics
+      canCollide: False
+    - type: InsideEntityStorage
 ...

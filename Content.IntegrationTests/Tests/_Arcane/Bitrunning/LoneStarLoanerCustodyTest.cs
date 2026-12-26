@@ -22,6 +22,7 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
 using Content.Shared.Mind;
 using Content.Shared.Storage;
+using Content.Shared.Storage.Components;
 using Content.Shared.Storage.EntitySystems;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
@@ -54,7 +55,8 @@ public sealed class LoneStarLoanerCustodyTest : GameTest
         var transform = SEntMan.System<SharedTransformSystem>();
         EntityUid server = default, pod = default, body = default, avatar = default;
         EntityUid domainMap = default, stationMap = default, held = default, packed = default, backpack = default;
-        EntityUid grid = default, divider = default;
+        EntityUid grid = default, divider = default, crate = default, cap = default;
+        EntityUid[] stock = [];
         NetEntity netAvatar = default;
         Entity<MindComponent>? created = null;
         EntityUid[] mapLoaners = [];
@@ -74,6 +76,32 @@ public sealed class LoneStarLoanerCustodyTest : GameTest
                 var run = SComp<QuantumServerComponent>(server);
                 domainMap = run.DomainMapUid!.Value;
                 grid = run.DomainGridUid!.Value;
+                if (walk)
+                {
+                    var crates = SEntMan.AllEntityQueryEnumerator<EntityStorageComponent, TransformComponent, MetaDataComponent>();
+                    while (crates.MoveNext(out var uid, out var storage, out var xform, out var metadata))
+                    {
+                        if (xform.GridUid != grid || metadata.EntityPrototype?.ID != "CrateWooden" ||
+                            xform.Coordinates.Position != new Vector2(4.5f, 20.5f))
+                            continue;
+                        Assert.That(crate.IsValid(), Is.False);
+                        crate = uid;
+                        Assert.That(storage.Open, Is.False);
+                        stock = storage.Contents.ContainedEntities.ToArray();
+                    }
+                    Assert.That(crate.IsValid(), Is.True);
+                    Assert.That(stock.Distinct().Count(), Is.EqualTo(6));
+                    Assert.That(stock.Select(uid => SComp<MetaDataComponent>(uid).EntityPrototype?.ID),
+                        Is.EquivalentTo(new[] { "ClothingHeadFishCap", "ClothingHeadFishCap",
+                            "DrinkWaterBottleFull", "DrinkWaterBottleFull", "FoodBreadPlainSlice", "FoodBreadPlainSlice" }));
+                    foreach (var item in stock)
+                    {
+                        Assert.That(SComp<TransformComponent>(item).ParentUid, Is.EqualTo(crate));
+                        Assert.That(SEntMan.HasComponent<InsideEntityStorageComponent>(item), Is.True);
+                        Assert.That(SComp<PhysicsComponent>(item).CanCollide, Is.False);
+                    }
+                    cap = stock.First(uid => SComp<MetaDataComponent>(uid).EntityPrototype?.ID == "ClothingHeadFishCap");
+                }
                 var mind = minds.CreateMind(ServerSession!.UserId, "Lone Star ordinary loaner custody");
                 created = mind;
                 SEntMan.System<SharedDeviceLinkSystem>().SaveLinks(null, server, pod,
@@ -126,6 +154,55 @@ public sealed class LoneStarLoanerCustodyTest : GameTest
                 try
                 {
                     await WalkAxis(20.5f, false);
+                    await Server.WaitAssertion(() =>
+                    {
+                        Assert.That(Vector2.Distance(SComp<TransformComponent>(avatar).Coordinates.Position,
+                            SComp<TransformComponent>(crate).Coordinates.Position), Is.LessThanOrEqualTo(1.3f));
+                        SEntMan.System<SharedInteractionSystem>().InteractionActivate(avatar, crate);
+                    });
+                    await Pair.RunTicksSync(3);
+                    await Server.WaitAssertion(() =>
+                    {
+                        Assert.That(SComp<EntityStorageComponent>(crate).Open, Is.True);
+                        Assert.That(SComp<EntityStorageComponent>(crate).Contents.ContainedEntities, Is.Empty);
+                        foreach (var item in stock)
+                        {
+                            Assert.That(SComp<TransformComponent>(item).ParentUid, Is.EqualTo(grid));
+                            Assert.That(SEntMan.HasComponent<InsideEntityStorageComponent>(item), Is.False);
+                        }
+                        Assert.That(hands.TryPickup(avatar, cap, animate: false), Is.True);
+                        SEntMan.System<SharedInteractionSystem>().InteractionActivate(avatar, crate);
+                    });
+                    await Pair.RunTicksSync(3);
+                    await Server.WaitAssertion(() =>
+                    {
+                        Assert.That(SComp<EntityStorageComponent>(crate).Open, Is.False);
+                        Assert.That(SComp<EntityStorageComponent>(crate).Contents.ContainedEntities, Is.EquivalentTo(stock.Where(item => item != cap)));
+                        Assert.That(SComp<TransformComponent>(cap).ParentUid, Is.EqualTo(avatar));
+                        SEntMan.System<SharedInteractionSystem>().InteractionActivate(avatar, crate);
+                    });
+                    await Pair.RunTicksSync(3);
+                    await Server.WaitAssertion(() =>
+                    {
+                        Assert.That(SComp<EntityStorageComponent>(crate).Open, Is.True);
+                        Assert.That(SComp<EntityStorageComponent>(crate).Contents.ContainedEntities, Is.Empty);
+                        foreach (var item in stock.Where(item => item != cap))
+                        {
+                            Assert.That(SComp<TransformComponent>(item).ParentUid, Is.EqualTo(grid));
+                            Assert.That(SEntMan.HasComponent<InsideEntityStorageComponent>(item), Is.False);
+                        }
+                        Assert.That(SComp<TransformComponent>(cap).ParentUid, Is.EqualTo(avatar));
+                        SEntMan.System<SharedInteractionSystem>().InteractionActivate(avatar, crate);
+                    });
+                    await Pair.RunTicksSync(3);
+                    await Server.WaitAssertion(() =>
+                    {
+                        Assert.That(SComp<EntityStorageComponent>(crate).Open, Is.False);
+                        Assert.That(SComp<EntityStorageComponent>(crate).Contents.ContainedEntities, Is.EquivalentTo(stock.Where(item => item != cap)));
+                        Assert.That(hands.TryDrop(avatar, cap), Is.True);
+                        Assert.That(SComp<TransformComponent>(cap).ParentUid, Is.EqualTo(grid));
+                    });
+
                     await WalkAxis(7.5f, true);
                     await Server.WaitAssertion(() =>
                     {
@@ -231,6 +308,18 @@ public sealed class LoneStarLoanerCustodyTest : GameTest
                 Assert.That(containers.GetContainer(backpack, StorageComponent.ContainerId).ContainedEntities, Does.Contain(packed));
                 Assert.That(LoanersOnMap(domainMap), Is.EquivalentTo(mapLoaners), "Neither held nor nested rod moved or duplicated.");
                 Assert.That(LoanersOnMap(stationMap), Is.Empty, "No station loaner exists, even inside the returned body.");
+                if (walk)
+                {
+                    Assert.That(SComp<EntityStorageComponent>(crate).Open, Is.False);
+                    Assert.That(SComp<EntityStorageComponent>(crate).Contents.ContainedEntities,
+                        Is.EquivalentTo(stock.Where(item => item != cap)));
+                    Assert.That(SComp<TransformComponent>(cap).ParentUid, Is.EqualTo(grid));
+                    foreach (var item in stock)
+                    {
+                        Assert.That(SEntMan.Deleted(item), Is.False);
+                        Assert.That(SComp<TransformComponent>(item).MapUid, Is.EqualTo(domainMap));
+                    }
+                }
                 Assert.That(quantum.StopDomain((server, run), immediate: true), Is.True);
             });
             await Pair.RunTicksSync(2);
@@ -238,6 +327,8 @@ public sealed class LoneStarLoanerCustodyTest : GameTest
             {
                 Assert.That(SEntMan.Deleted(domainMap), Is.True);
                 Assert.That(mapLoaners.All(rod => SEntMan.Deleted(rod)), Is.True);
+                if (walk)
+                    Assert.That(stock.All(item => SEntMan.Deleted(item)), Is.True);
                 Assert.That(LoanersOnMap(stationMap), Is.Empty);
                 Assert.That(ServerSession!.AttachedEntity, Is.EqualTo(body));
             });
