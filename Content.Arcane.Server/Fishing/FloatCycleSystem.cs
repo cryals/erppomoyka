@@ -110,7 +110,19 @@ public sealed partial class FloatCycleSystem : EntitySystem
                 EndUntrackedCast(rod, args.Lure, args.Actor);
                 return;
             }
+            var fitted = MetaData(rod.Owner).EntityPrototype?.ID == LoneStarLoanerRuntimeComponent.FittedPrototype;
             Abort(old);
+
+            // Retiring the previous session can synchronously restore its old action
+            // and run native action/container callbacks. A fitted loaner may not
+            // inherit a stale actor, map, active hand or physical plan from before that.
+            if (fitted &&
+                (!TryPlanCast(rod, args.Actor, args.Target, out var revalidated) ||
+                 !ReferenceEquals(plan.Player, revalidated.Player) || revalidated != plan))
+            {
+                EndUntrackedCast(rod, args.Lure, args.Actor);
+                return;
+            }
         }
 
         // Capture the physical portion only after the real lure is assigned and old callbacks have returned.

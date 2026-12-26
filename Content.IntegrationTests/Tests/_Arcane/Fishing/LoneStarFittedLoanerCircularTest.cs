@@ -13,6 +13,7 @@ using Content.Goobstation.Shared.Fishing.Components;
 using Content.Goobstation.Shared.Fishing.Events;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Power.Components;
+using Content.Shared.Actions;
 using Content.Shared.DeviceLinking;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Item;
@@ -49,6 +50,15 @@ public sealed class LoneStarFittedLoanerCircularTest : GameTest
     [TestCase("ArcaneLoneStarDamFishingWater", 28.5f, 13.5f, 24.5f, "ArcaneFishingBaitDough")]
     public async Task OriginalMeasuredLoanerConsumesOneActualBaitAndLandsOneFish(
         string expectedWater, float originX, float originY, float aimX, string baitPrototype)
+        => await Exercise(expectedWater, originX, originY, aimX, baitPrototype, stalePreviousAbort: false);
+
+    [Test]
+    public async Task PreviousLoanerAbortNativeActionCallbackCannotStartStaleFittedCast()
+        => await Exercise("ArcaneLoneStarCoveFishingWater", 7.5f, 11.5f, 11.5f,
+            "ArcaneFishingBaitBread", stalePreviousAbort: true);
+
+    private async Task Exercise(string expectedWater, float originX, float originY, float aimX,
+        string baitPrototype, bool stalePreviousAbort)
     {
         await Pair.CreateTestMap();
         var quantum = SEntMan.System<QuantumServerSystem>();
@@ -226,6 +236,66 @@ public sealed class LoneStarFittedLoanerCircularTest : GameTest
                 transform.SetCoordinates(actor, origin);
                 baseline = FishOnMap(grid);
             });
+
+            if (stalePreviousAbort)
+            {
+                EntityUid oldRod = default, oldLure = default, rejectedLure = default;
+                await Server.WaitAssertion(() =>
+                {
+                    // Both original loaners are from this real deployed map. Load the
+                    // fitted rod beforehand, then take a basic rod from its actual cabin position.
+                    transform.SetCoordinates(actor, new EntityCoordinates(grid, new Vector2(7.5f, 20.5f)));
+                    oldRod = basics.Single(x => SComp<TransformComponent>(x).Coordinates.Position ==
+                        new Vector2(7.36f, 21.58f));
+                    Assert.That(interaction.InRangeUnobstructed(actor, oldRod), Is.True);
+                    Assert.That(hands.TryPickupAnyHand(actor, oldRod, animate: false), Is.True);
+                    Activate(oldRod);
+                    transform.SetCoordinates(actor, origin);
+                    Cast(oldRod);
+                    var oldFishing = SComp<FishingRodComponent>(oldRod);
+                    oldLure = oldFishing.FishingLure!.Value;
+                    Assert.That(cycle.GetState(actor)?.Phase, Is.EqualTo(FloatPhase.Cast));
+                    Assert.That(hands.IsHolding(actor, oldRod, out var oldHand), Is.True);
+                    Activate(rod);
+                    // The prior basic session is not physical-bait-reserved. It can remain
+                    // until the next native update; start the replacement in this same tick.
+                    Assert.That(cycle.GetState(actor)?.Phase, Is.EqualTo(FloatPhase.Cast));
+                    Assert.That(oldFishing.FishingLure, Is.EqualTo(oldLure));
+                    // Remove the retired throw action normally, so old Abort must restore
+                    // it through the real ActionContainerSystem and emit ActionAddedEvent.
+                    Assert.That(oldFishing.ThrowLureActionEntity, Is.Not.Null);
+                    SEntMan.DeleteEntity(oldFishing.ThrowLureActionEntity!.Value);
+                    var probe = SEntMan.EnsureComponent<FittedPreviousAbortProbeComponent>(oldRod);
+                    probe.Actor = actor;
+                    probe.FittedRod = rod;
+                    probe.OldHand = oldHand;
+                    probe.Armed = true;
+                    CheckUnspent();
+                    // No synthetic cast-start or hand event: actual native throw starts the lure.
+                    Cast(rod);
+                    Assert.That(probe.Fired, Is.EqualTo(1));
+                    Assert.That(probe.ChangedHand, Is.True);
+                    Assert.That(probe.CandidateLure, Is.Not.Null);
+                    rejectedLure = probe.CandidateLure!.Value;
+                    Assert.That(hands.TryGetActiveItem(actor, out var active) && active == oldRod, Is.True);
+                    Assert.That(cycle.GetState(actor), Is.Null,
+                        "A stale replacement must be rejected synchronously, not only on a later update.");
+                    Assert.That(oldFishing.FishingLure, Is.Null);
+                    Assert.That(SComp<FishingRodComponent>(rod).FishingLure, Is.Null);
+                    CheckUnspent();
+                    Assert.That(FishOnMap(grid), Is.EquivalentTo(baseline));
+                    Assert.That(run!.ObjectivePoints, Is.Zero);
+                });
+                await Pair.RunTicksSync(3);
+                await Server.WaitAssertion(() =>
+                {
+                    Assert.That(SEntMan.Deleted(oldLure), Is.True);
+                    Assert.That(SEntMan.Deleted(rejectedLure), Is.True);
+                    Assert.That(cycle.GetState(actor), Is.Null);
+                    CheckUnspent();
+                });
+                return;
+            }
 
             // Actual native wheel routing must change camera before a lure exists, then lock
             // during the measured fight even with fishing-wheel direction control disabled.
@@ -574,4 +644,40 @@ public sealed class LoneStarFittedLoanerCircularTest : GameTest
         ],
         _ => throw new ArgumentOutOfRangeException(nameof(zone)),
     };
+}
+
+
+// Test-only probe: the real old rod action-container insertion restores a throw action
+// while Abort is on the stack. It changes the native active hand once.
+[RegisterComponent]
+public sealed partial class FittedPreviousAbortProbeComponent : Component
+{
+    public EntityUid Actor;
+    public EntityUid FittedRod;
+    public string? OldHand;
+    public bool Armed;
+    public int Fired;
+    public bool ChangedHand;
+    public EntityUid? CandidateLure;
+}
+
+public sealed partial class FittedPreviousAbortProbeSystem : EntitySystem
+{
+    [Dependency] private SharedHandsSystem _hands = default!;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<FittedPreviousAbortProbeComponent, ActionAddedEvent>(OnActionRestored);
+    }
+
+    private void OnActionRestored(Entity<FittedPreviousAbortProbeComponent> probe, ref ActionAddedEvent args)
+    {
+        if (!probe.Comp.Armed)
+            return;
+        probe.Comp.Armed = false;
+        probe.Comp.Fired++;
+        probe.Comp.CandidateLure = Comp<FishingRodComponent>(probe.Comp.FittedRod).FishingLure;
+        probe.Comp.ChangedHand = _hands.TrySetActiveHand(probe.Comp.Actor, probe.Comp.OldHand);
+    }
 }
