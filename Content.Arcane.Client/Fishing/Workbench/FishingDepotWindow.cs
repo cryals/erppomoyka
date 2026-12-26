@@ -37,7 +37,7 @@ public sealed class FishingDepotWindow : FancyWindow
     private readonly RichTextLabel _current = new();
     private readonly RichTextLabel _currentStats = new();
     private readonly RichTextLabel _estimate = new() { MouseFilter = MouseFilterMode.Pass };
-    private readonly RichTextLabel _comparisonExplanation = new() { MouseFilter = MouseFilterMode.Ignore };
+    private readonly FishingDepotComparisonText _comparisonExplanation = new();
     private readonly FishingDepotBoardButton _comparisonInfo;
     private bool _comparisonInfoOpen;
     private bool _revealComparisonInfoAfterLayout;
@@ -412,6 +412,9 @@ public sealed class FishingDepotWindow : FancyWindow
         if (compact && _filtersDisclosure.Visible &&
             (focused == _search || focused == _compatible || focused == _sort))
             _filtersDisclosure.GrabKeyboardFocus();
+        else if (compact && (focused == _comparisonInfo || focused == _comparisonExplanation) &&
+                 !_comparisonInfo.VisibleInTree && _detailsDisclosure.VisibleInTree)
+            _detailsDisclosure.GrabKeyboardFocus();
         else if (!compact && (focused == _detailsDisclosure || focused == _filtersDisclosure))
             _refresh.GrabKeyboardFocus();
     }

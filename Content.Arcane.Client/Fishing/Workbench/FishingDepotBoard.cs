@@ -9,6 +9,97 @@ using Robust.Shared.Map;
 namespace Content.Arcane.Client.Fishing.Workbench;
 
 /// <summary>
+/// A read-only keyboard stop for the expanded comparison explanation. Pointer
+/// input bubbles to the existing inspector; the reader introduces no drag surface.
+/// </summary>
+internal sealed class FishingDepotComparisonText : RichTextLabel
+{
+    private static readonly Color FocusInk = Color.FromHex("#E6C58E");
+
+    public FishingDepotComparisonText()
+    {
+        // Robust's native _doGuiInput also skips Ignore controls for keyboard
+        // events. Pass receives focused keys while allowing pointer input to bubble.
+        MouseFilter = MouseFilterMode.Pass;
+        CanKeyboardFocus = true;
+        KeyboardFocusOnClick = false;
+        // Room for an outline outside the actual glyph rectangle.
+        Margin = new Thickness(2);
+    }
+
+    protected override void KeyboardFocusEntered()
+    {
+        base.KeyboardFocusEntered();
+        if (FindScroll() is not { } scroll)
+            return;
+
+        var top = GlobalPosition.Y - scroll.GlobalPosition.Y;
+        var bottom = top + Height;
+        // A long paragraph begins at its first readable line, not at its bottom.
+        if (Height > scroll.Height || top < 0)
+            Move(scroll, top);
+        else if (bottom > scroll.Height)
+            Move(scroll, bottom - scroll.Height);
+    }
+
+    protected override void KeyBindDown(GUIBoundKeyEventArgs args)
+    {
+        if (HasKeyboardFocus())
+        {
+            if (FishingDepotBoardButton.IsTabNavigation(args.Function) &&
+                FishingDepotBoardButton.StepFocus(this, FishingDepotBoardButton.IsPreviousTab(args.Function)))
+            {
+                args.Handle();
+                return;
+            }
+
+            if (args.Function == EngineKeyFunctions.TextCursorUp ||
+                args.Function == EngineKeyFunctions.TextCursorDown)
+            {
+                if (FindScroll() is { } scroll)
+                {
+                    var top = GlobalPosition.Y - scroll.GlobalPosition.Y;
+                    var bottom = top + Height;
+                    // Scroll a line at a time, keeping this read-only paragraph in
+                    // view. Do not send focus to another button or move the draft.
+                    var step = Math.Min(30f, Math.Max(1f, scroll.Height - 8f));
+                    var delta = args.Function == EngineKeyFunctions.TextCursorUp
+                        ? Math.Max(-step, Math.Min(0f, top))
+                        : Math.Min(step, Math.Max(0f, bottom - scroll.Height));
+                    Move(scroll, delta);
+                }
+
+                args.Handle();
+                return;
+            }
+        }
+
+        base.KeyBindDown(args);
+    }
+
+    protected override void Draw(DrawingHandleScreen handle)
+    {
+        base.Draw(handle);
+        if (HasKeyboardFocus() && PixelSize.X > 0 && PixelSize.Y > 0)
+            handle.DrawRect(UIBox2.FromDimensions(new Vector2(-1), (Vector2) PixelSize + new Vector2(2)), FocusInk, false);
+    }
+
+    private ScrollContainer? FindScroll()
+    {
+        for (var parent = Parent; parent != null; parent = parent.Parent)
+            if (parent is ScrollContainer { VScrollEnabled: true } scroll && scroll.Height > 0)
+                return scroll;
+        return null;
+    }
+
+    private static void Move(ScrollContainer scroll, float delta)
+    {
+        if (delta != 0)
+            scroll.VScroll = scroll.VScrollTarget = Math.Max(0f, scroll.VScroll + delta);
+    }
+}
+
+/// <summary>
 /// Reserves the exact measured action footer before the catalogue receives any height.
 /// The normal vertical BoxContainer measures children in order, even stretch children.
 /// </summary>
@@ -1194,7 +1285,8 @@ internal sealed class FishingDepotBoardButton : Button
         {
             if (!control.VisibleInTree)
                 continue;
-            if (control is FishingDepotBoardButton { Disabled: false, CanKeyboardFocus: true } or LineEdit ||
+            if (control is FishingDepotBoardButton { Disabled: false, CanKeyboardFocus: true } or LineEdit or
+                FishingDepotComparisonText { CanKeyboardFocus: true } ||
                 control is TextureButton { Disabled: false, CanKeyboardFocus: true } header &&
                 (header.StyleClasses.Contains(FancyWindow.StyleClassWindowHelpButton) ||
                  header.StyleClasses.Contains(FancyWindow.StyleClassWindowCloseButton)))

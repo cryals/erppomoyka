@@ -22,6 +22,7 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Lathe;
 using Content.Shared.Verbs;
+using Robust.Client.Input;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Containers;
@@ -953,6 +954,222 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
     }
 
     [Test]
+    public async Task ActualReadyRefusesFullHandsThenRecoversSameRodFromUnpoweredBench()
+    {
+        Station station = null!;
+        Rig original = null!;
+        EntityUid rival = default, blocker1 = default, blocker2 = default, spare = default;
+        var rivalSession = await Server.AddDummySession();
+        ulong ticket = 0;
+        string? freedHand = null;
+        int[] materialsBefore = [];
+        var countBefore = 0;
+        try
+        {
+            await Server.WaitAssertion(() =>
+            {
+                station = SpawnStation(MapData.MapUid, MapData.MapId, MapData.Grid);
+                rival = SSpawnAtPosition("MobHuman", At(station.Grid, 1, 1));
+                Server.PlayerMan.SetAttachedEntity(rivalSession, rival);
+            });
+            await WaitForPower(station.Bench);
+            await Server.WaitAssertion(() =>
+            {
+                original = DepositOriginal(station, "full-hands-ready-original");
+                materialsBefore = LocalMaterials();
+                countBefore = CountProto(station.Map, "ArcaneFishingRig");
+            });
+
+            // Actual client Begin and Commit; StageAll retains the existing exact
+            // physical part fixture (the separate drag test covers the gestures).
+            await OpenActualAssembly(station);
+            Button row = null!;
+            await Client.WaitAssertion(() =>
+            {
+                row = GetControlFromField<BoxContainer>("_entries", GetWindow<FishingDepotWindow>())
+                    .Children.OfType<Button>().Single();
+                Assert.That(row.VisibleInTree && !row.Disabled, Is.True);
+            });
+            await ClickControl(row);
+            await WaitForDraft(station);
+            await Server.WaitAssertion(() => StageAll(station, original, alreadyBegun: true));
+            await Sync();
+            await ClickControl<FishingDepotWindow>("_commit");
+            await WaitForReady(station, original);
+            await Server.WaitAssertion(() =>
+            {
+                ticket = Depot.GetSnapshot(SPlayer, station.Bench).ReadyTicket;
+                Assert.That(ticket, Is.Not.Zero);
+
+                // Keep a separate physical stock item in the rack to prove that
+                // rejected recovery and then real pickup do not touch ordinary stock.
+                spare = SSpawnAtPosition("ArcaneFishingTackleLineMono", At(station.Grid, 0, 0));
+                Assert.That(HandSys.TryPickupAnyHand(SPlayer, spare, animate: false), Is.True);
+                Assert.That(Depot.TryDeposit(SPlayer, station.Rack, spare), Is.EqualTo(FishingDepotResult.Success));
+
+                blocker1 = SSpawnAtPosition("ArcaneFishingBodyWood", At(station.Grid, 0, 0));
+                blocker2 = SSpawnAtPosition("ArcaneFishingTackleLineMono", At(station.Grid, 0, 0));
+                Assert.That(HandSys.TryPickupAnyHand(SPlayer, blocker1, animate: false), Is.True);
+                Assert.That(HandSys.TryPickupAnyHand(SPlayer, blocker2, animate: false), Is.True);
+                Assert.That(HandSys.IsHolding(SPlayer, blocker1, out freedHand), Is.True);
+                Assert.That(HandSys.IsHolding(SPlayer, blocker2), Is.True);
+                Assert.That(HandSys.TryGetEmptyHand(SPlayer, out _), Is.False);
+                AssertPreservedReady();
+            });
+
+            await Sync();
+            await Client.WaitAssertion(() =>
+            {
+                var collect = GetControlFromField<Button>("_collect", GetWindow<FishingDepotWindow>());
+                Assert.That(collect.VisibleInTree && !collect.Disabled, Is.True);
+            });
+            await ClickControl<FishingDepotWindow>("_collect");
+            await Sync();
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                Assert.That(GetControlFromField<RichTextLabel>("_status", window).GetMessage(),
+                    Does.Contain(Loc.GetString("fishing-depot-no-hand")));
+                Assert.That(GetControlFromField<Button>("_collect", window).VisibleInTree, Is.True);
+            });
+            await Server.WaitAssertion(() =>
+            {
+                AssertPreservedReady();
+                Assert.That(Depot.GetSnapshot(SPlayer, station.Bench).ReadyTicket, Is.EqualTo(ticket));
+                Server.System<PowerReceiverSystem>().SetPowerDisabled(station.Bench, true);
+            });
+
+            var powered = true;
+            for (var i = 0; i < 40 && powered; i++)
+            {
+                await RunTicks(8);
+                await Server.WaitAssertion(() => powered = SComp<ApcPowerReceiverComponent>(station.Bench).Powered);
+            }
+            Assert.That(powered, Is.False, "Actual powered workbench must lose power before recovery.");
+            await Sync();
+            await Server.WaitAssertion(() =>
+            {
+                var snapshot = Depot.GetSnapshot(SPlayer, station.Bench);
+                Assert.That(snapshot.Status, Is.EqualTo(FishingDepotResult.Unavailable));
+                Assert.That(snapshot.ReadyOutput, Is.Null);
+                Assert.That(snapshot.ReadyTicket, Is.Zero);
+                Assert.That(snapshot.RecoverAtDepot, Is.True);
+                AssertPreservedReady();
+            });
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                Assert.That(GetControlFromField<Button>("_collect", window).VisibleInTree, Is.False);
+                Assert.That(GetControlFromField<RichTextLabel>("_status", window).GetMessage(),
+                    Does.Contain(Loc.GetString("fishing-depot-recover-origin")));
+            });
+
+            await Server.WaitAssertion(() =>
+            {
+                // Real world verb, not a second direct API that bypasses pickup.
+                var recovery = GetRecoveryVerbs(station.Rack, SPlayer).Single();
+                Server.System<SharedVerbSystem>().ExecuteVerb(recovery, SPlayer, station.Rack);
+                AssertPreservedReady();
+
+                // Free exactly one existing hand by the native drop path.
+                Assert.That(HandSys.TryDrop(SPlayer, blocker1), Is.True);
+                Assert.That(HandSys.TryGetEmptyHand(SPlayer, out var actualEmpty), Is.True);
+                Assert.That(actualEmpty, Is.EqualTo(freedHand));
+                Assert.That(HandSys.IsHolding(SPlayer, blocker2), Is.True);
+                Assert.That(SComp<ApcPowerReceiverComponent>(station.Bench).Powered, Is.False);
+
+                var retry = GetRecoveryVerbs(station.Rack, SPlayer).Single();
+                Server.System<SharedVerbSystem>().ExecuteVerb(retry, SPlayer, station.Rack);
+                Assert.That(HandSys.IsHolding(SPlayer, original.Item, out var deliveredHand), Is.True);
+                Assert.That(deliveredHand, Is.EqualTo(freedHand));
+                Assert.That(HandSys.IsHolding(SPlayer, blocker1), Is.False);
+                Assert.That(HandSys.IsHolding(SPlayer, blocker2), Is.True);
+                Assert.That(ReadyBin(station).ContainedEntities, Is.Empty);
+                Assert.That(Depot.TryGetReadyOutput(SPlayer, station.Rack, out _, out _), Is.False);
+                Assert.That(GetRecoveryVerbs(station.Rack, SPlayer), Is.Empty);
+                Assert.That(Depot.CollectReady(SPlayer, station.Rack, original.Item, ticket),
+                    Is.EqualTo(FishingDepotResult.Unavailable));
+                Assert.That(Depot.CollectReady(rival, station.Rack, original.Item, ticket),
+                    Is.EqualTo(FishingDepotResult.Unavailable));
+                AssertMountedOriginal(original);
+                AssertStockAndMaterials();
+
+                // Restore real power; the spent ticket must remain dead.
+                Server.System<PowerReceiverSystem>().SetPowerDisabled(station.Bench, false);
+            });
+
+            await WaitForPower(station.Bench);
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(Depot.GetSnapshot(SPlayer, station.Bench).ReadyTicket, Is.Zero);
+                Assert.That(Depot.CollectReady(SPlayer, station.Bench, original.Item, ticket),
+                    Is.EqualTo(FishingDepotResult.Unavailable));
+                Assert.That(HandSys.IsHolding(SPlayer, original.Item), Is.True);
+                AssertStockAndMaterials();
+            });
+        }
+        finally
+        {
+            await Server.WaitPost(() =>
+            {
+                if (station != null)
+                {
+                    SUiSys.CloseUi(station.Bench, Key, SPlayer);
+                    if (rival != default)
+                        SUiSys.CloseUi(station.Bench, Key, rival);
+                    if (!SEntMan.Deleted(station.Bench))
+                        Server.System<PowerReceiverSystem>().SetPowerDisabled(station.Bench, false);
+                }
+
+                foreach (var held in new[] { blocker1, blocker2, original?.Item ?? default })
+                {
+                    if (held != default && !SEntMan.Deleted(held) && HandSys.IsHolding(SPlayer, held))
+                        HandSys.TryDrop(SPlayer, held);
+                }
+                if (rivalSession.AttachedEntity == rival)
+                    Server.PlayerMan.SetAttachedEntity(rivalSession, null);
+            });
+        }
+
+        async Task Sync()
+        {
+            await RunTicks(20);
+            await Pair.RunUntilSynced();
+        }
+
+        int[] LocalMaterials()
+        {
+            var storage = Server.System<Content.Shared.Materials.SharedMaterialStorageSystem>();
+            return new[] { "Steel", "Plastic", "Wood" }
+                .Select(id => storage.GetMaterialAmount(station.Bench, id, localOnly: true)).ToArray();
+        }
+
+        void AssertStockAndMaterials()
+        {
+            Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.RodsContainer).ContainedEntities,
+                Is.Empty);
+            Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.StockContainer).ContainedEntities,
+                Is.EqualTo(new[] { spare }));
+            Assert.That(LocalMaterials(), Is.EqualTo(materialsBefore));
+            Assert.That(CountProto(station.Map, "ArcaneFishingRig"), Is.EqualTo(countBefore));
+        }
+
+        void AssertPreservedReady()
+        {
+            AssertReadyGraph(station, original, expectEmptyOrdinaryStock: false);
+            AssertStockAndMaterials();
+            Assert.That(HandSys.IsHolding(SPlayer, original.Item), Is.False);
+            Assert.That(HandSys.IsHolding(SPlayer, blocker1), Is.True);
+            Assert.That(HandSys.IsHolding(SPlayer, blocker2), Is.True);
+            Assert.That(HandSys.TryGetEmptyHand(SPlayer, out _), Is.False);
+            Assert.That(Depot.TryGetReadyOutput(SPlayer, station.Rack, out var item, out var liveTicket), Is.True);
+            Assert.That(item, Is.EqualTo(original.Item));
+            Assert.That(liveTicket, Is.EqualTo(ticket));
+            AssertNoForeignClaim(station, original, rival, ticket);
+        }
+    }
+
+    [Test]
     public async Task NativeMapSaveUnloadLoadRetainsOneSealedRigButNeverReissuesOwnerReceipt()
     {
         Station before = null!, after = null!;
@@ -1135,6 +1352,246 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
             Assert.That(HandSys.TryPickupAnyHand(SPlayer, uid, animate: false), Is.True);
             Assert.That(Depot.TryDeposit(SPlayer, station.Rack, uid), Is.EqualTo(FishingDepotResult.Success));
             Assert.That(HandSys.IsHolding(SPlayer, uid), Is.False);
+        }
+    }
+
+    [TestCase(1f, false)]
+    [TestCase(1.75f, true)]
+    public async Task WorkbenchComparisonReaderAllowsKeyboardToReachEntireRussianExplanation(float scale, bool compact)
+    {
+        const string longName = "Рыболовный бланк с длинным названием для проверки сравнения и отступов";
+        Station station = null!;
+        NetEntity netRod = default, netBody = default;
+        RichTextLabel reader = null!;
+        ScrollContainer scroll = null!;
+        var oldScale = 0f;
+        var oldAuto = true;
+        var oldCulture = "";
+        await Client.WaitAssertion(() =>
+        {
+            oldScale = Client.CfgMan.GetCVar(Robust.Shared.CVars.DisplayUIScale);
+            oldAuto = Client.CfgMan.GetCVar(Robust.Shared.CVars.ResAutoScaleEnabled);
+            oldCulture = Client.CfgMan.GetCVar(Robust.Shared.CVars.LocCultureName);
+        });
+        try
+        {
+            await Client.WaitAssertion(() =>
+            {
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.ResAutoScaleEnabled, false);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, scale);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.LocCultureName, "ru-RU");
+                Assert.That(Client.ResolveDependency<Robust.Shared.Localization.ILocalizationManager>().DefaultCulture!.Name,
+                    Is.EqualTo("ru-RU"));
+            });
+            await RunTicks(8);
+            await Server.WaitAssertion(() => station = SpawnStation(MapData.MapUid, MapData.MapId, MapData.Grid));
+            await WaitForPower(station.Bench);
+            await Server.WaitAssertion(() =>
+            {
+                var rig = DepositOriginal(station, "keyboard-reader-rod");
+                Server.System<MetaDataSystem>().SetEntityName(rig.Parts[FishingRigSlot.Body], longName);
+                netRod = SEntMan.GetNetEntity(rig.Item);
+                netBody = SEntMan.GetNetEntity(rig.Parts[FishingRigSlot.Body]);
+            });
+            await OpenActualAssembly(station);
+            if (compact)
+            {
+                // A genuine supported manual window size, not overridden reader geometry.
+                await Client.WaitPost(() =>
+                {
+                    var window = GetWindow<FishingDepotWindow>();
+                    window.SetSize = new Vector2(390, 285);
+                    window.FitWindow();
+                });
+                await RunTicks(8);
+            }
+
+            await KeyboardRow(netRod);
+            await WaitForDraft(station);
+            await Sync();
+            await KeyboardRow(netBody);
+            await Sync();
+
+            Button info = null!;
+            ulong draft = 0;
+            uint revision = 0;
+            await Server.WaitAssertion(() =>
+            {
+                var state = Depot.GetSnapshot(SPlayer, station.Bench);
+                draft = state.DraftId;
+                revision = state.Revision;
+                Assert.That(draft, Is.Not.Zero);
+            });
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                Assert.That(window.UIScale, Is.EqualTo(scale).Within(0.001f));
+                Assert.That(ReadField<bool>(window, "_compactCatalogue"), Is.EqualTo(compact));
+                info = GetControlFromField<Button>("_comparisonInfo", window);
+                reader = GetControlFromField<RichTextLabel>("_comparisonExplanation", window);
+                Assert.That(info.VisibleInTree && !info.Disabled, Is.True);
+                Assert.That(reader.VisibleInTree, Is.False);
+                info.GrabKeyboardFocus();
+                Assert.That(UiMan.KeyboardFocused, Is.SameAs(info));
+            });
+            await PressReaderKey(Keyboard.Key.Return);
+            await RunTicks(8);
+            await Client.WaitAssertion(() =>
+            {
+                Assert.That(reader.VisibleInTree && reader.CanKeyboardFocus, Is.True);
+                var message = reader.GetMessage();
+                Assert.That(message, Is.Not.Null);
+                Assert.That(message, Is.EqualTo(Loc.GetString("fishing-depot-comparison-help")));
+                Assert.That(message!.Length, Is.GreaterThan(300));
+                Assert.That(UiMan.KeyboardFocused, Is.SameAs(info));
+                for (var parent = reader.Parent; parent != null; parent = parent.Parent)
+                {
+                    if (parent is not ScrollContainer { VScrollEnabled: true } enabled || enabled.Height <= 0)
+                        continue;
+                    scroll = enabled;
+                    break;
+                }
+                Assert.That(scroll, Is.Not.Null);
+                Assert.That(scroll.Height, Is.Positive);
+                if (compact)
+                    Assert.That(reader.Height, Is.GreaterThan(scroll.Height + 1f),
+                        "The supported compact 175% layout must actually need scrolling for the Russian explanation.");
+                TestContext.Progress.WriteLine($"Actual workbench {scale:0.##}: reader={reader.Size}, inspector={scroll.Size}.");
+            });
+
+            // Physical key events through the native input manager and UI
+            // routing, rather than direct GUI-event dispatch to the reader.
+            await PressReaderKey(Keyboard.Key.Tab);
+            await RunTicks(4);
+            await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(reader)));
+            await ReadToEdge(down: true);
+            await ReadToEdge(down: false);
+            await PressReaderKey(Keyboard.Key.Tab, shift: true);
+            await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(info)));
+            await PressReaderKey(Keyboard.Key.Return);
+            await RunTicks(4);
+            await Client.WaitAssertion(() =>
+            {
+                Assert.That(reader.VisibleInTree, Is.False);
+                Assert.That(UiMan.KeyboardFocused, Is.SameAs(info));
+            });
+
+            if (!compact)
+            {
+                // A live scale/size change while reading must not leave keyboard focus
+                // on a now-hidden comparison. The existing compact disclosure is the
+                // appropriate place to continue without changing the selected part.
+                await PressReaderKey(Keyboard.Key.Return);
+                await RunTicks(4);
+                await PressReaderKey(Keyboard.Key.Tab);
+                await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(reader)));
+                await Client.WaitPost(() =>
+                {
+                    Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, 1.75f);
+                    var window = GetWindow<FishingDepotWindow>();
+                    window.SetSize = new Vector2(390, 285);
+                    window.FitWindow();
+                });
+                await RunTicks(12);
+                await Client.WaitAssertion(() =>
+                {
+                    var window = GetWindow<FishingDepotWindow>();
+                    var details = GetControlFromField<Button>("_detailsDisclosure", window);
+                    Assert.That(window.UIScale, Is.EqualTo(1.75f).Within(0.001f));
+                    Assert.That(ReadField<bool>(window, "_compactCatalogue"), Is.True);
+                    Assert.That(reader.VisibleInTree, Is.False);
+                    Assert.That(details.VisibleInTree && !details.Disabled, Is.True);
+                    Assert.That(UiMan.KeyboardFocused, Is.SameAs(details));
+                    Assert.That(ReadField<FishingRigSlot?>(window, "_focusedSlot"), Is.EqualTo(FishingRigSlot.Body));
+                });
+            }
+
+            await Server.WaitAssertion(() =>
+            {
+                var state = Depot.GetSnapshot(SPlayer, station.Bench);
+                Assert.That(state.DraftId, Is.EqualTo(draft));
+                Assert.That(state.Revision, Is.EqualTo(revision));
+            });
+        }
+        finally
+        {
+            if (station is not null)
+                await Server.WaitPost(() => SUiSys.CloseUi(station.Bench, Key, SPlayer));
+            await Client.WaitPost(() =>
+            {
+                Client.ResolveDependency<IInputManager>().ReleaseAllKeys();
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.LocCultureName, oldCulture);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.ResAutoScaleEnabled, oldAuto);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, oldScale);
+            });
+        }
+
+        async Task PressReaderKey(Keyboard.Key key, bool shift = false)
+        {
+            await Client.WaitPost(() =>
+            {
+                var input = Client.ResolveDependency<IInputManager>();
+                if (shift)
+                    input.KeyDown(new KeyEventArgs(Keyboard.Key.Shift, false, false, false, true, false, 0));
+                input.KeyDown(new KeyEventArgs(key, false, false, false, shift, false, 0));
+            });
+            await RunTicks(1);
+            await Client.WaitPost(() =>
+            {
+                var input = Client.ResolveDependency<IInputManager>();
+                input.KeyUp(new KeyEventArgs(key, false, false, false, shift, false, 0));
+                if (shift)
+                    input.KeyUp(new KeyEventArgs(Keyboard.Key.Shift, false, false, false, false, false, 0));
+            });
+            await RunTicks(1);
+        }
+
+        async Task Sync()
+        {
+            await RunTicks(20);
+            await Pair.RunUntilSynced();
+        }
+
+        async Task KeyboardRow(NetEntity id)
+        {
+            Button row = null!;
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                row = GetControlFromField<BoxContainer>("_entries", window).Children.OfType<Button>()
+                    .Single(button => ReadField<NetEntity?>(button, "Item") == id);
+                Assert.That(row.VisibleInTree && !row.Disabled, Is.True);
+                row.GrabKeyboardFocus();
+            });
+            await PressReaderKey(Keyboard.Key.Return);
+        }
+
+        async Task ReadToEdge(bool down)
+        {
+            var reached = false;
+            for (var i = 0; i < 100 && !reached; i++)
+            {
+                var before = 0f;
+                await Client.WaitAssertion(() =>
+                {
+                    Assert.That(UiMan.KeyboardFocused, Is.SameAs(reader));
+                    var top = reader.GlobalPosition.Y - scroll.GlobalPosition.Y;
+                    var bottom = top + reader.Height;
+                    reached = down ? bottom <= scroll.Height + 2f : top >= -2f;
+                    before = scroll.VScroll;
+                });
+                if (reached)
+                    break;
+                await PressReaderKey(down ? Keyboard.Key.Down : Keyboard.Key.Up);
+                await RunTicks(3);
+                await Client.WaitAssertion(() =>
+                {
+                    Assert.That(UiMan.KeyboardFocused, Is.SameAs(reader));
+                    Assert.That(down ? scroll.VScroll - before : before - scroll.VScroll, Is.Positive,
+                        "Each actual reader key must scroll the real inspector toward the requested edge.");
+                });
+            }
+            Assert.That(reached, Is.True, down ? "The final Russian line must be visible." : "The first Russian line must be visible again.");
         }
     }
 
