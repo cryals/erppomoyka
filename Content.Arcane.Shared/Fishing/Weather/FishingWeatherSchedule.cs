@@ -25,7 +25,12 @@ public readonly record struct FishingConditions(FishingLocalTime LocalTime, bool
 }
 public readonly record struct FishingWeatherWindow(FishingLocalTime Start, FishingLocalTime End, FishingWeather Weather);
 public sealed record FishingForecast(FishingConditions Current, IReadOnlyList<FishingWeatherWindow> WeatherWindows,
-    FishingConditions? NextPeak);
+    FishingConditions? NextPeak)
+{
+    public IReadOnlyList<FishingConditions> PlanningSamples { get; init; } = Array.Empty<FishingConditions>();
+    public int SunriseMinute { get; init; }
+    public int SunsetMinute { get; init; }
+}
 
 /// <summary>
 /// Immutable local fishing clock. Every caller supplies the same authoritative elapsed round time and round seed;
@@ -152,7 +157,18 @@ public sealed class FishingWeatherSchedule
             }
             previous = next.BiteMultiplier;
         }
-        return new(Sample(minute, seed), ImmutableArray.CreateRange(windows), peak);
+        // Fixed, bounded server-side planning samples from the same authoritative model.
+        // Never sample beyond the already advertised weather horizon.
+        var lastBucket = (firstWindow + windows.Length) * _window - 1;
+        var samples = new FishingConditions[25];
+        for (var i = 0; i < samples.Length; i++)
+            samples[i] = Sample(bucket + (lastBucket - bucket) * i / (samples.Length - 1), seed);
+        return new(Sample(minute, seed), ImmutableArray.CreateRange(windows), peak)
+        {
+            PlanningSamples = ImmutableArray.CreateRange(samples),
+            SunriseMinute = _sunrise,
+            SunsetMinute = _sunset,
+        };
     }
 
     private FishingConditions Sample(decimal absolute, ulong seed)

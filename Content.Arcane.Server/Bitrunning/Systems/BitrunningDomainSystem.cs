@@ -79,7 +79,7 @@ public sealed partial class BitrunningDomainSystem : EntitySystem
         return Loc.GetString("bitrunning-console-redacted");
     }
 
-    private static bool CanViewName(BitrunningVirtualDomainPrototype domain, int scannerTier, int points)
+    internal static bool CanViewName(BitrunningVirtualDomainPrototype domain, int scannerTier, int points)
     {
         if (!domain.HiddenUntilScanned)
             return true;

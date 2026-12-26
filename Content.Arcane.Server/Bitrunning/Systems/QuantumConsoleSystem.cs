@@ -1,13 +1,16 @@
 using System.Linq;
 using Content.Arcane.Server.Bitrunning.Components;
+using Content.Arcane.Server.Fishing.Weather;
 using Content.Arcane.Shared.Bitrunning;
 using Content.Arcane.Shared.Bitrunning.Components;
+using Content.Arcane.Shared.Bitrunning.Prototypes;
 using Content.Arcane.Common.Bitrunning.Components;
 using Content.Shared.DeviceLinking;
 using Content.Shared.DeviceLinking.Events;
 using Content.Shared.Emag.Components;
 using Robust.Server.GameObjects;
 using Robust.Shared.Timing;
+using Robust.Shared.Utility;
 
 namespace Content.Arcane.Server.Bitrunning.Systems;
 
@@ -18,6 +21,7 @@ public sealed partial class QuantumConsoleSystem : EntitySystem
     [Dependency] private BitrunningDomainSystem _domains = default!;
     [Dependency] private SharedDeviceLinkSystem _deviceLink = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private FishingWeatherSystem _fishingWeather = default!;
 
     private static readonly TimeSpan UiRefresh = TimeSpan.FromSeconds(1);
     private const string ServerSinkPort = "BitrunningConsoleSink";
@@ -184,7 +188,8 @@ public sealed partial class QuantumConsoleSystem : EntitySystem
                 domain.Difficulty,
                 domain.IsModular,
                 domain.HasSecondaryObjectives,
-                domain.IsFishing && domain.Difficulty == BitrunningDifficulty.Peaceful));
+                domain.IsFishing && domain.Difficulty == BitrunningDifficulty.Peaceful,
+                GetFishingWeatherAdvice(domain, server)));
         }
 
         _occupantBuffer.Clear();
@@ -224,6 +229,27 @@ public sealed partial class QuantumConsoleSystem : EntitySystem
             cooldownRemainingSeconds: cooldownRemaining,
             domains: _domainBuffer.ToList(),
             connectedAvatars: _occupantBuffer.ToList()));
+    }
+
+    private FishingWeatherAdvice? GetFishingWeatherAdvice(BitrunningVirtualDomainPrototype domain, QuantumServerComponent server)
+    {
+        // A redacted row already has an internal ID. Do not expose a forecast through that ID.
+        // Only actual opted-in canonical fishing domains; an authored clock alone is not public access.
+        var canonical = domain.ID switch
+        {
+            "LoneStarLake" => domain.MapPath == new ResPath("/Maps/_Arcane/Bitrun/fishing/lone-star-lake.yml"),
+            "MudwaterRiver" => domain.MapPath == new ResPath("/Maps/_Arcane/Bitrun/fishing/mudwater-river.yml"),
+            _ => false,
+        };
+        if (!canonical || !domain.IsFishing || domain.Difficulty != BitrunningDifficulty.Peaceful ||
+            !BitrunningDomainSystem.CanViewName(domain, server.ScannerTier, server.Points) ||
+            domain.FishingEnvironmentProfile is not { } profile || profile.Id != domain.ID ||
+            !_fishingWeather.TryGetForecast(profile, out var forecast))
+        {
+            return null;
+        }
+
+        return FishingWeatherAdviceProjection.FromForecast(forecast);
     }
 
     private EntityUid? FindServer(Entity<QuantumConsoleComponent> ent)

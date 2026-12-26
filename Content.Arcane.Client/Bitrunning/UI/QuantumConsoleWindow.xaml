@@ -4,10 +4,13 @@
 <controls:FancyWindow xmlns="https://spacestation14.io"
                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                xmlns:controls="using:Content.Client.UserInterface.Controls"
-               MinSize="640 640"
+               MinSize="360 224"
                SetSize="640 640"
                Title="{Loc 'bitrunning-ui-title'}">
     <BoxContainer Orientation="Vertical" SeparationOverride="3">
+      <RichTextLabel Name="ForecastKeyHint" HorizontalExpand="True" Margin="6 2 6 2" Visible="False"/>
+      <ScrollContainer Name="PlanningScroll" HScrollEnabled="False" VerticalExpand="True" CanKeyboardFocus="True" KeyboardFocusOnClick="True">
+        <BoxContainer Orientation="Vertical" SeparationOverride="4">
         <PanelContainer Name="DomainsPanel">
             <BoxContainer Orientation="Vertical" SeparationOverride="3" Margin="6 6 6 6">
                 <BoxContainer Orientation="Horizontal" SeparationOverride="6">
@@ -21,11 +24,9 @@
                     </BoxContainer>
                 </BoxContainer>
 
-                <BoxContainer Name="DifficultyContainer" Orientation="Horizontal" SeparationOverride="2"/>
+                <GridContainer Name="DifficultyContainer" Columns="3" HSeparationOverride="3" VSeparationOverride="2"/>
 
-                <ScrollContainer VerticalExpand="True" MinSize="0 285">
-                    <BoxContainer Name="DomainList" Orientation="Vertical" SeparationOverride="2"/>
-                </ScrollContainer>
+                <BoxContainer Name="DomainList" Orientation="Vertical" SeparationOverride="2"/>
             </BoxContainer>
         </PanelContainer>
 
@@ -35,18 +36,7 @@
                     <Label Name="ClientsHeader" HorizontalExpand="True" Text="{Loc 'bitrunning-ui-clients-header'}"/>
                     <Button Name="RefreshButton" Text="{Loc 'bitrunning-ui-button-refresh'}"/>
                 </BoxContainer>
-                <ScrollContainer VerticalExpand="True" MinSize="0 76">
-                    <BoxContainer Name="ClientList" Orientation="Vertical" SeparationOverride="2"/>
-                </ScrollContainer>
-            </BoxContainer>
-        </PanelContainer>
-
-        <PanelContainer Name="ActiveDomainPanel">
-            <BoxContainer Orientation="Horizontal" SeparationOverride="4" Margin="6 4 6 4">
-                <PanelContainer Name="ActiveDomainBadge" HorizontalExpand="True">
-                    <Label Name="CurrentDomainValue" Margin="6 2 6 2" HorizontalExpand="True" Text="-"/>
-                </PanelContainer>
-                <Button Name="StopButton" Text="{Loc 'bitrunning-ui-button-stop'}"/>
+                <BoxContainer Name="ClientList" Orientation="Vertical" SeparationOverride="2"/>
             </BoxContainer>
         </PanelContainer>
 
@@ -61,5 +51,16 @@
                 <ProgressBar Name="CooldownBar" HorizontalExpand="True" MinValue="0" MaxValue="1" Value="1"/>
             </BoxContainer>
         </BoxContainer>
+        </BoxContainer>
+      </ScrollContainer>
+        <PanelContainer Name="ActiveDomainPanel">
+            <BoxContainer Orientation="Horizontal" SeparationOverride="4" Margin="6 4 6 4">
+                <PanelContainer Name="ActiveDomainBadge" HorizontalExpand="True">
+                    <Label Name="CurrentDomainValue" Margin="6 2 6 2" HorizontalExpand="True" Text="-"/>
+                </PanelContainer>
+                <Button Name="StopButton" Text="{Loc 'bitrunning-ui-button-stop'}"/>
+            </BoxContainer>
+        </PanelContainer>
+
     </BoxContainer>
 </controls:FancyWindow>

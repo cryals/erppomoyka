@@ -69,8 +69,9 @@ public sealed class BitrunningDomainListing
     public bool IsFishing;
     public bool IsModular;
     public bool HasSecondaryObjectives;
+    public FishingWeatherAdvice? WeatherAdvice;
 
-    public BitrunningDomainListing(string id, string name, string description, int cost, string reward, BitrunningDifficulty difficulty, bool isModular, bool hasSecondaryObjectives, bool isFishing)
+    public BitrunningDomainListing(string id, string name, string description, int cost, string reward, BitrunningDifficulty difficulty, bool isModular, bool hasSecondaryObjectives, bool isFishing, FishingWeatherAdvice? weatherAdvice = null)
     {
         Id = id;
         Name = name;
@@ -81,6 +82,7 @@ public sealed class BitrunningDomainListing
         IsFishing = isFishing;
         IsModular = isModular;
         HasSecondaryObjectives = hasSecondaryObjectives;
+        WeatherAdvice = weatherAdvice;
     }
 }
 
