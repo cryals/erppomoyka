@@ -26,3 +26,7 @@ float-fishing-local-day = Day
 float-fishing-local-night = Night
 float-fishing-fight-wheel = Wheel: ↑ reel in · ↓ ease line
 float-fishing-fight-keys = Reel in: { $pull } · Ease line: { $release }
+float-fishing-waiting-conditions-time = Fishing conditions: { $time } · { $weather }
+float-fishing-current-calm = Calm
+float-fishing-current-wind = Wind
+float-fishing-current-rain = Rain

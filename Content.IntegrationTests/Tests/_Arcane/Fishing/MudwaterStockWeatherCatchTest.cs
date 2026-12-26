@@ -37,6 +37,8 @@ using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Mind;
 using Robust.Client.Input;
 using Robust.Client.State;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Containers;
 using Robust.Shared.Input;
 using Robust.Shared.Physics.Components;
@@ -260,6 +262,7 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
             });
 
             var nibble = false;
+            var waitingCaption = false;
             var poll = Pair.SecondsToTicks(0.25f);
             for (var elapsed = 0; elapsed < Pair.SecondsToTicks(45) && !nibble; elapsed += poll)
             {
@@ -270,8 +273,29 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
                     nibble = cycle.GetState(actor)?.Phase == FloatPhase.Nibble;
                     Assert.That(SComp<FishingRodComponent>(rod).FishingLure, Is.EqualTo(lure));
                 });
+                // Observe the actual live circular HUD during a naturally settled cast.
+                // The exact time must be the current physical map's replicated sample.
+                if (!waitingCaption && !nibble)
+                {
+                    await Client.WaitAssertion(() =>
+                    {
+                        var fishing = CEntMan.System<FloatCycleClientSystem>();
+                        if (fishing.CurrentView?.Phase != FloatPhase.Settled ||
+                            !fishing.TryGetLocalFishingTime(out var localWeather, out var localMinute))
+                            return;
+                        var ui = Client.ResolveDependency<IUserInterfaceManager>();
+                        ui.GetUIController<FloatCycleHudController>().FrameUpdate(new FrameEventArgs(0));
+                        var panel = ui.PopupRoot.Children.Single(c => c.Name == "FloatCycleHud");
+                        var caption = FloatCycleHudController.FormatWaitingConditions(localWeather, localMinute);
+                        Assert.That(panel.Visible, Is.True);
+                        Assert.That(caption, Is.Not.Null);
+                        Assert.That(panel.Children.OfType<Label>().Single().Text, Is.EqualTo(caption));
+                        waitingCaption = true;
+                    });
+                }
             }
 
+            Assert.That(waitingCaption, Is.True, "A real Settled view must show the local sampled clock before the bite.");
             Assert.That(nibble, Is.True, "The original pilot water must produce an actual bite.");
             await Server.WaitAssertion(() =>
             {
@@ -312,6 +336,11 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
                 Assert.That(view.Phase, Is.EqualTo(FloatPhase.Nibble));
                 Assert.That(view.DistanceTenths, Is.Positive);
                 Assert.That(view.StrikeZoneMax, Is.GreaterThan(view.StrikeZoneMin));
+                var ui = Client.ResolveDependency<IUserInterfaceManager>();
+                ui.GetUIController<FloatCycleHudController>().FrameUpdate(new FrameEventArgs(0));
+                var panel = ui.PopupRoot.Children.Single(c => c.Name == "FloatCycleHud");
+                Assert.That(panel.Children.OfType<Label>().Single().Text, Is.EqualTo(Loc.GetString("float-fishing-bite")),
+                    "The actual Nibble phase replaces the waiting clock, preserving strike clarity.");
             });
 
             // Real use-in-hand, not a server shortcut accepting a strike packet.

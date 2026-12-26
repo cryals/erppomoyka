@@ -391,17 +391,10 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         var key = cue ? "float-fishing-strike-accepted" : _phaseKey;
         var header = Loc.GetString(key);
         if (!cue && view.Phase == FloatPhase.Settled && _fishing != null &&
-            _fishing.TryGetLocalWeather(out var weather, out var daylight))
+            _fishing.TryGetLocalFishingTime(out var weather, out var localMinute) &&
+            FormatWaitingConditions(weather, localMinute) is { } conditions)
         {
-            var skyKey = weather switch
-            {
-                FishingWeather.Clear => "float-fishing-waiting-calm",
-                FishingWeather.Wind => "float-fishing-waiting-wind",
-                FishingWeather.Rain => "float-fishing-waiting-rain",
-                _ => null,
-            };
-            if (skyKey != null)
-                header = Loc.GetString(skyKey, ("phase", Loc.GetString(daylight ? "float-fishing-local-day" : "float-fishing-local-night")));
+            header = conditions;
         }
         if (_phase.Text != header)
             _phase.Text = header;
@@ -429,6 +422,27 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         _strikeCue.Modulate = cue ? Color.White : Color.Transparent;
         _percent.Modulate = tension && !passive && !cue && !useBinding ? Color.White : Color.Transparent;
         _reading.Modulate = tension && !(useBinding && wideBinding) ? Color.White : Color.Transparent;
+    }
+
+    // One concise caption, only while waiting. Weather here is the authoritative
+    // fishing model, not an assertion about independent physical map effects.
+    internal static string? FormatWaitingConditions(FishingWeather weather, ushort localMinute)
+    {
+        if (localMinute >= 1440)
+            return null;
+        var key = weather switch
+        {
+            FishingWeather.Clear => "float-fishing-current-calm",
+            FishingWeather.Wind => "float-fishing-current-wind",
+            FishingWeather.Rain => "float-fishing-current-rain",
+            _ => null,
+        };
+        if (key == null)
+            return null;
+        var hours = (localMinute / 60).ToString("00", CultureInfo.InvariantCulture);
+        var minutes = (localMinute % 60).ToString("00", CultureInfo.InvariantCulture);
+        return Loc.GetString("float-fishing-waiting-conditions-time", ("time", $"{hours}:{minutes}"),
+            ("weather", Loc.GetString(key)));
     }
 
     private PanelContainer MakeKeycap(FloatKeycapLabel label)

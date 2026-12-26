@@ -162,11 +162,15 @@ public sealed partial class FishingMapEnvironmentSystem : EntitySystem
     {
         if (!TryComp<FishingSkyComponent>(ent.Owner, out var sky))
             ent.Comp.PublishedSky = sky = AddComp<FishingSkyComponent>(ent.Owner);
+        // This is the same already-authoritative live map sample as the sky/light.
+        // Never start a second clock or send forecast/seed/activity to the client.
+        var minute = (ushort) Math.Floor(conditions.LocalTime.MinuteOfDay);
         if (!ReferenceEquals(ent.Comp.PublishedSky, sky) ||
-            (sky.Weather == conditions.Weather && sky.Daylight == conditions.Daylight))
+            (sky.Weather == conditions.Weather && sky.Daylight == conditions.Daylight && sky.LocalMinute == minute))
             return;
         sky.Weather = conditions.Weather;
         sky.Daylight = conditions.Daylight;
+        sky.LocalMinute = minute;
         Dirty(ent.Owner, sky);
     }
 

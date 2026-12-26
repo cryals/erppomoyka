@@ -26,3 +26,7 @@ float-fishing-local-day = День
 float-fishing-local-night = Ночь
 float-fishing-fight-wheel = Колесо: ↑ подтянуть · ↓ ослабить
 float-fishing-fight-keys = Подтянуть: { $pull } · Ослабить: { $release }
+float-fishing-waiting-conditions-time = Условия ловли: { $time } · { $weather }
+float-fishing-current-calm = Штиль
+float-fishing-current-wind = Ветер
+float-fishing-current-rain = Дождь

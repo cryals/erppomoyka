@@ -2,6 +2,7 @@
 using System.Linq;
 using System.Globalization;
 using System.Numerics;
+using Content.Arcane.Client.Fishing;
 using Content.Arcane.Server.Bitrunning.Systems;
 using Content.Arcane.Server.Fishing.Weather;
 using Content.Arcane.Shared.Bitrunning.Components;
@@ -23,7 +24,10 @@ using Content.Shared.Mind;
 using Content.Shared.StatusEffectNew;
 using Content.Shared.StatusEffectNew.Components;
 using Content.Shared.Weather;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Containers;
+using Robust.Shared.Localization;
 using Robust.Shared.Enums;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -70,7 +74,7 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
         EntityUid serverUid = default, pod = default, observerAvatar = default, domainMap = default, stationSnow = default;
         Entity<MindComponent>? createdMind = null;
         EntityUid? previousAttachment = null;
-        NetEntity netMap = default, netGrid = default;
+        NetEntity netMap = default, netGrid = default, netStationMap = default;
         MapId mapId = default;
         var seenWind = false;
         int selectedRound = 0;
@@ -94,7 +98,9 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
             Assert.That(SEntMan.System<FishingMapEnvironmentSystem>().TryGetConditions(mapId, out var fromMap), Is.True);
             Assert.That(fromMap, Is.EqualTo(now));
             Assert.That(SEntMan.System<FishingMapEnvironmentSystem>().TryGetConditions(TestMap!.MapId, out _), Is.False);
-            Assert.That(SComp<FishingSkyComponent>(domainMap).Weather, Is.EqualTo(ent.ModelWeather));
+            var sky = SComp<FishingSkyComponent>(domainMap);
+            Assert.That(sky.Weather, Is.EqualTo(ent.ModelWeather));
+            Assert.That(sky.LocalMinute, Is.EqualTo((ushort) Math.Floor(ent.LocalTime.MinuteOfDay)));
             var current = now.LocalTime.Day * 1440 + now.LocalTime.MinuteOfDay;
             var sample = ent.LocalTime.Day * 1440 + ent.LocalTime.MinuteOfDay;
             Assert.That(current - sample, Is.InRange(0, 1), "One-second sample cadence on unmodified stock 39-minute clock.");
@@ -121,7 +127,10 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
                 !entities.TryGetComponent(clientMap.Value, out MapLightComponent? mapLight) ||
                 !mapLight.AmbientLightColor.Equals(sample.Ambient) ||
                 !entities.TryGetComponent(clientMap.Value, out FishingSkyComponent? sky) ||
-                sky.Weather != sample.Weather || sky.Daylight != sample.Daylight)
+                sky.Weather != sample.Weather || sky.Daylight != sample.Daylight ||
+                sky.LocalMinute != (ushort) Math.Floor(sample.Local.MinuteOfDay) ||
+                !entities.System<FloatCycleClientSystem>().TryGetLocalFishingTime(out var localWeather, out var localMinute) ||
+                localWeather != sample.Weather || localMinute != sky.LocalMinute)
                 return false;
             if (!entities.TryGetEntity(netGrid, out var viewerGrid) ||
                 !entities.TryGetComponent<MapGridComponent>(viewerGrid, out var grid) ||
@@ -241,6 +250,7 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
                 previousAttachment = session.AttachedEntity;
                 var station = TestMap!.GridCoords;
                 SetBreathable(TestMap.MapUid);
+                netStationMap = SEntMan.GetNetEntity(TestMap.MapUid);
                 serverUid = SSpawnAtPosition("QuantumServer", station);
                 pod = SSpawnAtPosition("Netpod", station.Offset(Vector2.UnitX));
                 // Fixture-only power setup. Real cold boot and mind/runner connection, not a power/Netpod UI test.
@@ -324,6 +334,7 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
             Assert.That(last.Weather, Is.EqualTo(FishingWeather.Rain), "Must observe the actual initial stock Rain window on both clients; do not manufacture a missed front.");
             Assert.That(last.Rain, Is.Not.Null);
             Assert.That(last.Daylight, Is.True);
+            await CheckCaption(last);
             await Server.WaitAssertion(() => Assert.That(ticker.RoundDuration().TotalSeconds, Is.LessThan(8.125))); 
             await TickBoth(Pair.SecondsToTicks(1.8f));
             await Server.WaitAssertion(() =>
@@ -351,6 +362,7 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
             }
             Assert.That(seenWind, Is.True, "Both actual clients must observe the natural stock Rain-to-Wind front.");
             Assert.That(last.Rain, Is.Null);
+            await CheckCaption(last);
             await Server.WaitAssertion(() => Assert.That(ticker.RoundDuration().TotalSeconds, Is.GreaterThanOrEqualTo(8.125)));
             // Full day/night movement is separately proven by real accelerated visual test plus
             // exact stock curve below; this short stock transition is not a full cycle.
@@ -362,10 +374,16 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
                 mapSystem.SetPaused(mapId, true);
             });
             await TickBoth(Pair.SecondsToTicks(3));
+            // Actual replicated MapComponent pause, not a local mock or a ticking forecast.
+            await Client.WaitAssertion(() => Assert.That(CEntMan.System<FloatCycleClientSystem>()
+                .TryGetLocalFishingTime(out _, out _), Is.False));
+            await observer.Client.WaitAssertion(() => Assert.That(observer.Client.EntMan.System<FloatCycleClientSystem>()
+                .TryGetLocalFishingTime(out _, out _), Is.False));
             await Server.WaitAssertion(() =>
             {
                 var env = SComp<FishingMapEnvironmentComponent>(domainMap);
                 Assert.That(env.LocalTime, Is.EqualTo(frozen.Local));
+                Assert.That(SComp<FishingSkyComponent>(domainMap).LocalMinute, Is.EqualTo((ushort) Math.Floor(frozen.Local.MinuteOfDay)));
                 Assert.That(SEntMan.System<FishingMapEnvironmentSystem>().TryGetConditions(mapId, out _), Is.False);
                 Assert.That(SComp<MapLightComponent>(domainMap).AmbientLightColor, Is.EqualTo(frozen.Ambient));
                 var hasRain = effects.TryGetStatusEffect(domainMap, "WeatherRain", out var existing);
@@ -403,8 +421,21 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
                 var before = beforeRelaunch.Day * 1440 + beforeRelaunch.MinuteOfDay;
                 var actual = env.LocalTime.Day * 1440 + env.LocalTime.MinuteOfDay;
                 Assert.That(actual, Is.GreaterThanOrEqualTo(before));
+                Assert.That(SComp<FishingSkyComponent>(newMap).LocalMinute, Is.EqualTo((ushort) Math.Floor(env.LocalTime.MinuteOfDay)));
                 Assert.That(effects.TryGetStatusEffect(TestMap!.MapUid, "WeatherSnowfallLight", out var snow) && snow == stationSnow, Is.True);
             });
+            // The old viewer returned to its station body; the new live domain sample
+            // is not a forecast available on another map or on a detached observer.
+            await Client.WaitAssertion(() =>
+            {
+                var player = Client.ResolveDependency<Robust.Client.Player.IPlayerManager>();
+                Assert.That(player.LocalEntity, Is.Not.Null);
+                Assert.That(CEntMan.TryGetEntity(netStationMap, out var station), Is.True);
+                Assert.That(CEntMan.GetComponent<TransformComponent>(player.LocalEntity!.Value).MapUid, Is.EqualTo(station));
+                Assert.That(CEntMan.System<FloatCycleClientSystem>().TryGetLocalFishingTime(out _, out _), Is.False);
+            });
+            await observer.Client.WaitAssertion(() => Assert.That(observer.Client.EntMan.System<FloatCycleClientSystem>()
+                .TryGetLocalFishingTime(out _, out _), Is.False));
         }
         finally
         {
@@ -439,6 +470,51 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
         await observer.Server.WaitAssertion(() => Assert.That(observer.Server.PlayerMan.Sessions, Is.Empty));
         observer.Client.SetConnectTarget(observer.Server);
         await observer.CleanReturnAsync();
+
+        async Task CheckCaption(FishClockSample sample)
+        {
+            await Client.WaitAssertion(() =>
+            {
+                var fishing = CEntMan.System<FloatCycleClientSystem>();
+                Assert.That(fishing.TryGetLocalFishingTime(out var modelWeather, out var localMinute), Is.True);
+                Assert.That(modelWeather, Is.EqualTo(sample.Weather));
+                Assert.That(localMinute, Is.EqualTo((ushort) Math.Floor(sample.Local.MinuteOfDay)));
+                var locale = Client.ResolveDependency<ILocalizationManager>();
+                var previousCulture = locale.DefaultCulture!;
+                var ui = Client.ResolveDependency<IUserInterfaceManager>();
+                var probe = new Label { ClipText = false, OutlineThicknessOverride = 1.35f };
+                ui.PopupRoot.AddChild(probe);
+                try
+                {
+                    foreach (var culture in new[] { "ru-RU", "en-US" })
+                    {
+                        locale.SetCulture(CultureInfo.GetCultureInfo(culture));
+                        var russian = culture == "ru-RU";
+                        var name = modelWeather switch
+                        {
+                            FishingWeather.Clear => russian ? "Штиль" : "Calm",
+                            FishingWeather.Wind => russian ? "Ветер" : "Wind",
+                            FishingWeather.Rain => russian ? "Дождь" : "Rain",
+                            _ => throw new ArgumentOutOfRangeException(nameof(modelWeather)),
+                        };
+                        var time = $"{localMinute / 60:D2}:{localMinute % 60:D2}";
+                        var prefix = russian ? "Условия ловли" : "Fishing conditions";
+                        var text = FloatCycleHudController.FormatWaitingConditions(modelWeather, localMinute);
+                        Assert.That(text, Is.EqualTo($"{prefix}: {time} · {name}"));
+                        probe.Text = text!;
+                        probe.Measure(new Vector2(float.PositiveInfinity));
+                        Assert.That(probe.DesiredSize.X, Is.LessThanOrEqualTo(242f),
+                            "Native 246-logical-pixel waiting caption with glyph outline margin.");
+                    }
+                }
+                finally
+                {
+                    ui.PopupRoot.RemoveChild(probe);
+                    probe.Dispose();
+                    locale.SetCulture(previousCulture);
+                }
+            });
+        }
 
         void SetBreathable(EntityUid map)
         {

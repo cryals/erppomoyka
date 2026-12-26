@@ -9,4 +9,6 @@ public sealed partial class FishingSkyComponent : Component
 {
     [AutoNetworkedField] public FishingWeather Weather;
     [AutoNetworkedField] public bool Daylight;
+    // No default clock for a foreign/unowned presentation or an uninitialized map.
+    [AutoNetworkedField] public ushort LocalMinute = ushort.MaxValue;
 }
