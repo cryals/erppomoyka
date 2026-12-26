@@ -264,6 +264,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
             MetaData(rod).EntityPrototype?.ID != MudwaterLoanerRuntimeComponent.Prototype ||
             HasComp<FishingRigComponent>(rod) ||
             !TryComp<MudwaterLoanerRuntimeComponent>(rod, out var issued) ||
+            (MetaData(rod).Flags & MetaDataFlags.ExtraTransformEvents) == 0 ||
             !TryComp<AvatarConnectionComponent>(actor, out var connection) ||
             connection.Disconnecting || connection.Server != issued.Server ||
             TerminatingOrDeleted(issued.Server) || TerminatingOrDeleted(issued.Map) || TerminatingOrDeleted(issued.Grid) ||

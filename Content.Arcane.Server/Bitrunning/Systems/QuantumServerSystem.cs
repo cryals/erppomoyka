@@ -81,6 +81,7 @@ public sealed partial class QuantumServerSystem : EntitySystem
     [Dependency] private FishingBaitSlotSystem _fishingBaitSlots = default!;
     [Dependency] private FishingLoanerBaitIssueSystem _loanerBaitIssue = default!;
     [Dependency] private LoneStarFittedGearCustodySystem _loanerGearCustody = default!;
+    [Dependency] private MudwaterLoanerCustodySystem _mudwaterLoanerCustody = default!;
     [Dependency] private MapSystem _map = default!;
     [Dependency] private MapLoaderSystem _mapLoader = default!;
     [Dependency] private PopupSystem _popup = default!;
@@ -375,10 +376,8 @@ public sealed partial class QuantumServerSystem : EntitySystem
 
         foreach (var uid in originals)
         {
-            var issued = EnsureComp<MudwaterLoanerRuntimeComponent>(uid);
-            issued.Server = server;
-            issued.Map = map;
-            issued.Grid = grid;
+            if (!_mudwaterLoanerCustody.TryBindOriginal(server, map, grid, uid))
+                return false;
         }
 
         return true;
