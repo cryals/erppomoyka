@@ -136,6 +136,11 @@ public sealed class LoneStarBankGuideTest : GameTest
                         ? "шесть порций хлебной наживки и шесть порций наживки из теста"
                         : "six bread bait portions and six dough bait portions"));
                     Assert.That(bitrunText, Does.Contain(bitrunRu ? "он не пополняется" : "does not refill during the run"));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu
+                        ? "своё игровое местное время" : "its own in-game local clock"));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu
+                        ? "Утром поклёвки немного чаще, чем в середине дня, а ночью немного реже"
+                        : "Bites are slightly more frequent in the morning than at midday, and slightly less frequent at night"));
                     Assert.That(bitrunText, Does.Contain(loc.GetString("fishing-loaner-bait-load")));
                     Assert.That(bitrunText, Does.Contain(loc.GetString("fishing-loaner-bait-unload")));
                     Assert.That(bitrunText, Does.Contain(bitrunRu

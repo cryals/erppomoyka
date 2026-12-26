@@ -159,6 +159,44 @@ public sealed class FishingWeatherScheduleTest
         Assert.That(schedule.GetForecast(TimeSpan.FromMinutes(24), 42).Current, Is.EqualTo(night));
     }
 
+    [Test]
+    public void ModeratedActivitySmoothsBoundariesAndPreservesExactWeatherFactor()
+    {
+        var clear = new FishingWeatherPattern(FishingWeather.Clear, 55,
+            new[] { 0.27, 1.55, 0.35 }, new[] { 0.45, 1.50, 0.72 });
+        var wind = clear with { Weather = FishingWeather.Wind, Weight = 35, LinePressure = 0.035f };
+        var rain = clear with { Weather = FishingWeather.Rain, Weight = 10, LinePressure = 0.11f };
+        var schedule = new FishingWeatherSchedule("A", 24, 0, 360, 1080, 240,
+            new[] { clear, wind, rain }, moderateActivity: true);
+
+        FishingConditions At(double minute, FishingWeather weather)
+        {
+            var elapsed = TimeSpan.FromSeconds(minute); // 24 real minutes per local day.
+            for (ulong seed = 0; seed < 2048; seed++)
+            {
+                var current = schedule.GetConditions(elapsed, seed);
+                if (current.Weather == weather)
+                    return current;
+            }
+            Assert.Fail("No matching deterministic rule.");
+            return default;
+        }
+
+        Assert.That(At(540,FishingWeather.Clear).BiteMultiplier/
+            At(720,FishingWeather.Clear).BiteMultiplier,Is.InRange(1.08,1.16));
+        Assert.That(At(0,FishingWeather.Clear).BiteMultiplier/
+            At(720,FishingWeather.Clear).BiteMultiplier,Is.InRange(.82,.92));
+        foreach (var minute in new[] { 0d, 360, 540, 720, 1080, 1440 })
+        {
+            var calm = At(minute,FishingWeather.Clear).BiteMultiplier;
+            Assert.That(At(minute,FishingWeather.Wind).BiteMultiplier,Is.EqualTo(calm).Within(1e-10));
+            Assert.That(At(minute,FishingWeather.Rain).BiteMultiplier,Is.EqualTo(calm*1.10).Within(1e-10));
+        }
+        foreach (var boundary in new[] { 360d,1080d,1440d })
+            Assert.That(At(boundary-.001,FishingWeather.Clear).BiteMultiplier,
+                Is.EqualTo(At(boundary+.001,FishingWeather.Clear).BiteMultiplier).Within(.00001));
+    }
+
     private static FishingWeatherSchedule Standard() =>
         new("LoneStarLake", 24, 360, 360, 1080, 240, new[] { Clear });
 }

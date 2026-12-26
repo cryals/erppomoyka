@@ -23,7 +23,9 @@ public sealed partial class FishingWeatherPrototype : IPrototype
             var rule = Weather[i];
             patterns[i] = new(rule.Kind, rule.Weight, rule.DayBite, rule.NightBite) { LinePressure = rule.LinePressure };
         }
-        return new(ID, CycleMinutes, InitialLocalMinute, SunriseMinute, SunsetMinute, WeatherWindowMinutes, patterns);
+        // These are independent in-game local clock calibrations, not real-world UTC offsets.
+        return new(ID, CycleMinutes, InitialLocalMinute, SunriseMinute, SunsetMinute, WeatherWindowMinutes,
+            patterns, moderateActivity: true);
     }
 
     [DataDefinition]

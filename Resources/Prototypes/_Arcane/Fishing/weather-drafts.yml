@@ -548,3 +548,36 @@
     weight: 37
     dayBite: [1.50, 1.43, 1.18, 0.85, 0.69, 0.55, 0.45]
     nightBite: [0.79, 0.68, 0.52, 0.60, 0.92]
+
+# Neutral clock-only drafts for the two remaining canonical ordinary locations.
+# Durations/offsets/day bounds are independent Arcane in-game calibrations, not Wiki or UTC facts.
+# No source weather frequency is inferred; private pure schedule only until actual map proof.
+# EN Skårland Fjord-Norway: north Norwegian Sea, no exact season/clock in source.
+- type: fishingWeather
+  id: SkarlandFjord
+  draft: true
+  cycleMinutes: 57
+  initialLocalMinute: 315
+  sunriseMinute: 420
+  sunsetMinute: 1140
+  weatherWindowMinutes: 240
+  weather:
+  - kind: Clear
+    weight: 1
+    dayBite: [1, 1]
+    nightBite: [1, 1]
+
+# EN Noomaa Kuda Atholhu - Maldives: just north of equator, no exact clock in source.
+- type: fishingWeather
+  id: NoomaaKudaAtholhu
+  draft: true
+  cycleMinutes: 40
+  initialLocalMinute: 730
+  sunriseMinute: 360
+  sunsetMinute: 1080
+  weatherWindowMinutes: 240
+  weather:
+  - kind: Clear
+    weight: 1
+    dayBite: [1, 1]
+    nightBite: [1, 1]

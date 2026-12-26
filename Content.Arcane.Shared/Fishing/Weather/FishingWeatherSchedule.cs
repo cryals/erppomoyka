@@ -39,9 +39,17 @@ public sealed class FishingWeatherSchedule
     private readonly int _offset, _sunrise, _sunset, _window, _totalWeight;
     private readonly ulong _salt;
     private readonly Rule[] _rules;
+    private readonly bool _moderateActivity;
+    private readonly Rule _weatherBaseline;
+
+    // Mild Arcane gameplay calibration, not measured Fishing Planet activity or rarity.
+    // Shared sunrise/sunset endpoint (0.95) prevents an instantaneous phase jump.
+    private static readonly double[] DayBias = [0.95, 1.12, 1.00, 1.00, 0.95];
+    private static readonly double[] NightBias = [0.95, 0.88, 0.86, 0.88, 0.95];
+    private const double RegionalDeviation = 0.015;
 
     public FishingWeatherSchedule(string waterway, int cycleMinutes, int initialLocalMinute, int sunriseMinute,
-        int sunsetMinute, int weatherWindowMinutes, IReadOnlyList<FishingWeatherPattern> patterns)
+        int sunsetMinute, int weatherWindowMinutes, IReadOnlyList<FishingWeatherPattern> patterns, bool moderateActivity = false)
     {
         if (string.IsNullOrWhiteSpace(waterway))
             throw new ArgumentException("A canonical waterway ID is required.", nameof(waterway));
@@ -58,6 +66,7 @@ public sealed class FishingWeatherSchedule
         if (patterns.Count < 1 || patterns.Count > Enum.GetValues<FishingWeather>().Length)
             throw new ArgumentException("Invalid number of weather rules.", nameof(patterns));
 
+        _moderateActivity = moderateActivity;
         _cycleTicks = TimeSpan.FromMinutes(cycleMinutes).Ticks;
         _offset = initialLocalMinute;
         _sunrise = sunriseMinute;
@@ -79,10 +88,34 @@ public sealed class FishingWeatherSchedule
             if (!float.IsFinite(pattern.LinePressure) || pattern.LinePressure is < 0f or > 0.12f)
                 throw new ArgumentOutOfRangeException(nameof(patterns), "Line pressure must be within 0..0.12 per second.");
             _totalWeight += pattern.Weight;
-            _rules[i] = new Rule(pattern.Weather, pattern.Weight, CopyCurve(pattern.DayBite), CopyCurve(pattern.NightBite),
-                pattern.LinePressure);
+            var dayCurve = CopyCurve(pattern.DayBite);
+            var nightCurve = CopyCurve(pattern.NightBite);
+            var lo = double.PositiveInfinity;
+            var hi = double.NegativeInfinity;
+            foreach (var value in dayCurve)
+            {
+                lo = Math.Min(lo, value);
+                hi = Math.Max(hi, value);
+            }
+            foreach (var value in nightCurve)
+            {
+                lo = Math.Min(lo, value);
+                hi = Math.Max(hi, value);
+            }
+            _rules[i] = new Rule(pattern.Weather, pattern.Weight, dayCurve, nightCurve,
+                pattern.LinePressure, (lo + hi) / 2, (hi - lo) / 2);
         }
         Array.Sort(_rules, static (a, b) => a.Weather.CompareTo(b.Weather));
+        // Calm is the reference for wind/rain. A draft without Clear keeps its first
+        // ordinary authored weather shape as that reference; no climate rule is added.
+        _weatherBaseline = _rules[0];
+        foreach (var rule in _rules)
+        {
+            if (rule.Weather is FishingWeather.Wind or FishingWeather.Rain)
+                continue;
+            _weatherBaseline = rule;
+            break;
+        }
     }
 
     public FishingConditions GetConditions(TimeSpan elapsed, ulong seed) => Sample(ToMinutes(elapsed), seed);
@@ -131,11 +164,41 @@ public sealed class FishingWeatherSchedule
         var phase = day ? (minute - _sunrise) / daylight
             : (minute - _sunset + (minute < _sunrise ? DayMinutes : 0)) / (DayMinutes - daylight);
         var rule = Pick(WindowAt(absolute), seed);
-        var values = day ? rule.Day : rule.Night;
+        var bite = _moderateActivity
+            ? ModerateBite(rule, day, phase)
+            : Interpolate(day ? rule.Day : rule.Night, phase);
+        return new(clock, day, rule.Weather, bite) { LinePressure = rule.LinePressure };
+    }
+
+    private double ModerateBite(Rule weather, bool day, double phase)
+    {
+        // Wind maintains the calm time curve; rain adds 10% at the same local time.
+        // Authored regional day/night silhouettes are retained in a deliberately
+        // narrow band, rather than allowing a raw 0.27..1.55 curve to overpower
+        // the general morning > midday > night preference.
+        var regional = weather.Weather is FishingWeather.Wind or FishingWeather.Rain ? _weatherBaseline : weather;
+        var dawn = (regional.Day[0] + regional.Night[^1]) / 2;
+        var dusk = (regional.Day[^1] + regional.Night[0]) / 2;
+        var raw = Interpolate(day ? regional.Day : regional.Night, phase,
+            first: day ? dawn : dusk, last: day ? dusk : dawn);
+        var deviation = regional.HalfRange > 1e-12
+            ? Math.Clamp((raw - regional.Midpoint) / regional.HalfRange, -1, 1) * RegionalDeviation
+            : 0;
+        var bias = Interpolate(day ? DayBias : NightBias, phase, smooth: true);
+        return (bias + deviation) * (weather.Weather == FishingWeather.Rain ? 1.10 : 1);
+    }
+
+    private static double Interpolate(double[] values, double phase, double? first = null,
+        double? last = null, bool smooth = false)
+    {
         var point = Math.Clamp(phase, 0, 1) * (values.Length - 1);
         var i = Math.Min((int) point, values.Length - 2);
-        return new(clock, day, rule.Weather, values[i] + (values[i + 1] - values[i]) * (point - i))
-            { LinePressure = rule.LinePressure };
+        var a = i == 0 ? first ?? values[i] : values[i];
+        var b = i+1 == values.Length-1 ? last ?? values[i+1] : values[i+1];
+        var t = point-i;
+        if (smooth)
+            t = t*t*(3-2*t);
+        return a + (b-a)*t;
     }
 
     private Rule Pick(long window, ulong seed)
@@ -186,5 +249,6 @@ public sealed class FishingWeatherSchedule
         return result;
     }
 
-    private readonly record struct Rule(FishingWeather Weather, int Weight, double[] Day, double[] Night, float LinePressure);
+    private readonly record struct Rule(FishingWeather Weather, int Weight, double[] Day, double[] Night,
+        float LinePressure, double Midpoint, double HalfRange);
 }

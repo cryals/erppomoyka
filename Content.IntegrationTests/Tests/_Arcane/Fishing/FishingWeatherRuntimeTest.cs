@@ -49,7 +49,7 @@ public sealed class FishingWeatherRuntimeTest : GameTest
             // This separate clock fixture is globally registered by the native test prototype loader.
             var profiles = SProtoMan.EnumeratePrototypes<FishingWeatherPrototype>()
                 .Where(p => p.ID != "TestFishingEnvironmentClockProfile").ToArray();
-            Assert.That(profiles, Has.Length.EqualTo(26));
+            Assert.That(profiles, Has.Length.EqualTo(28));
             Assert.That(profiles.Where(p => !p.Draft).Select(p => p.ID), Is.EquivalentTo(new[] { Texas.Id, Czech.Id, Missouri.Id }));
             Assert.That(SProtoMan.Index(Texas).CycleMinutes, Is.EqualTo(36));
             Assert.That(SProtoMan.Index(Czech).CycleMinutes, Is.EqualTo(49));

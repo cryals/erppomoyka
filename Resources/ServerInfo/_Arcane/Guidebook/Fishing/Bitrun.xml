@@ -30,6 +30,8 @@ Catch [bold]five fish in total[/bold] during this domain run. Fish caught by the
 
 Use the loaner's cast action. Wait for the circular indicator to show a bite, then press [keybind="ActivateItemInHand"/] when the fish enters the moving sector. During the fight, scroll up to reel in and down to release line (or use the fishing control bindings). Keep the tension away from both extremes. When the fish is at the bank, use [keybind="ActivateItemInHand"/] again to land it.
 
+On water bodies with an active environment, each location has its own in-game local clock. It keeps advancing during the shift even when nobody is fishing or the domain is closed. Bites are slightly more frequent in the morning than at midday, and slightly less frequent at night. Rain raises activity by 10% at the same local time; wind increases line tension. Neither changes the species in the catch table.
+
 Completing the objective awards the usual Bitrunning rewards during the current shift. The § shown next to a trip's cost comes from the shared quantum server balance, not from any player's personal Bitrunning points.
 
 ## Return to the station
