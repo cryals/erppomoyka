@@ -270,7 +270,8 @@
   - FishingEquip
   requiredExperiments:
   - ScanningFish
-  # TODO
+  recipeUnlocks:
+  - ArcaneFishingBodyFloatTele
   position: 11,-3
 
 - type: technology

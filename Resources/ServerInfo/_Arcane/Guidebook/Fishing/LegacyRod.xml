@@ -9,6 +9,12 @@ The ordinary, makeshift and golden rods use the same controls.
 - Ask Cargo for the standard fishing supplies crate, or print an ordinary fishing rod at a powered Service TechFab linked to research with fishing equipment available. The ordinary rod is ready to fish as printed. No separate bait is needed.
 - The modular rig and its tackle are printed as separate parts. An empty modular rig is not the ordinary fishing rod and is not ready to cast.
 
+## Upgrade a modular float rod
+
+Scan three separate fish at a research console. The same fish cannot count twice; different fish of one species can count. Once the advanced fishing research is purchased for 5,000 general research points, the linked Service TechFab or fishing workbench can print the telescopic blank for one sheet each of steel, glass and plastic. Keep the starter reel, mono line, barbed hook and pear float. Store the original rod and new blank in the linked tackle rack, select the blank at the workbench, assemble and collect the rod there.
+
+The blank is longer (4.5 to 6.5 m). The starter line still limits the outfit to 0.90 kgf: changing just the blank does not make the line stronger. This unlock is for fabrication and assembly only. The modular setup is not yet enabled for the public Lone Star loaner fishing route.
+
 ## Cast and reel
 
 - Hold the rod in your active hand. Use the rod's [bold]Throw fishing lure[/bold] action, then pick a spot within reach. Try a fishing pool or a fishable water tile.

@@ -1,0 +1,253 @@
+using System.Linq;
+using Content.Arcane.Server.Fishing;
+using Content.Arcane.Server.Fishing.Logistics;
+using Content.Arcane.Shared.Fishing;
+using Content.Arcane.Shared.Fishing.Logistics;
+using Content.Shared.DeviceLinking;
+using Content.IntegrationTests.Tests.Interaction;
+using Content.Server.Atmos.EntitySystems;
+using Content.Shared.Atmos;
+using Content.Server.Lathe;
+using Content.Server.Power.EntitySystems;
+using Content.Server.Research.Systems;
+using Content.Shared.Inventory;
+using Content.Shared.Lathe;
+using Content.Shared.Materials;
+using Content.Shared.Research.Components;
+using Content.Shared.Research.Prototypes;
+using Robust.Shared.Map;
+
+namespace Content.IntegrationTests.Tests._Arcane.Fishing;
+
+/// <summary>
+/// Exercise the player-facing research gate and material-to-item route using actual powered machines.
+/// This test does not enable fishing on any water prototype or imply that modular bait can be consumed there.
+/// </summary>
+public sealed class AdvancedTeleFloatResearchTest : InteractionTest
+{
+    private const string Recipe = "ArcaneFishingBodyFloatTele";
+    private const string Tech = "FishingEquipAdv";
+    private const string Experiment = "ScanningFish";
+    protected override string PlayerPrototype => "MobHuman";
+
+    [Test]
+    public async Task ResearchByScanningUnlocksPaidTeleFloatAndCollectsAssembledRod()
+    {
+        EntityUid service = default, bench = default, rack = default, server = default, console = default;
+        FishingWorkbenchBoardPrintProbeComponent benchOutput = null!;
+        FishingWorkbenchBoardPrintProbeComponent output = null!;
+        await Server.WaitAssertion(() =>
+        {
+            var gas = new float[Atmospherics.AdjustedNumberOfGases];
+            gas[(int) Gas.Oxygen] = 21.824779f;
+            gas[(int) Gas.Nitrogen] = 82.10312f;
+            Server.System<AtmosphereSystem>().SetMapAtmosphere(MapData.MapUid, false, new GasMixture(gas, Atmospherics.T20C));
+            var plating = new Tile(Server.ResolveDependency<ITileDefinitionManager>()["Plating"].TileId);
+            var cells = new List<(Vector2i, Tile)>();
+            for (var x = -2; x <= 2; x++)
+            for (var y = -2; y <= 2; y++)
+                cells.Add((new Vector2i(x, y), plating));
+            Server.System<SharedMapSystem>().SetTiles(MapData.Grid.Owner, MapData.Grid.Comp, cells);
+            var origin = MapData.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            Transform.SetCoordinates(SPlayer, origin);
+            PlayerCoords = SEntMan.GetNetCoordinates(origin);
+            foreach (var coord in new[] { (-2, 0), (-1, 0), (0, 0), (1, 0), (0, 1), (0, -1) })
+                SSpawnAtPosition("CableApcExtension", origin.Offset(new Vector2(coord.Item1, coord.Item2)));
+            SSpawnAtPosition("APCHyperCapacity", origin.Offset(-Vector2.UnitY));
+            service = SSpawnAtPosition("ServiceTechFab", origin.Offset(Vector2.UnitY));
+            server = SSpawnAtPosition("ResearchAndDevelopmentServer", origin.Offset(-2 * Vector2.UnitX));
+            bench = SSpawnAtPosition("ArcaneFishingWorkbench", origin.Offset(-Vector2.UnitX));
+            rack = SSpawnAtPosition("ArcaneFishingTackleLoadingRack", origin.Offset(new Vector2(-1, 1)));
+            Assert.That(Server.System<SharedDeviceLinkSystem>().ToggleLink(SPlayer, bench, rack,
+                FishingDepotSystem.SourcePort, FishingDepotSystem.SinkPort), Is.True);
+            benchOutput = SEntMan.AddComponent<FishingWorkbenchBoardPrintProbeComponent>(bench);
+            var card = SSpawnAtPosition("RDIDCard", origin);
+            Assert.That(Server.System<InventorySystem>().TryEquip(SPlayer, card, "id", force: true));
+            output = SEntMan.AddComponent<FishingWorkbenchBoardPrintProbeComponent>(service);
+        });
+        var consoleNet = await SpawnTarget("ComputerResearchAndDevelopment");
+        console = SGetEntity(consoleNet);
+        await RunTicks(32);
+        await Server.WaitAssertion(() =>
+        {
+            var research = Server.System<ResearchSystem>();
+            foreach (var machine in new[] { service, bench, server, console })
+                Assert.That(Server.System<PowerReceiverSystem>().IsPowered(machine), Is.True, machine.ToString());
+            foreach (var machine in new[] { service, bench, console })
+            {
+                Assert.That(research.TryGetClientServer(machine, out var linked, out _), Is.True);
+                Assert.That(linked, Is.EqualTo(server));
+            }
+            var db = SComp<TechnologyDatabaseComponent>(server);
+            Assert.That(db.ResearchedTechnologies.Any(x => x.Id == "FishingEquip"));
+            Assert.That(db.ResearchedTechnologies.Any(x => x.Id == Tech), Is.False);
+            Assert.That(db.ActiveExperiments, Does.Contain(Experiment));
+            Assert.That(IsAvailable(), Is.False);
+            var storage = Server.System<SharedMaterialStorageSystem>();
+            foreach (var sheet in new[] { "SheetSteel1", "SheetGlass1", "SheetPlastic1" })
+            {
+                var material = SSpawnAtPosition(sheet, MapData.GridCoords);
+                Assert.That(storage.TryInsertMaterialEntity(SPlayer, material, service), Is.True, sheet);
+            }
+            var costs = Server.ProtoMan.Index<LatheRecipePrototype>(Recipe);
+            Assert.That(costs.ApplyMaterialDiscount, Is.False);
+            Assert.That(costs.Result?.Id, Is.EqualTo(Recipe));
+            Assert.That(costs.Materials.Count, Is.EqualTo(3));
+            foreach (var mat in new[] { "Steel", "Glass", "Plastic" })
+            {
+                Assert.That(costs.Materials[mat], Is.EqualTo(100));
+                Assert.That(storage.GetMaterialAmount(service, mat), Is.EqualTo(100));
+            }
+
+            // Disable only passive generation in this fixture so the actual research purchase has
+            // an exact auditable debit. Keep every machine powered and all research gates intact.
+            SEntMan.EnsureComponent<ResearchServerControlStatusComponent>(server).GenerationEnabled = false;
+            Assert.That(research.GetPointGenerationPerSecond(server), Is.Empty);
+            // Only seed currency. Never grant the experiment, research node, recipes, finished item or power.
+            // Having enough funds must not bypass the missing scans.
+            research.AddServerPointsByType(server, "General", 5000);
+        });
+
+        await Activate(consoleNet);
+        Assert.That(IsUiOpen(ResearchConsoleUiKey.Key));
+        await SendBui(ResearchConsoleUiKey.Key, new ConsoleUnlockTechnologyMessage(Tech), consoleNet);
+        await Server.WaitAssertion(() => Assert.That(IsAvailable(), Is.False));
+        await CloseBui(ResearchConsoleUiKey.Key, consoleNet);
+
+        await InteractUsing("ScrapPAI");
+        await ExpectProgress(0);
+        await InteractUsing("ArcaneFishBluegill");
+        await ExpectProgress(1);
+        await Interact(); // Same physical UID still in the active hand is not another sample.
+        await ExpectProgress(1);
+        await InteractUsing("ArcaneFishGreenSunfish");
+        await ExpectProgress(2);
+        // Same named species is allowed; it is a separate fish, not the previous UID.
+        await InteractUsing("ArcaneFishBluegill");
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<TechnologyDatabaseComponent>(server).CompletedExperiments, Does.Contain(Experiment));
+            Assert.That(IsAvailable(), Is.False, "Completing the experiment is not yet a purchase.");
+        });
+        await Activate(consoleNet);
+        Assert.That(IsUiOpen(ResearchConsoleUiKey.Key));
+        var before = 0;
+        await Server.WaitAssertion(() => before = SComp<ResearchServerComponent>(server).Points);
+        await SendBui(ResearchConsoleUiKey.Key, new ConsoleUnlockTechnologyMessage(Tech), consoleNet);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<TechnologyDatabaseComponent>(server).ResearchedTechnologies.Any(x => x.Id == Tech));
+            Assert.That(before - SComp<ResearchServerComponent>(server).Points, Is.EqualTo(5000));
+            Assert.That(IsAvailable());
+        });
+        await CloseBui(ResearchConsoleUiKey.Key, consoleNet);
+
+        Target = SEntMan.GetNetEntity(service);
+        await Activate(Target);
+        Assert.That(IsUiOpen(LatheUiKey.Key));
+        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(Recipe, 1), Target);
+        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(Recipe, 1), Target);
+        await RunTicks(360);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(output.Count, Is.EqualTo(1));
+            Assert.That(SComp<MetaDataComponent>(output.Output).EntityPrototype?.ID, Is.EqualTo(Recipe));
+            foreach (var mat in new[] { "Steel", "Glass", "Plastic" })
+                Assert.That(Server.System<SharedMaterialStorageSystem>().GetMaterialAmount(service, mat), Is.Zero, mat);
+        });
+
+        await CloseBui(LatheUiKey.Key, Target);
+        // Fabricate the whole usable layout, not just a body entity. No finished gear is spawned by the fixture.
+        var build = new (FishingRigSlot? Slot, string Id)[]
+        {
+            (null, "ArcaneFishingRig"), (FishingRigSlot.Body, Recipe),
+            (FishingRigSlot.Reel, "ArcaneFishingTackleReelOpenSpin"), (FishingRigSlot.Line, "ArcaneFishingTackleLineMono"),
+            (FishingRigSlot.Terminal, "ArcaneFishingTackleHookBarbed"), (FishingRigSlot.Float, "ArcaneFishingTackleFloatPear"),
+        };
+        var parts = new Dictionary<FishingRigSlot, EntityUid>();
+        var produced = new HashSet<EntityUid>();
+        EntityUid rig = default;
+        await Server.WaitAssertion(() =>
+        {
+            HandSys.DropAll(SPlayer); // Last scanned fish is not part of this outfit.
+            var storage = Server.System<SharedMaterialStorageSystem>();
+            foreach (var (item, count) in new[] { ("SheetSteel1", 4), ("SheetGlass1", 1), ("SheetPlastic1", 5) })
+                for (var i = 0; i < count; i++)
+                    Assert.That(storage.TryInsertMaterialEntity(SPlayer, SSpawnAtPosition(item, MapData.GridCoords), bench), Is.True);
+        });
+        Target = SEntMan.GetNetEntity(bench);
+        await Activate(Target);
+        Assert.That(IsUiOpen(LatheUiKey.Key));
+        var n = 0;
+        foreach (var (slot, id) in build)
+        {
+            n++;
+            await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(id, 1), Target);
+            var ready = false;
+            for (var tick = 0; tick < 40 && !ready; tick++)
+            {
+                await RunTicks(16);
+                await Server.WaitAssertion(() => ready = benchOutput.Count >= n);
+            }
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(benchOutput.Count, Is.EqualTo(n), id);
+                var part = benchOutput.Output;
+                Assert.That(SComp<MetaDataComponent>(part).EntityPrototype?.ID, Is.EqualTo(id));
+                Assert.That(produced.Add(part), Is.True, "One original UID per paid print.");
+                Assert.That(HandSys.TryPickupAnyHand(SPlayer, part, animate: false), Is.True);
+                Assert.That(Server.System<FishingDepotSystem>().TryDeposit(SPlayer, rack, part), Is.EqualTo(FishingDepotResult.Success));
+                if (slot is {} mount)
+                    parts.Add(mount, part);
+                else
+                    rig = part;
+            });
+        }
+        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(Recipe, 1), Target);
+        await RunTicks(360);
+        await CloseBui(LatheUiKey.Key, Target);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(benchOutput.Count, Is.EqualTo(6), "Unfunded second blank must not print.");
+            foreach (var mat in new[] { "Steel", "Glass", "Plastic" })
+                Assert.That(Server.System<SharedMaterialStorageSystem>().GetMaterialAmount(bench, mat), Is.Zero, mat);
+
+            var depot = Server.System<FishingDepotSystem>();
+            var view = depot.GetSnapshot(SPlayer, bench);
+            Assert.That(depot.Begin(SPlayer, bench, rig, view.InventoryGeneration), Is.EqualTo(FishingDepotResult.Success));
+            foreach (var (slot, part) in parts)
+            {
+                view = depot.GetSnapshot(SPlayer, bench);
+                Assert.That(depot.Stage(SPlayer, bench, view.DraftId, view.Revision, slot, part), Is.EqualTo(FishingDepotResult.Success));
+            }
+            view = depot.GetSnapshot(SPlayer, bench);
+            Assert.That(depot.Commit(SPlayer, bench, view.DraftId, view.Revision, requireOwnerReady: true), Is.EqualTo(FishingDepotResult.Success));
+            var ticket = depot.GetSnapshot(SPlayer, bench).ReadyTicket;
+            Assert.That(ticket, Is.Not.Zero);
+            Assert.That(depot.CollectReady(SPlayer, bench, rig, ticket), Is.EqualTo(FishingDepotResult.Success));
+            Assert.That(HandSys.IsHolding(SPlayer, rig, out var hand), Is.True);
+            HandSys.TrySetActiveHand(SPlayer, hand);
+            Assert.That(HandSys.TryGetActiveItem(SPlayer, out var held) && held == rig, Is.True);
+            foreach (var (slot, part) in parts)
+                Assert.That(Server.System<FishingRigSystem>().GetInstalledPart(rig, slot), Is.EqualTo(part));
+
+        });
+
+        bool IsAvailable()
+        {
+            var lathe = Server.System<LatheSystem>();
+            var onService = lathe.GetAvailableRecipes(service, SComp<LatheComponent>(service)).Any(x => x.Id == Recipe);
+            var onStation = lathe.GetAvailableRecipes(bench, SComp<LatheComponent>(bench)).Any(x => x.Id == Recipe);
+            Assert.That(onStation, Is.EqualTo(onService), "Both real research clients must honor the same gate.");
+            return onService;
+        }
+
+        async Task ExpectProgress(int expected)
+            => await Server.WaitAssertion(() =>
+            {
+                var db = SComp<TechnologyDatabaseComponent>(server);
+                Assert.That(db.ExperimentProgress.Single(x => x.ExperimentId == Experiment).Progress, Is.EqualTo(expected));
+                Assert.That(IsAvailable(), Is.False);
+            });
+    }
+}

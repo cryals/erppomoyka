@@ -73,4 +73,5 @@
     trackQueueActors: true
     dynamicPacks:
     - ArcaneFishingWorkbenchStarter
+    - ArcaneFishingWorkbenchAdvanced
   - type: FishingWorkbench

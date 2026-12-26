@@ -78,7 +78,7 @@ public sealed class FishingWorkbenchStationProgressionTest : GameTest
                 var lathe = Server.System<LatheSystem>();
                 Assert.That(lathe.GetAvailableRecipes(bench, SComp<LatheComponent>(bench)), Is.Empty);
                 Assert.That(lathe.GetAvailableRecipes(bench, SComp<LatheComponent>(bench), getUnavailable: true)
-                    .Select(x => x.Id), Is.EquivalentTo(Starter));
+                    .Select(x => x.Id), Is.EquivalentTo(Starter.Append("ArcaneFishingBodyFloatTele")));
                 Assert.That(Server.System<ResearchSystem>().TryGetClientServer(bench, out _, out _), Is.False);
                 Assert.That(Server.System<FishingWorkbenchSystem>().GetInstalledTier(bench), Is.GreaterThanOrEqualTo(1));
                 server = SSpawnAtPosition("ResearchAndDevelopmentServer", At(3, 0));

@@ -7,3 +7,9 @@
   - ArcaneFishingTackleLineMono
   - ArcaneFishingTackleHookBarbed
   - ArcaneFishingTackleFloatPear
+
+# The workshop is capable of printing this recipe, but does not grant its research.
+- type: latheRecipePack
+  id: ArcaneFishingWorkbenchAdvanced
+  recipes:
+  - ArcaneFishingBodyFloatTele

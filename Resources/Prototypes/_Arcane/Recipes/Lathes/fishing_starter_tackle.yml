@@ -60,3 +60,15 @@
   applyMaterialDiscount: false
   materials:
     Plastic: 100
+
+- type: latheRecipe
+  id: ArcaneFishingBodyFloatTele
+  result: ArcaneFishingBodyFloatTele
+  categories:
+  - Service
+  completetime: 4
+  applyMaterialDiscount: false
+  materials:
+    Steel: 100
+    Glass: 100
+    Plastic: 100
