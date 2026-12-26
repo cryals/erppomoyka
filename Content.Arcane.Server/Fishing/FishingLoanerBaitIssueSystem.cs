@@ -29,9 +29,20 @@ public sealed partial class LoneStarIssuedBaitRuntimeComponent : Component
     internal Func<BaseContainer, bool>? NativeRemoveGuard;
 }
 
+/// <summary>Exact two cabin-issued boot pairs, separate from bait and station boots.</summary>
+[RegisterComponent, UnsavedComponent]
+public sealed partial class LoneStarCabinBootRuntimeComponent : Component
+{
+    internal EntityUid Server;
+    internal EntityUid Map;
+    internal EntityUid Grid;
+}
+
 public sealed partial class FishingLoanerBaitIssueSystem : EntitySystem
 {
     private const int Portions = 12;
+    private const int BootPairs = 2;
+    internal const string CabinBootPrototype = "ArcaneLoneStarCabinFishingBoots";
     [Dependency] private SharedEntityStorageSystem _storage = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private MetaDataSystem _meta = default!;
@@ -44,6 +55,9 @@ public sealed partial class FishingLoanerBaitIssueSystem : EntitySystem
         SubscribeLocalEvent<LoneStarIssuedBaitRuntimeComponent, BeforeGettingEquippedHandEvent>(OnBeforePickup);
         SubscribeLocalEvent<LoneStarIssuedBaitRuntimeComponent, ContainerGettingRemovedAttemptEvent>(OnContainerRemovalAttempt);
         SubscribeLocalEvent<LoneStarIssuedBaitRuntimeComponent, MetaFlagRemoveAttemptEvent>(OnMetaFlagRemoveAttempt);
+        SubscribeLocalEvent<LoneStarCabinBootRuntimeComponent, MapUidChangedEvent>(OnBootMoved);
+        SubscribeLocalEvent<LoneStarCabinBootRuntimeComponent, ContainerGettingInsertedAttemptEvent>(OnBootContainerAttempt);
+        SubscribeLocalEvent<LoneStarCabinBootRuntimeComponent, MetaFlagRemoveAttemptEvent>(OnBootMetaFlagRemoveAttempt);
     }
 
     // Only the real coldboot loader calls this, before activation/debit.
@@ -72,7 +86,7 @@ public sealed partial class FishingLoanerBaitIssueSystem : EntitySystem
         if (crate is not { } target || issuer == null || issuer.IssuanceAttempted ||
             !TryComp<EntityStorageComponent>(target, out var storage) || storage.Open ||
             storage.Contents.ContainedEntities.Count != 6 ||
-            storage.Capacity - storage.Contents.ContainedEntities.Count < Portions)
+            storage.Capacity - storage.Contents.ContainedEntities.Count < Portions + BootPairs)
             return false;
 
         // Even a failed attempt is not retried on this grid. Caller deletes failed map.
@@ -104,11 +118,37 @@ public sealed partial class FishingLoanerBaitIssueSystem : EntitySystem
                 return false;
         }
 
+        // The same one coldboot attempt owns the two boot originals. Never issue
+        // clothing on crate open, avatar connection, or subsequent retry.
+        var boots = new List<EntityUid>(BootPairs);
+        for (var i = 0; i < BootPairs; i++)
+        {
+            if (!IsLive(target) || storage.Open || !InDomain(target, map, grid))
+                return false;
+
+            var boot = Spawn(CabinBootPrototype, Transform(target).Coordinates);
+            var receipt = EnsureComp<LoneStarCabinBootRuntimeComponent>(boot);
+            receipt.Server = server;
+            receipt.Map = map;
+            receipt.Grid = grid;
+            _meta.AddFlag(boot, MetaDataFlags.ExtraTransformEvents);
+            boots.Add(boot);
+
+            if (!InDomain(boot, map, grid) || !_storage.CanInsert(boot, target, storage) ||
+                storage.Open || !_storage.Insert(boot, target, storage) ||
+                !ContainedExactly(boot, target, storage, map, grid))
+                return false;
+        }
+
         return IsLive(target) && !storage.Open &&
-               storage.Contents.ContainedEntities.Count == original.Length + issued.Count &&
+               storage.Contents.ContainedEntities.Count == original.Length + issued.Count + boots.Count &&
                original.All(x => IsLive(x) && InDomain(x, map, grid) && Transform(x).ParentUid == target &&
                    _containers.TryGetContainingContainer(x, out var current) && ReferenceEquals(current, storage.Contents)) &&
-               issued.All(x => ContainedExactly(x, target, storage, map, grid));
+               issued.All(x => ContainedExactly(x, target, storage, map, grid)) &&
+               boots.All(x => ContainedExactly(x, target, storage, map, grid) &&
+                   TryComp<LoneStarCabinBootRuntimeComponent>(x, out var receipt) &&
+                   receipt.Server == server && receipt.Map == map && receipt.Grid == grid &&
+                   (MetaData(x).Flags & MetaDataFlags.ExtraTransformEvents) != 0);
     }
 
     internal bool IsIssuedForRig(EntityUid bait, EntityUid rig)
@@ -197,6 +237,25 @@ public sealed partial class FishingLoanerBaitIssueSystem : EntitySystem
         // Transform is still propagating; only queue deletion, never reparent or delete synchronously.
         if (args.OldMap == bait.Comp.Map && args.NewMap != bait.Comp.Map && IsLive(bait.Owner))
             QueueDel(bait.Owner);
+    }
+
+    private void OnBootContainerAttempt(Entity<LoneStarCabinBootRuntimeComponent> item, ref ContainerGettingInsertedAttemptEvent args)
+    {
+        if (!InDomain(item.Owner, item.Comp.Map, item.Comp.Grid) ||
+            !InDomain(args.Container.Owner, item.Comp.Map, item.Comp.Grid))
+            args.Cancel();
+    }
+
+    private void OnBootMoved(Entity<LoneStarCabinBootRuntimeComponent> item, ref MapUidChangedEvent args)
+    {
+        if (args.OldMap == item.Comp.Map && args.NewMap != item.Comp.Map && IsLive(item.Owner))
+            QueueDel(item.Owner);
+    }
+
+    private void OnBootMetaFlagRemoveAttempt(Entity<LoneStarCabinBootRuntimeComponent> item, ref MetaFlagRemoveAttemptEvent args)
+    {
+        if ((args.ToRemove & MetaDataFlags.ExtraTransformEvents) != 0 && item.Comp.LifeStage <= ComponentLifeStage.Running)
+            args.ToRemove &= ~MetaDataFlags.ExtraTransformEvents;
     }
 
     private void OnMetaFlagRemoveAttempt(Entity<LoneStarIssuedBaitRuntimeComponent> bait, ref MetaFlagRemoveAttemptEvent args)

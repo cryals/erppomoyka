@@ -172,7 +172,7 @@ public sealed class LoneStarFittedLoanerCircularTest : GameTest
                     Assert.That(crate.IsValid(), Is.False);
                     crate = candidate;
                     Assert.That(xform.Coordinates.Position, Is.EqualTo(new Vector2(4.5f, 20.5f)));
-                    Assert.That(contents.Contents.ContainedEntities, Has.Count.EqualTo(18));
+                    Assert.That(contents.Contents.ContainedEntities, Has.Count.EqualTo(20));
                     stock = contents.Contents.ContainedEntities
                         .Where(x => SEntMan.HasComponent<LoneStarIssuedBaitRuntimeComponent>(x)).ToArray();
                 }
@@ -218,7 +218,7 @@ public sealed class LoneStarFittedLoanerCircularTest : GameTest
                 Assert.That(storage.TryOpenStorage(actor, crate), Is.True);
                 Assert.That(hands.TryPickupAnyHand(actor, chosen, animate: false), Is.True);
                 Assert.That(storage.TryCloseStorage(crate, actor), Is.True);
-                Assert.That(SComp<EntityStorageComponent>(crate).Contents.ContainedEntities, Has.Count.EqualTo(17));
+                Assert.That(SComp<EntityStorageComponent>(crate).Contents.ContainedEntities, Has.Count.EqualTo(19));
                 var load = verbs.GetLocalVerbs(rod, actor, typeof(InteractionVerb))
                     .Single(v => v.Text == Loc.GetString("fishing-loaner-bait-load"));
                 verbs.ExecuteVerb(load, actor, rod);

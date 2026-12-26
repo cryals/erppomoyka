@@ -88,7 +88,7 @@ public sealed class LoneStarFittedBaitTest : GameTest
                     allCrateContents = contents.Contents.ContainedEntities.ToArray();
                 }
                 Assert.That(crate.IsValid(), Is.True);
-                Assert.That(allCrateContents.Distinct().Count(), Is.EqualTo(18));
+                Assert.That(allCrateContents.Distinct().Count(), Is.EqualTo(20));
                 stock = allCrateContents.Where(x => SEntMan.HasComponent<LoneStarIssuedBaitRuntimeComponent>(x)).ToArray();
                 Assert.That(stock.Select(Id), Is.EquivalentTo(Enumerable.Repeat("ArcaneFishingBaitBread", 6)
                     .Concat(Enumerable.Repeat("ArcaneFishingBaitDough", 6))));
@@ -97,6 +97,7 @@ public sealed class LoneStarFittedBaitTest : GameTest
                     "ClothingHeadFishCap", "ClothingHeadFishCap",
                     "DrinkWaterBottleFull", "DrinkWaterBottleFull",
                     "FoodBreadPlainSlice", "FoodBreadPlainSlice",
+                    "ArcaneLoneStarCabinFishingBoots", "ArcaneLoneStarCabinFishingBoots",
                 }));
                 foreach (var portion in stock)
                 {
