@@ -45,7 +45,7 @@ using Robust.UnitTesting.Pool;
 namespace Content.IntegrationTests.Tests._Arcane.Fishing;
 
 /// <summary>
-/// Uses the staged Mudwater map through a fixture-only direct domain, original loaners and stock
+/// Uses the actual catalog Mudwater route, original loaners and stock
 /// water tables. No substituted water, accelerated bite, or forced species.
 /// </summary>
 [TestOf(typeof(FloatCycleSystem))]
@@ -53,27 +53,11 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true, Fresh = true, Destructive = true, ServerSeed = 47301 };
 
-    // Load explicitly into this disposable test pair; TestPrototypes attributes load globally.
-    private const string PilotDomain = """
-- type: bitrunningVirtualDomain
-  id: MudwaterRiver
-  name: bitrunning-domain-mudwater-river-name
-  description: bitrunning-domain-mudwater-river-desc
-  difficulty: Peaceful
-  isFishing: true
-  cost: 0
-  hiddenUntilScanned: false
-  mapPath: /Maps/_Arcane/Bitrun/fishing/mudwater-river.yml
-  objectiveType: CatchFish
-  objectiveTarget: 5
-""";
-
     [TestCase("ArcaneMudwaterSummerBendFishingWater", 11.5f, 21.5f, 15.5f)]
     [TestCase("ArcaneMudwaterPikeShoalFishingWater", 10.5f, 6.5f, 14.5f)]
     public async Task OriginalLoanerOnMudwaterPilotWaterSendsCircularViewAndAwardsRealFish(
         string expectedWater, float originX, float originY, float aimX)
     {
-        await Pair.LoadPrototypes([PilotDomain]);
         await Pair.CreateTestMap();
         var quantum = SEntMan.System<QuantumServerSystem>();
         var cycle = SEntMan.System<FloatCycleSystem>();
@@ -111,6 +95,8 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
                 pod = SSpawnAtPosition("Netpod", station.Offset(Vector2.UnitX));
                 SEntMan.RemoveComponent<ApcPowerReceiverComponent>(server);
                 SEntMan.RemoveComponent<ApcPowerReceiverComponent>(pod);
+                // Explicit fixture funding only, not a claim of earning shared points.
+                SComp<QuantumServerComponent>(server).Points = 1;
                 Assert.That(quantum.TryColdBoot(server, "MudwaterRiver"), Is.True);
                 run = SComp<QuantumServerComponent>(server);
                 domainMap = run.DomainMapUid!.Value;
@@ -447,7 +433,6 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
     [Test]
     public async Task FixtureRouteNeverEntersOrdinaryRandomSelection()
     {
-        await Pair.LoadPrototypes([PilotDomain]);
         await Pair.CreateTestMap();
         await Server.WaitAssertion(() =>
         {
@@ -460,7 +445,7 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
             var run = SEntMan.AddComponent<QuantumServerComponent>(server);
             try
             {
-                run.Points = 0;
+                run.Points = 1; // Ensure the paid public route is affordable before random filtering.
                 run.ScannerTier = 1;
                 var oldEligible = domains.GetAllDomains()
                     .Where(d => d.Cost <= run.Points)
@@ -488,7 +473,6 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
     [Test]
     public async Task FixtureColdBootHasClosedCabinAndThreePoweredLights()
     {
-        await Pair.LoadPrototypes([PilotDomain]);
         await Pair.CreateTestMap();
         var quantum = SEntMan.System<QuantumServerSystem>();
         EntityUid server = default;
@@ -499,6 +483,8 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
             {
                 server = SSpawnAtPosition(null, TestMap!.GridCoords);
                 run = SEntMan.AddComponent<QuantumServerComponent>(server);
+                // Explicit fixture funding only, not a claim of earning shared points.
+                SComp<QuantumServerComponent>(server).Points = 1;
                 Assert.That(quantum.TryColdBoot(server, "MudwaterRiver"), Is.True);
                 var grid = run.DomainGridUid!.Value;
                 Assert.That(run.SpawnCoordinates, Is.EqualTo(At(grid, 7.5f, 24.5f)));
@@ -571,7 +557,6 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
     [Test]
     public async Task NativeWalkThroughAllCabinDoorsAndExitSensorKeepsBothLoanersInDomain()
     {
-        await Pair.LoadPrototypes([PilotDomain]);
         await Pair.CreateTestMap();
         var quantum = SEntMan.System<QuantumServerSystem>();
         var minds = SEntMan.System<SharedMindSystem>();
@@ -597,6 +582,8 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
                 pod = SSpawnAtPosition("Netpod", station.Offset(Vector2.UnitX));
                 SEntMan.RemoveComponent<ApcPowerReceiverComponent>(server);
                 SEntMan.RemoveComponent<ApcPowerReceiverComponent>(pod);
+                // Explicit fixture funding only, not a claim of earning shared points.
+                SComp<QuantumServerComponent>(server).Points = 1;
                 Assert.That(quantum.TryColdBoot(server, "MudwaterRiver"), Is.True);
                 var run = SComp<QuantumServerComponent>(server);
                 map = run.DomainMapUid!.Value;

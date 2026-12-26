@@ -39,6 +39,21 @@
   objectiveType: CatchFish
   objectiveTarget: 5
 
+# SS14 shared-server economy: reviewed separately from Fishing Planet travel/license prices.
+- type: bitrunningVirtualDomain
+  id: MudwaterRiver
+  name: bitrunning-domain-mudwater-river-name
+  description: bitrunning-domain-mudwater-river-desc
+  difficulty: Peaceful
+  isFishing: true
+  cost: 1
+  requiredScannerTier: 1
+  serverRewardPoints: 1
+  bitrunningRewardPoints: 60
+  mapPath: /Maps/_Arcane/Bitrun/fishing/mudwater-river.yml
+  objectiveType: CatchFish
+  objectiveTarget: 5
+
 - type: bitrunningVirtualDomain
   id: GrasslandHunt
   name: bitrunning-domain-grassland-hunt-name

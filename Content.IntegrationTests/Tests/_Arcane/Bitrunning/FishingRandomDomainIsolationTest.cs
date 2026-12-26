@@ -32,6 +32,10 @@ public sealed class FishingRandomDomainIsolationTest : GameTest
             Assert.That(actualTexas.IsFishing, Is.True);
             Assert.That(actualTexas.Difficulty, Is.EqualTo(BitrunningDifficulty.Peaceful));
             Assert.That(actualTexas.Cost, Is.Zero);
+            Assert.That(domains.TryGetDomain("MudwaterRiver", out var missouri), Is.True);
+            Assert.That(missouri!.IsFishing, Is.True);
+            Assert.That(missouri.Difficulty, Is.EqualTo(BitrunningDifficulty.Peaceful));
+            Assert.That(missouri.Cost, Is.EqualTo(1));
             Assert.That(domains.TryGetDomain("BreezeBay", out var breeze), Is.True);
             Assert.That(breeze!.IsFishing, Is.False, "Legacy non-fishing domains must remain ordinary candidates.");
 
@@ -85,10 +89,13 @@ public sealed class FishingRandomDomainIsolationTest : GameTest
                 if (scannerTier >= 1)
                     Assert.That(oldEligible.Select(d => d.ID), Does.Contain("LoneStarLake"));
 
+                if (scannerTier >= 1 && points >= 1)
+                    Assert.That(oldEligible.Select(d => d.ID), Does.Contain("MudwaterRiver"));
                 var expected = oldEligible.Where(d => !d.IsFishing).Select(d => d.ID).ToArray();
                 var candidates = quantum.GetRandomDomainCandidates(server);
                 Assert.That(candidates, Is.EqualTo(expected), "Only IsFishing may remove entries; preserve order and eligibility.");
                 Assert.That(candidates, Does.Not.Contain("LoneStarLake"));
+                Assert.That(candidates, Does.Not.Contain("MudwaterRiver"));
 
                 // Exercise the real random selection once. All candidate membership is deterministic above.
                 var chosen = quantum.GetRandomDomainId(server);

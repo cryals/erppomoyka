@@ -24,7 +24,7 @@ using Robust.Shared.Utility;
 
 namespace Content.IntegrationTests.Tests._Arcane.Fishing;
 
-/// <summary>Verifies the approved fish data and that the staged Mudwater grid has no catalog entry.</summary>
+/// <summary>Verifies the approved fish data and exact single public Mudwater catalog entry.</summary>
 public sealed class MudwaterFishBalanceCandidateTest : InteractionTest
 {
     private const string MudwaterRoot = "ArcaneBaseMudwaterFish";
@@ -121,7 +121,7 @@ public sealed class MudwaterFishBalanceCandidateTest : InteractionTest
     }
 
     [Test]
-    public async Task StagedSpeciesAndAllDescendantsAreAbsentFromReachableCatchSources()
+    public async Task SpeciesAndAllDescendantsAreRestrictedToExactMudwaterSourceTables()
     {
         await Server.WaitAssertion(() =>
         {
@@ -150,8 +150,7 @@ public sealed class MudwaterFishBalanceCandidateTest : InteractionTest
                 Assert.That(water.TryComp<FishingWaterProfileComponent>(out var profile, SEntMan.ComponentFactory), Is.True);
                 Assert.That(profile!.Region.Id, Is.EqualTo("fishing-water-region-mudwater"));
                 Assert.That(profile.Sector.Id, Is.EqualTo(stage.Sector));
-                // Modern capability on the two staged waters is not domain access:
-                // the production catalogue must still contain no Mudwater route.
+                // Only the two approved source profiles have modern fishing enabled.
                 Assert.That(profile.ExternalCycle, Is.EqualTo(stage.Fish.Length > 0));
                 Assert.That(spot!.ZoneWater, Is.EqualTo(stage.Fish.Length > 0));
                 var selector = spot.FishList as NestedSelector;
@@ -206,12 +205,22 @@ public sealed class MudwaterFishBalanceCandidateTest : InteractionTest
             while (spots.MoveNext(out var uid, out var spot))
                 AssertNoRelease(spot.FishList, $"live FishingSpot {uid}");
 
-            foreach (var domain in SProtoMan.EnumeratePrototypes<BitrunningVirtualDomainPrototype>())
-            {
-                Assert.That(domain.ID.Contains("Mudwater", StringComparison.OrdinalIgnoreCase) ||
-                    domain.MapPath.ToString().Contains("mudwater", StringComparison.OrdinalIgnoreCase),
-                    Is.False, "no Mudwater domain in this patch");
-            }
+            var mudwaterDomains = SProtoMan.EnumeratePrototypes<BitrunningVirtualDomainPrototype>()
+                .Where(domain => domain.ID.Contains("Mudwater", StringComparison.OrdinalIgnoreCase) ||
+                    domain.MapPath.ToString().Contains("mudwater", StringComparison.OrdinalIgnoreCase)).ToArray();
+            Assert.That(mudwaterDomains, Has.Length.EqualTo(1));
+            var mudwater = mudwaterDomains.Single();
+            Assert.That(mudwater.ID, Is.EqualTo("MudwaterRiver"));
+            Assert.That(mudwater.MapPath.CanonPath, Is.EqualTo(StagedMap));
+            Assert.That(mudwater.IsFishing, Is.True);
+            Assert.That(mudwater.Difficulty, Is.EqualTo(Content.Arcane.Shared.Bitrunning.BitrunningDifficulty.Peaceful));
+            Assert.That(mudwater.Cost, Is.EqualTo(1));
+            Assert.That(mudwater.RequiredScannerTier, Is.EqualTo(1));
+            Assert.That(mudwater.ObjectiveTarget, Is.EqualTo(5));
+            Assert.That(mudwater.ObjectiveType, Is.EqualTo(Content.Arcane.Shared.Bitrunning.BitrunningObjectiveType.CatchFish));
+            Assert.That(mudwater.ServerRewardPoints, Is.EqualTo(1));
+            Assert.That(mudwater.BitrunningRewardPoints, Is.EqualTo(60));
+            Assert.That(mudwater.FishingEnvironmentProfile, Is.Null);
             foreach (var map in SProtoMan.EnumeratePrototypes<GameMapPrototype>())
             {
                 Assert.That(string.Equals(map.MapPath.CanonPath, StagedMap, StringComparison.OrdinalIgnoreCase),
@@ -297,6 +306,7 @@ public sealed class MudwaterFishBalanceCandidateTest : InteractionTest
                     {
                         Assert.That(actual, Is.EqualTo(uid));
                         Assert.That(profile!.Sector.Id, Is.EqualTo(stage.Sector));
+                        Assert.That(profile.ExternalCycle, Is.True);
                     }
                     Assert.That(tables.ListSpawns(spot.FishList).Select(r => r.spawn.Id), Is.EquivalentTo(stage.Fish));
                 }

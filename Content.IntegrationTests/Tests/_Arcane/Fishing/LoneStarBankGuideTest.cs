@@ -1,4 +1,8 @@
 using System.Linq;
+using Content.Arcane.Shared.Bitrunning.Prototypes;
+using Content.Client.UserInterface.Systems.Guidebook;
+using Content.Shared.Verbs;
+using Robust.Shared.Map;
 using Content.Arcane.Shared.Fishing.Logistics;
 using Content.Client.Guidebook;
 using Content.Goobstation.Shared.Fishing.Components;
@@ -27,6 +31,9 @@ public sealed class LoneStarBankGuideTest : GameTest
         var active = coves.Concat(dams).Concat(either).ToHashSet(StringComparer.Ordinal);
         await Server.WaitAssertion(() =>
         {
+            Assert.That(SProtoMan.TryIndex<BitrunningVirtualDomainPrototype>("MudwaterRiver", out var missouri), Is.True);
+            Assert.That(missouri!.IsFishing, Is.True);
+            Assert.That(missouri.MapPath.CanonPath, Is.EqualTo("/Maps/_Arcane/Bitrun/fishing/mudwater-river.yml"));
             var cove = ReadWater("ArcaneLoneStarCoveFishingWater", "ArcaneLoneStarCoveFishTable");
             var dam = ReadWater("ArcaneLoneStarDamFishingWater", "ArcaneLoneStarDamFishTable");
             Assert.That(cove, Is.EquivalentTo(coves.Concat(either)));
@@ -77,6 +84,12 @@ public sealed class LoneStarBankGuideTest : GameTest
             Assert.That(rackPrototype.TryComp<FishingRackDisplayComponent>(out _, CEntMan.ComponentFactory), Is.True);
             Assert.That(rackGuide.Text.CanonPath, Is.EqualTo("/ServerInfo/_Arcane/Guidebook/Fishing/LoadingRack.xml"));
             allowedEntries.Add(rackGuideId.Id);
+            // The one Missouri non-card guide is public only with its actual production catalog route.
+            ProtoId<GuideEntryPrototype> mudwaterGuideId = "ArcaneFishingMudwaterBanks";
+            Assert.That(prototypes.Index(parent).Children, Does.Contain(mudwaterGuideId));
+            Assert.That(prototypes.Index(mudwaterGuideId).Text.CanonPath,
+                Is.EqualTo("/ServerInfo/_Arcane/Guidebook/Fishing/MudwaterBanks.xml"));
+            allowedEntries.Add(mudwaterGuideId.Id);
             var publicGuides = prototypes.EnumeratePrototypes<GuideEntryPrototype>().ToArray();
             Assert.That(publicGuides.Where(g => g.ID.StartsWith("ArcaneFishing", StringComparison.Ordinal) ||
                 g.Text.CanonPath.StartsWith("/ServerInfo/_Arcane/Guidebook/Fishing/", StringComparison.Ordinal))
@@ -119,6 +132,47 @@ public sealed class LoneStarBankGuideTest : GameTest
                     var page = Descendants(article).ToArray();
                     Assert.That(page.OfType<GuidebookError>(), Is.Empty);
                     var ru = culture == "ru-RU";
+
+                    // The actual Missouri loaner help must open its own localized article, not Texas gear instructions.
+                    var mudwaterRod = CEntMan.SpawnEntity("ArcaneMudwaterLoanerRod", MapCoordinates.Nullspace);
+                    var guidebook = CEntMan.System<GuidebookSystem>();
+                    var verbs = CEntMan.System<SharedVerbSystem>();
+                    ProtoId<GuideEntryPrototype>? requested = null;
+                    void OnOpen(List<ProtoId<GuideEntryPrototype>> _, List<ProtoId<GuideEntryPrototype>>? roots,
+                        ProtoId<GuideEntryPrototype>? forceRoot, bool includeChildren, ProtoId<GuideEntryPrototype>? selected)
+                        => requested = selected;
+                    try
+                    {
+                        guidebook.OnGuidebookOpen += OnOpen;
+                        var help = (ExamineVerb) verbs.GetLocalVerbs(mudwaterRod, guidebook.GetGuidebookUser(), typeof(ExamineVerb), force: true)
+                            .Single(verb => verb.Text == Loc.GetString("guide-help-verb"));
+                        Assert.That(help.ClientExclusive && help.ShowOnExamineTooltip, Is.True);
+                        Assert.That(help.Act, Is.Not.Null);
+                        help.Act!();
+                        Assert.That(requested, Is.EqualTo(mudwaterGuideId));
+
+                        using var mudwaterWindow = new GuidebookWindow();
+                        mudwaterWindow.UpdateGuides(entries, [parent], selected: parent);
+                        mudwaterWindow.HandleClick(mudwaterGuideId.Id);
+                        Assert.That(mudwaterWindow.Selected, Is.EqualTo(mudwaterGuideId));
+                        var mudwaterArticle = Descendants(mudwaterWindow).Single(c => c.Name == "EntryContainer");
+                        var mudwaterPage = Descendants(mudwaterArticle).ToArray();
+                        Assert.That(mudwaterPage.OfType<GuidebookError>(), Is.Empty);
+                        Assert.That(mudwaterPage.OfType<Label>().Select(label => label.Text),
+                            Does.Contain(ru ? "Река Маддуотер: выбор берега" : "Mudwater River: choosing a bank"));
+                        var mudwaterText = string.Concat(mudwaterPage.OfType<RichTextLabel>().SelectMany(label => label.Nodes)
+                            .Where(node => node.IsPlainText).Select(node => node.Value.StringValue));
+                        Assert.That(mudwaterText, Does.Contain(ru ? "две базовые прокатные удочки" : "Two basic loaner rods"));
+                        Assert.That(mudwaterText, Does.Contain(ru ? "отдельная наживка для них не нужна" : "no separate bait is required"));
+                        Assert.That(mudwaterText, Does.Contain(ru ? "система ветра, дождя и смены дня и ночи пока не активна" : "regional wind, rain and day/night cycle are not active"));
+                        Assert.That(mudwaterText, Does.Not.Contain(ru ? "шесть порций хлебной наживки" : "six bread bait portions"));
+                    }
+                    finally
+                    {
+                        guidebook.OnGuidebookOpen -= OnOpen;
+                        Client.ResolveDependency<IUserInterfaceManager>().GetUIController<GuidebookUIController>().CloseGuidebook();
+                        CEntMan.DeleteEntity(mudwaterRod);
+                    }
 
                     // The station help target must be an actual readable localized article, not a catalog card.
                     using (var rackWindow = new GuidebookWindow())

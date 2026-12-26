@@ -9,6 +9,12 @@
   text: /ServerInfo/_Arcane/Guidebook/Fishing/Bitrun.xml
   children:
   - ArcaneFishingLoneStarBanks
+  - ArcaneFishingMudwaterBanks
+
+- type: guideEntry
+  id: ArcaneFishingMudwaterBanks
+  name: guide-entry-arcane-fishing-mudwater-banks
+  text: /ServerInfo/_Arcane/Guidebook/Fishing/MudwaterBanks.xml
 
 - type: guideEntry
   id: ArcaneFishingLoneStarBanks
