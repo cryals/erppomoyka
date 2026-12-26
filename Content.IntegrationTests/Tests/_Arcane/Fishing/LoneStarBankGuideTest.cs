@@ -27,6 +27,15 @@ public sealed class LoneStarBankGuideTest : GameTest
         Assert.That(text, Does.Contain(loc.GetString("ui-options-function-fishing-pull")));
         Assert.That(text, Does.Contain(loc.GetString("ui-options-function-fishing-release")));
         Assert.That(text, Does.Contain(loc.GetString("ui-options-fishing-mouse-wheel")));
+        var ru = loc.DefaultCulture!.Name == "ru-RU";
+        Assert.That(text, Does.Contain(loc.GetString("ui-options-function-activate-item-in-hand")));
+        Assert.That(text, Does.Contain(loc.GetString("ui-options-interface-volume").TrimEnd(':')));
+        Assert.That(text, Does.Contain(ru ? "короткий щелчок" : "a short click"));
+        Assert.That(text, Does.Contain(ru ? "не более одного раза в каждом направлении" : "at most once in each direction"));
+        Assert.That(text, Does.Contain(ru ? "не автоматическая подсечка" : "not automatic hooking"));
+        Assert.That(text, Does.Contain(ru
+            ? "другие существующие звуки рыбалки не изменятся"
+            : "not the other existing fishing sounds"));
     }
 
     [Test]

@@ -38,6 +38,8 @@ Catch [bold]five fish in total[/bold] during this domain run. Fish caught by the
 
 Use the loaner's cast action. Wait for the circular indicator to show a bite, then press [keybind="ActivateItemInHand"/] when the fish enters the moving sector. During the fight, scroll up to reel in and down to release line (or use the fishing control bindings). Keep the tension away from both extremes. When the fish is at the bank, use [keybind="ActivateItemInHand"/] again to land it.
 
+During a bite, a short click signals that the marker has entered the moving sector. It plays at most once in each direction during that bite. When you hear it, press your assigned “Activate item in hand” key promptly. This is a timing cue, not automatic hooking; your press still has to land inside the valid sector. Setting Interface volume to zero mutes this click, not the other existing fishing sounds. The visual sector remains available.
+
 If the mouse wheel is disabled, use the fishing key bindings in Controls: “Fishing: reel in” (default Ctrl+PageUp) and “Fishing: pay out line” (default Ctrl+PageDown). You can change both bindings and the “Use scroll wheel for fishing” option.
 
 On water bodies with an active environment, each location has its own in-game local clock. It keeps advancing during the shift even when nobody is fishing or the domain is closed. Bites are slightly more frequent in the morning than at midday, and slightly less frequent at night. Rain raises activity by 10% at the same local time; wind increases line tension. Neither changes the species in the catch table.
