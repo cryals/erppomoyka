@@ -24,7 +24,7 @@ using Robust.Shared.Map;
 namespace Content.IntegrationTests.Tests._Arcane.Bitrunning;
 
 [TestOf(typeof(PrivateBaitAdmissionSystem))]
-public sealed class PrivateBaitAdmissionTest : GameTest
+public sealed partial class PrivateBaitAdmissionTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 

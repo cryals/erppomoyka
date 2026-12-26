@@ -2,6 +2,7 @@ using Content.Arcane.Common.Bitrunning.Components;
 using Content.Arcane.Shared.Bitrunning.Components;
 using Content.Shared.Storage;
 using Robust.Shared.Containers;
+using Robust.Shared.Enums;
 using Robust.Shared.Player;
 
 namespace Content.Arcane.Server.Bitrunning.Systems;
@@ -107,6 +108,7 @@ public sealed partial class PrivateBaitAdmissionSystem
                 MatchesPackedSource(target, run, reservation, false) && StillAuthorized())
             {
                 reservation.PackedStage = returning ? PrivateBaitPackedStage.Returned : PrivateBaitPackedStage.Admitted;
+                reservation.AdmittedAvatar = returning ? null : avatar;
                 return PrivateBaitPackedMove.Moved;
             }
 
@@ -170,11 +172,12 @@ public sealed partial class PrivateBaitAdmissionSystem
             !IsLive(avatar) || !TryComp<ActorComponent>(avatar, out var actor) ||
             actor.PlayerSession.AttachedEntity != avatar || !server.ActiveConnections.Contains(avatar) ||
             !domain.Observations.TryGetValue(actor.PlayerSession.UserId, out var observed) ||
-            observed.Ticket != ticket || !ReferenceEquals(actor.PlayerSession, observed.Session) ||
+            observed.Ticket != ticket ||
             !TryComp<AvatarConnectionComponent>(avatar, out var connection) ||
             !returning && connection.Disconnecting ||
             connection.Server != serverUid || connection.Netpod != observed.Pod ||
-            connection.OriginalBody != observed.Body || connection.RunnerMind == null ||
+            connection.OriginalBody != observed.Body || connection.RunnerMind is not { } runnerMind ||
+            !MatchesPackedSession(avatar, runnerMind, actor.PlayerSession, observed) ||
             !IsLive(observed.Body) || !IsLive(observed.Pod) ||
             !TryComp<NetpodComponent>(observed.Pod, out var pod) || pod.Avatar != avatar ||
             pod.LinkedServer != serverUid || pod.Occupant != observed.Body || !pod.DeployedAvatar ||
@@ -191,6 +194,26 @@ public sealed partial class PrivateBaitAdmissionSystem
         run = domain;
         reservation = observed;
         return true;
+    }
+
+    /// <summary>
+    /// A disconnected client may resume an existing trip with the same account, mind and avatar.
+    /// A new session cannot authorize a station draft or a second transfer into the domain.
+    /// </summary>
+    private bool MatchesPackedSession(EntityUid avatar, EntityUid runnerMind, ICommonSession session,
+        PrivateBaitSourceReservation reservation)
+    {
+        if (runnerMind != reservation.SourceMind || session.UserId != reservation.Observation.Owner ||
+            !_minds.TryGetMind(session.UserId, out var currentMind, out var mind) ||
+            currentMind != runnerMind || mind.OwnedEntity != avatar || mind.IsVisitingEntity)
+            return false;
+
+        var originalSession = ReferenceEquals(session, reservation.Session);
+        if (reservation.PackedStage != PrivateBaitPackedStage.Admitted)
+            return originalSession;
+
+        return reservation.AdmittedAvatar == avatar &&
+               (originalSession || reservation.Session.Status == SessionStatus.Disconnected && session.Status == SessionStatus.InGame);
     }
 
     private bool MatchesPackedSource(EntityUid holder, PrivateBaitAdmissionRunComponent run,

@@ -6,9 +6,11 @@ using Content.Shared.Chemistry.Components.SolutionManager;
 using Content.Shared.Item;
 using Content.Shared.Inventory;
 using Content.Shared.Inventory.Events;
+using Content.Shared.Mind;
 using Content.Shared.Stacks;
 using Content.Shared.Storage;
 using Robust.Shared.Containers;
+using Robust.Shared.Enums;
 using Robust.Shared.Player;
 
 namespace Content.Arcane.Server.Bitrunning.Systems;
@@ -41,6 +43,7 @@ internal sealed record PrivateBaitSourceReservation(
     PrivateBaitObservationTicket Ticket,
     EntityUid Pod,
     EntityUid Body,
+    EntityUid SourceMind,
     ICommonSession Session,
     PrivateBaitObservation Observation,
     PrivateBaitAdmissionPouchComponent PouchMarker,
@@ -48,6 +51,7 @@ internal sealed record PrivateBaitSourceReservation(
     ulong PouchRevision)
 {
     internal PrivateBaitPackedStage PackedStage;
+    internal EntityUid? AdmittedAvatar;
 }
 
 /// <summary>
@@ -60,6 +64,7 @@ public sealed partial class PrivateBaitAdmissionSystem : EntitySystem
     private const int MaxObservedAccounts = 16;
     private const int MaxFixtureOrigins = MaxObservedPortions * MaxObservedAccounts;
 
+    [Dependency] private SharedMindSystem _minds = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
 
@@ -111,16 +116,28 @@ public sealed partial class PrivateBaitAdmissionSystem : EntitySystem
     {
         ticket = default;
         if (!TryResolveStationSource(serverUid, pod, body, out var run, out var session) ||
-            run.Observations.ContainsKey(session.UserId) ||
+            !_minds.TryGetMind(session.UserId, out var mindId, out var mind) ||
+            mind.OwnedEntity != body || mind.IsVisitingEntity ||
             !TrySnapshotPouch(body, run, session.UserId, out var pouch, out var marker, out var storage, out var originals))
+        {
+            return false;
+        }
+
+        // An uncommitted draft from a disconnected session cannot authorize a transfer.
+        // On an explicit fresh reservation, replace it only after validating the exact station source again.
+        if (run.Observations.TryGetValue(session.UserId, out var previous) &&
+            (previous.PackedStage != PrivateBaitPackedStage.Observed || previous.Body != body || previous.Pod != pod ||
+             previous.SourceMind != mindId.Value || previous.Ticket.RunGeneration != run.Generation ||
+             ReferenceEquals(previous.Session, session) || previous.Session.Status != SessionStatus.Disconnected ||
+             session.Status != SessionStatus.InGame))
         {
             return false;
         }
 
         ticket = new PrivateBaitObservationTicket(run.Generation, Guid.NewGuid());
         var observation = new PrivateBaitObservation(session.UserId, pouch, Array.AsReadOnly(originals));
-        run.Observations.Add(session.UserId,
-            new PrivateBaitSourceReservation(ticket, pod, body, session, observation, marker, storage, marker.Revision));
+        run.Observations[session.UserId] =
+            new PrivateBaitSourceReservation(ticket, pod, body, mindId.Value, session, observation, marker, storage, marker.Revision);
         return true;
     }
 
