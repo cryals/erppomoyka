@@ -7,6 +7,8 @@ using Content.Arcane.Client.Fishing;
 using Content.Arcane.Common.CCVar;
 using Content.Arcane.Common.Input;
 using Content.Client.Gameplay;
+using Content.Client.UserInterface.Controls;
+using Content.Client.UserInterface.Screens;
 using Content.Arcane.Server.Bitrunning.Systems;
 using Content.Arcane.Server.Fishing;
 using Content.Arcane.Shared.Bitrunning.Components;
@@ -218,10 +220,37 @@ public sealed class LoneStarLoanerCircularTest : GameTest
                 if (verifyReadyKeycap)
                 {
                     var ui = Client.ResolveDependency<IUserInterfaceManager>();
-                    ui.GetUIController<FloatCycleHudController>().FrameUpdate(new FrameEventArgs(0));
+                    var hud = ui.GetUIController<FloatCycleHudController>();
                     var panel = ui.PopupRoot.Children.Single(c => c.Name == "FloatCycleHud");
                     var hint = Descendants(panel).OfType<RichTextLabel>().Single(c => c.Name == "FloatCycleFightControls");
-                    Assert.That(hint.Modulate, Is.EqualTo(Color.Transparent));
+                    var input = Client.ResolveDependency<IInputManager>();
+                    var config = Client.ResolveDependency<IConfigurationManager>();
+                    var oldWheel = config.GetCVar(ArcaneCVars.FishingMouseWheel);
+                    string CurrentBind(Robust.Shared.Input.BoundKeyFunction function)
+                        => input.TryGetKeyBinding(function, out var bound) && bound != null
+                            ? ExpectedDisplay(input, bound)
+                            : Loc.GetString("float-fishing-strike-unbound");
+                    string Caption(bool wheel) => wheel ? Loc.GetString("float-fishing-fight-wheel") :
+                        Loc.GetString("float-fishing-fight-keys",
+                            ("pull", CurrentBind(ArcaneKeyFunctions.FishingPull)),
+                            ("release", CurrentBind(ArcaneKeyFunctions.FishingRelease)));
+                    try
+                    {
+                        // Actual hidden pre-Fight row tracks changes before it is revealed,
+                        // not merely after a successful strike when it can resize the dial.
+                        config.SetCVar(ArcaneCVars.FishingMouseWheel, !oldWheel);
+                        hud.FrameUpdate(new FrameEventArgs(0));
+                        Assert.That(hint.Modulate, Is.EqualTo(Color.Transparent));
+                        Assert.That(hint.GetMessage(), Is.EqualTo(Caption(!oldWheel)));
+                        config.SetCVar(ArcaneCVars.FishingMouseWheel, oldWheel);
+                        hud.FrameUpdate(new FrameEventArgs(0));
+                        Assert.That(hint.Modulate, Is.EqualTo(Color.Transparent));
+                        Assert.That(hint.GetMessage(), Is.EqualTo(Caption(oldWheel)));
+                    }
+                    finally
+                    {
+                        config.SetCVar(ArcaneCVars.FishingMouseWheel, oldWheel);
+                    }
                 }
             });
 
@@ -451,6 +480,186 @@ public sealed class LoneStarLoanerCircularTest : GameTest
                     Assert.That(tension.Modulate, Is.EqualTo(Color.Transparent));
                 });
 
+                // Keep the real Ready state, actual owner and themed HUD. Exercise the
+                // actual separated-chat screen, not screenshot coordinates or a fake layout.
+                var previousLayout = string.Empty;
+                var previousScale = 0f;
+                var previousAutoScale = false;
+                SplitContainer.SplitState? previousSplitState = null;
+                var previousSplitFraction = 0f;
+                var automaticChatLeft175 = 0;
+                var automaticSplitFraction175 = 0f;
+                await Client.WaitAssertion(() =>
+                {
+                    var config = Client.ResolveDependency<IConfigurationManager>();
+                    var input = Client.ResolveDependency<IInputManager>();
+                    previousLayout = config.GetCVar(Content.Shared.CCVar.CCVars.UILayout);
+                    previousScale = config.GetCVar(CVars.DisplayUIScale);
+                    previousAutoScale = config.GetCVar(CVars.ResAutoScaleEnabled);
+                    config.SetCVar(CVars.ResAutoScaleEnabled, false);
+                    foreach (var binding in input.GetKeyBindings(ContentKeyFunctions.UseItemInHand).ToArray())
+                        input.RemoveBinding(binding);
+                    input.RegisterBinding(new KeyBindingRegistration
+                    {
+                        Function = ContentKeyFunctions.UseItemInHand,
+                        BaseKey = Keyboard.Key.F13,
+                        Mod1 = Keyboard.Key.Control,
+                        Mod2 = Keyboard.Key.Shift,
+                        Mod3 = Keyboard.Key.Alt,
+                    });
+                });
+                try
+                {
+                    foreach (var (layout, scale, manual) in new[]
+                    {
+                        ("Default", 1f, false), ("Default", 1.75f, false),
+                        ("Separated", 1f, false), ("Separated", 1.75f, false), ("Separated", 1.75f, true),
+                    })
+                    {
+                        await Client.WaitPost(() =>
+                        {
+                            var config = Client.ResolveDependency<IConfigurationManager>();
+                            config.SetCVar(Content.Shared.CCVar.CCVars.UILayout, layout == "Default" ? "Separated" : "Default");
+                            config.SetCVar(Content.Shared.CCVar.CCVars.UILayout, layout);
+                            config.SetCVar(CVars.DisplayUIScale, scale);
+                            if (Client.ResolveDependency<IUserInterfaceManager>().ActiveScreen is SeparatedChatGameScreen separated)
+                            {
+                                var split = separated.FindControl<SplitContainer>("ScreenContainer");
+                                if (previousSplitState == null)
+                                {
+                                    previousSplitState = split.State;
+                                    previousSplitFraction = split.SplitFraction;
+                                }
+                                // Test the actual native Auto layout, without forcing any
+                                // width, hiding children or overriding their minimum sizes.
+                                split.State = SplitContainer.SplitState.Auto;
+                            }
+                        });
+                        await Pair.RunTicksSync(3);
+                        if (manual)
+                        {
+                            // Same native public resize operation used by the real split;
+                            // the engine still honors both children and their minimum sizes.
+                            await Client.WaitPost(() => Client.ResolveDependency<IUserInterfaceManager>().ActiveScreen!
+                                .FindControl<SplitContainer>("ScreenContainer").SetSplitFractionOnNextArrange(0.58f));
+                            await Pair.RunTicksSync(3);
+                        }
+                        await Client.WaitPost(() => Client.ResolveDependency<IUserInterfaceManager>()
+                            .GetUIController<FloatCycleHudController>().FrameUpdate(new FrameEventArgs(0)));
+                        await Pair.RunTicksSync(2);
+                        await Client.WaitAssertion(() =>
+                        {
+                            var ui = Client.ResolveDependency<IUserInterfaceManager>();
+                            if (layout == "Separated")
+                                Assert.That(ui.ActiveScreen, Is.TypeOf<SeparatedChatGameScreen>());
+                            else
+                                Assert.That(ui.ActiveScreen, Is.TypeOf<DefaultGameScreen>());
+                            var viewport = ui.ActiveScreen!.GetWidget<MainViewport>()!;
+                            var panel = ui.PopupRoot.Children.Single(c => c.Name == "FloatCycleHud");
+                            var footer = Descendants(panel).OfType<PanelContainer>().Single(c => c.Name == "FloatCycleFooterKeycap");
+                            var glyph = footer.Children.OfType<Label>().Single();
+                            Assert.That(panel.UIScale, Is.EqualTo(scale).Within(0.001f));
+                            Assert.That(panel.VisibleInTree && viewport.VisibleInTree, Is.True);
+                            Assert.That(footer.Modulate, Is.EqualTo(Color.White));
+                            Assert.That(viewport.PixelSize.X, Is.Positive);
+                            var rootBounds = ui.PopupRoot.GlobalPixelRect;
+                            var worldBounds = viewport.GlobalPixelRect;
+                            var worldLeft = Math.Max(worldBounds.Left, rootBounds.Left);
+                            var worldRight = Math.Min(worldBounds.Right, rootBounds.Right);
+                            var worldTop = Math.Max(worldBounds.Top, rootBounds.Top);
+                            var worldBottom = Math.Min(worldBounds.Bottom, rootBounds.Bottom);
+                            Assert.That(worldRight, Is.GreaterThan(worldLeft));
+                            Assert.That(worldBottom, Is.GreaterThan(worldTop));
+                            var popupCenter = (rootBounds.Left + rootBounds.Right) / 2f;
+                            if (layout == "Separated")
+                            {
+                                var screen = (SeparatedChatGameScreen) ui.ActiveScreen!;
+                                var split = screen.FindControl<SplitContainer>("ScreenContainer");
+                                var chat = screen.FindControl<PanelContainer>("SeparatedChatPanel");
+                                Assert.That(split.State, Is.EqualTo(manual ? SplitContainer.SplitState.Manual : SplitContainer.SplitState.Auto));
+                                Assert.That(chat.VisibleInTree, Is.True);
+                                var chatBounds = chat.GlobalPixelRect;
+                                // Prove actual visible chat, even if its minimum-size panel
+                                // overlaps the world or extends beyond the headless window.
+                                Assert.That(Math.Min(chatBounds.Right, rootBounds.Right) - Math.Max(chatBounds.Left, rootBounds.Left), Is.Positive);
+                                Assert.That(Math.Min(chatBounds.Bottom, worldBottom) - Math.Max(chatBounds.Top, worldTop), Is.Positive);
+                                Assert.That(chatBounds.Left, Is.GreaterThan(worldLeft));
+                                Assert.That(chatBounds.Left, Is.LessThan(rootBounds.Right));
+                                if (scale > 1f && !manual)
+                                {
+                                    automaticChatLeft175 = chatBounds.Left;
+                                    automaticSplitFraction175 = split.SplitFraction;
+                                }
+                                if (manual)
+                                {
+                                    Assert.That(automaticChatLeft175, Is.Positive);
+                                    Assert.That(Math.Abs(chatBounds.Left - automaticChatLeft175), Is.GreaterThan(10),
+                                        "The actual manual resize must move the visible chat boundary.");
+                                    Assert.That(Math.Abs(split.SplitFraction - automaticSplitFraction175), Is.GreaterThan(0.01f));
+                                }
+                                if (scale == 1f)
+                                {
+                                    var viewportCenter = (worldBounds.Left + worldBounds.Right) / 2f;
+                                    Assert.That(Math.Abs(viewportCenter - popupCenter), Is.GreaterThan(10f), "True native world/chat split at 100%.");
+                                    Assert.That(worldBounds.Right, Is.LessThanOrEqualTo(chatBounds.Left + 2), "Normal split at 100% does not overlap.");
+                                }
+                                // The right-hand chat is opaque and painted after the world.
+                                // Do not demand that the unrelated global split fit at 175%.
+                                worldRight = Math.Min(worldRight, chatBounds.Left);
+                                Assert.That(worldRight, Is.GreaterThan(worldLeft));
+                                Assert.That(Math.Abs((worldLeft + worldRight) / 2f - popupCenter), Is.GreaterThan(10f));
+                                TestContext.Progress.WriteLine($"HUD native {layout}/{scale}/{split.State}: root={rootBounds}, viewport={worldBounds}, visible chat={chatBounds}, usable world X={worldLeft}..{worldRight}, panel={panel.GlobalPixelRect}.");
+                            }
+                            var panelCenter = panel.GlobalPixelPosition.X + panel.PixelSize.X / 2f;
+                            Assert.That(panelCenter, Is.EqualTo((worldLeft + worldRight) / 2f).Within(2f), "Fishing dial is centered on the actual visible world, not covered chat.");
+                            Assert.That(glyph.Size.X, Is.GreaterThanOrEqualTo(glyph.DesiredSize.X - 0.5f));
+                            // When the real visible world has room, keep the full instrument within it.
+                            if (panel.PixelSize.X <= worldRight - worldLeft)
+                            {
+                                Assert.That(panel.GlobalPixelPosition.X, Is.GreaterThanOrEqualTo(worldLeft - 2));
+                                Assert.That(panel.GlobalPixelPosition.X + panel.PixelSize.X, Is.LessThanOrEqualTo(worldRight + 2));
+                            }
+                            Assert.That(glyph.GlobalPixelPosition.X, Is.GreaterThanOrEqualTo(footer.GlobalPixelPosition.X));
+                            Assert.That(glyph.GlobalPixelPosition.X + glyph.PixelSize.X,
+                                Is.LessThanOrEqualTo(footer.GlobalPixelPosition.X + footer.PixelSize.X + 1));
+                        });
+                    }
+                }
+                finally
+                {
+                    await Client.WaitPost(() =>
+                    {
+                        var config = Client.ResolveDependency<IConfigurationManager>();
+                        var input = Client.ResolveDependency<IInputManager>();
+                        if (previousSplitState is { } splitState &&
+                            Client.ResolveDependency<IUserInterfaceManager>().ActiveScreen is SeparatedChatGameScreen separated)
+                        {
+                            var split = separated.FindControl<SplitContainer>("ScreenContainer");
+                            if (splitState == SplitContainer.SplitState.Manual)
+                                split.SetSplitFractionOnNextArrange(previousSplitFraction);
+                            else
+                                split.State = splitState;
+                        }
+                        config.SetCVar(Content.Shared.CCVar.CCVars.UILayout, previousLayout);
+                        config.SetCVar(CVars.ResAutoScaleEnabled, previousAutoScale);
+                        config.SetCVar(CVars.DisplayUIScale, previousScale);
+                        foreach (var binding in input.GetKeyBindings(ContentKeyFunctions.UseItemInHand).ToArray())
+                            input.RemoveBinding(binding);
+                        input.RegisterBinding(new KeyBindingRegistration
+                        {
+                            Function = ContentKeyFunctions.UseItemInHand,
+                            BaseKey = Keyboard.Key.F13,
+                        });
+                    });
+                }
+                await Pair.RunTicksSync(3);
+                await Client.WaitAssertion(() =>
+                {
+                    var ui = Client.ResolveDependency<IUserInterfaceManager>();
+                    Assert.That(ui.KeyboardFocused, Is.Null);
+                    Assert.That(ui.ControlFocused, Is.Null);
+                    Assert.That(CEntMan.System<FloatCycleClientSystem>().CurrentView?.Phase, Is.EqualTo(FloatPhase.Ready));
+                });
                 await Client.WaitPost(() => Client.ResolveDependency<IInputManager>().KeyDown(ReadyKey()));
                 await Pair.RunTicksSync(1);
                 await Client.WaitPost(() => Client.ResolveDependency<IInputManager>().KeyUp(ReadyKey()));

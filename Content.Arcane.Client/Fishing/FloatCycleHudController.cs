@@ -6,6 +6,8 @@ using Content.Arcane.Shared.Fishing;
 using Content.Arcane.Shared.Fishing.Weather;
 using Content.Client.Gameplay;
 using Content.Client.Localizations;
+using Content.Client.UserInterface.Controls;
+using Content.Client.UserInterface.Screens;
 using Content.Client.UserInterface.Systems.Hotbar.Widgets;
 using Content.Shared.HUD;
 using Content.Shared.Input;
@@ -73,6 +75,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     private TimeSpan _outcomeUntil;
     private bool _warnedHigh;
     private float _bottomGap;
+    private float _horizontalOffset;
 
     public void OnStateEntered(GameplayState state)
     {
@@ -162,6 +165,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         LayoutContainer.SetGrowHorizontal(_panel, LayoutContainer.GrowDirection.Both);
         LayoutContainer.SetGrowVertical(_panel, LayoutContainer.GrowDirection.Begin);
         _bottomGap = -1;
+        _horizontalOffset = float.NaN;
         PlaceAboveHands(_panel);
     }
 
@@ -356,7 +360,9 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     private void UpdateFightControls(bool fighting)
     {
         _fightControls.Modulate = fighting ? Color.White : Color.Transparent;
-        if (!fighting || !_fightControlsDirty)
+        // Prepare the reserved row even while transparent. A long rebound chord must
+        // not first change the instrument height when Nibble becomes Fight.
+        if (!_fightControlsDirty)
             return;
 
         _fightControlsDirty = false;
@@ -442,6 +448,49 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     private void PlaceAboveHands(Control panel)
     {
         const float spacing = 10f;
+        var root = UIManager.PopupRoot;
+        var offset = 0f;
+        // The separated-chat screen places the world and hands in the left split,
+        // but the popup root covers the whole window. Anchor to the actual live
+        // viewport center, including after layout reload, split resize or UI scaling.
+        if (UIManager.ActiveScreen?.GetWidget<MainViewport>() is { VisibleInTree: true } viewport &&
+            viewport.PixelSize.X > 0 && root.PixelSize.X > 0)
+        {
+            var world = viewport.GlobalPixelRect;
+            var rootRect = root.GlobalPixelRect;
+            var left = Math.Max(world.Left, rootRect.Left);
+            var right = Math.Min(world.Right, rootRect.Right);
+            var top = Math.Max(world.Top, rootRect.Top);
+            var bottom = Math.Min(world.Bottom, rootRect.Bottom);
+
+            // At high UI scale the split's minimum-size constraints can make its world
+            // widget extend underneath the opaque right-hand chat. Position the fishing
+            // instrument in the genuinely visible world; do not resize the global HUD.
+            if (UIManager.ActiveScreen is SeparatedChatGameScreen separated &&
+                separated.FindControl<PanelContainer>("SeparatedChatPanel") is { VisibleInTree: true } chat)
+            {
+                var chatRect = chat.GlobalPixelRect;
+                if (chatRect.Left > left && chatRect.Left < right && chatRect.Right > chatRect.Left &&
+                    chatRect.Bottom > top && chatRect.Top < bottom)
+                {
+                    right = chatRect.Left;
+                }
+            }
+
+            if (right > left && bottom > top)
+            {
+                var worldCenter = (left + right) / 2f;
+                var rootCenter = (rootRect.Left + rootRect.Right) / 2f;
+                offset = (worldCenter - rootCenter) / panel.UIScale;
+            }
+        }
+        if (!float.IsFinite(_horizontalOffset) || Math.Abs(_horizontalOffset - offset) >= 0.5f)
+        {
+            _horizontalOffset = offset;
+            LayoutContainer.SetMarginLeft(panel, offset - 123f);
+            LayoutContainer.SetMarginRight(panel, offset + 123f);
+        }
+
         var gap = 78f;
         if (UIManager.ActiveScreen?.GetWidget<HotbarGui>() is { VisibleInTree: true } hotbar &&
             hotbar.HandContainer is { VisibleInTree: true } hands && hands.PixelSize.Y > 0)
@@ -452,7 +501,6 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             if (hotbar.LeftStorageContainer.ChildCount > 0 || hotbar.RightStorageContainer.ChildCount > 0)
                 top = Math.Min(top, hotbar.DoubleStorageContainer.GlobalPixelPosition.Y);
 
-            var root = UIManager.PopupRoot;
             var bottom = root.GlobalPixelPosition.Y + root.PixelSize.Y;
             gap = Math.Max(spacing, (bottom - top) / panel.UIScale + spacing);
         }
