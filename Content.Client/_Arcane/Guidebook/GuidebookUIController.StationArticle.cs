@@ -40,9 +40,9 @@ public sealed partial class GuidebookUIController
         if (root.UIScale <= 0 || root.Window.RenderTarget.Size.X <= 0 || root.Window.RenderTarget.Size.Y <= 0)
             return false;
         Vector2 Area() => Vector2.Max(Vector2.One, root.Window.RenderTarget.Size / root.UIScale - new Vector2(16));
-        var available = Area();
-        if (available.X >= _guideWindow.SetSize.X && available.Y >= _guideWindow.SetSize.Y)
-            return false;
+        // The exact station leaf help is a contextual reader at every viewport size.
+        // Its keyboard scroll/close and return focus must not depend on window scale.
+        // Ordinary guide requests still use the full saved workspace.
 
         _stationReturnFocus = UIManager.KeyboardFocused;
         var reader = UIManager.CreateWindow<GuidebookWindow>();

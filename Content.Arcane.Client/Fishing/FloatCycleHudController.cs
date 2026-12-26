@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Numerics;
+using Content.Arcane.Common.CCVar;
+using Content.Arcane.Common.Input;
 using Content.Arcane.Shared.Fishing;
 using Content.Arcane.Shared.Fishing.Weather;
 using Content.Client.Gameplay;
@@ -53,6 +55,8 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     private Label _phase = default!;
     private Label _reading = default!;
     private Label _percent = default!;
+    private RichTextLabel _fightControls = default!;
+    private bool _fightControlsDirty = true;
     private FloatKeycapLabel _centerBind = default!;
     private FloatKeycapLabel _footerBind = default!;
     private Texture _fallbackKeycap = default!;
@@ -74,8 +78,10 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     {
         _phase = MakeLabel("float-fishing-casting", contrast: true);
         _reading = MakeLabel(contrast: true);
+        _reading.Name = "FloatCycleDistance";
         _reading.Text = FormatDistance(0);
         _percent = MakeLabel();
+        _percent.Name = "FloatCycleTension";
         _percent.Text = Loc.GetString("float-fishing-tension-short", ("tension", 0));
         _percent.HorizontalAlignment = Control.HAlignment.Center;
         _percent.VerticalAlignment = Control.VAlignment.Center;
@@ -94,10 +100,13 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         _centerBind = new FloatKeycapLabel();
         _footerBind = new FloatKeycapLabel();
         _centerKeycap = MakeKeycap(_centerBind);
+        _centerKeycap.Name = "FloatCycleCenterKeycap";
         _footerKeycap = MakeKeycap(_footerBind);
+        _footerKeycap.Name = "FloatCycleFooterKeycap";
 
         _strikeCue = new TextureRect
         {
+            Name = "FloatCycleStrikeCue",
             Texture = FloatReelDial.Load(_resources, "strike_check.png"),
             Stretch = TextureRect.StretchMode.Keep,
             HorizontalAlignment = Control.HAlignment.Center,
@@ -105,6 +114,18 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             MouseFilter = Control.MouseFilterMode.Ignore,
             Modulate = Color.Transparent,
         };
+        _fightControls = new RichTextLabel
+        {
+            Name = "FloatCycleFightControls",
+            Align = RichTextLabel.AlignMode.Center,
+            MinHeight = 32,
+            MaxWidth = 246,
+            MouseFilter = Control.MouseFilterMode.Ignore,
+            OutlineThicknessOverride = 1.35f,
+            OutlineColorOverride = Color.FromHex("#14181B"),
+            Modulate = Color.Transparent,
+        };
+        _fightControlsDirty = true;
         var dialArea = new Control
         {
             MouseFilter = Control.MouseFilterMode.Ignore,
@@ -119,15 +140,17 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         // The circular instrument and its alternatives occupy the same slots in all phases.
         _panel = new BoxContainer
         {
+            Name = "FloatCycleHud",
             Visible = false,
             MinWidth = 246,
             MouseFilter = Control.MouseFilterMode.Ignore,
             Orientation = BoxContainer.LayoutOrientation.Vertical,
             SeparationOverride = 2,
-            Children = { _phase, dialArea, footer },
+            Children = { _phase, dialArea, footer, _fightControls },
         };
         UIManager.PopupRoot.AddChild(_panel);
         _configuration.OnValueChanged(CVars.InterfaceTheme, OnThemeChanged, true);
+        _configuration.OnValueChanged(ArcaneCVars.FishingMouseWheel, OnFishingWheelChanged);
         _input.OnKeyBindingAdded += OnKeyBindingChanged;
         _input.OnKeyBindingRemoved += OnKeyBindingChanged;
         _input.OnInputModeChanged += UpdateBinding;
@@ -145,6 +168,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     public void OnStateExited(GameplayState state)
     {
         _configuration.UnsubValueChanged(CVars.InterfaceTheme, OnThemeChanged);
+        _configuration.UnsubValueChanged(ArcaneCVars.FishingMouseWheel, OnFishingWheelChanged);
         _input.OnKeyBindingAdded -= OnKeyBindingChanged;
         _input.OnKeyBindingRemoved -= OnKeyBindingChanged;
         _input.OnInputModeChanged -= UpdateBinding;
@@ -172,6 +196,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             if (!ReferenceEquals(_shown, view))
                 Display(view);
             UpdateStrikeFeedback(view, _fishing.StrikeAcceptedAt);
+            UpdateFightControls(view.Phase is FloatPhase.Strike or FloatPhase.Fight);
             return;
         }
 
@@ -183,6 +208,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         _percent.Modulate = Color.Transparent;
         _reading.Modulate = Color.Transparent;
         _strikeCue.Modulate = Color.Transparent;
+        UpdateFightControls(false);
         var outcome = _fishing.LastOutcome;
         if (outcome != null && _previousOutcome != outcome)
         {
@@ -273,6 +299,9 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     {
         if (binding.Function == ContentKeyFunctions.UseItemInHand)
             UpdateBinding();
+        else if (binding.Function == ArcaneKeyFunctions.FishingPull ||
+                 binding.Function == ArcaneKeyFunctions.FishingRelease)
+            _fightControlsDirty = true;
     }
 
     private void OnCultureChanged(CultureInfo before, CultureInfo after)
@@ -283,9 +312,11 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
 
     private void UpdateBinding()
     {
+        // Input method or locale changed; the fighting cue uses the same native key names.
+        _fightControlsDirty = true;
         // The native lookup uses the first registered binding when an action has multiple keys.
         var hasBinding = _input.TryGetKeyBinding(ContentKeyFunctions.UseItemInHand, out var primary);
-        var binding = hasBinding && primary is not null ? primary.GetKeyString() : null;
+        var binding = hasBinding && primary is not null ? GetBindingDisplay(primary) : null;
         _requiresFooter = string.IsNullOrWhiteSpace(binding);
         if (_requiresFooter)
             binding = Loc.GetString("float-fishing-strike-unbound");
@@ -297,9 +328,59 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         _footerBind.Text = binding;
     }
 
+    private string? GetBindingDisplay(IKeyBinding binding)
+    {
+        // Some input backends have no display name for a registered key. In that case use
+        // the actual registered key IDs, not a hardcoded default or a false "not bound".
+        var names = new List<string>(4);
+        var fallback = false;
+        foreach (var key in new[] { binding.Mod3, binding.Mod2, binding.Mod1, binding.BaseKey })
+        {
+            if (key == Keyboard.Key.Unknown)
+                continue;
+            var name = _input.GetKeyName(key);
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                name = key.ToString();
+                fallback = true;
+            }
+
+            names.Add(name);
+        }
+
+        return names.Count == 0 ? null : fallback ? string.Join("+", names) : binding.GetKeyString();
+    }
+
+    private void OnFishingWheelChanged(bool enabled) => _fightControlsDirty = true;
+
+    private void UpdateFightControls(bool fighting)
+    {
+        _fightControls.Modulate = fighting ? Color.White : Color.Transparent;
+        if (!fighting || !_fightControlsDirty)
+            return;
+
+        _fightControlsDirty = false;
+        // Release reduces line tension for both fish and passive load. Do not promise
+        // that passive objects pay out line; only an actual fish can take line itself.
+        var text = _configuration.GetCVar(ArcaneCVars.FishingMouseWheel)
+            ? Loc.GetString("float-fishing-fight-wheel")
+            : Loc.GetString("float-fishing-fight-keys",
+                ("pull", FightBinding(ArcaneKeyFunctions.FishingPull)),
+                ("release", FightBinding(ArcaneKeyFunctions.FishingRelease)));
+        _fightControls.SetMessage(text, Color.FromHex("#F8EBD6"));
+    }
+
+    private string FightBinding(Robust.Shared.Input.BoundKeyFunction function)
+        => _input.TryGetKeyBinding(function, out var bound) && bound != null &&
+           GetBindingDisplay(bound) is { } display
+            ? display
+            : Loc.GetString("float-fishing-strike-unbound");
+
     private void UpdateStrikeFeedback(FloatCycleViewEvent view, TimeSpan? acceptedAt)
     {
-        var cue = acceptedAt is { } time && _timing.RealTime - time < StrikeCueDuration;
+        // A short legal fight can reach Ready before its strike cue expires.
+        var cue = view.Phase != FloatPhase.Ready &&
+                  acceptedAt is { } time && _timing.RealTime - time < StrikeCueDuration;
         // Replace the waiting caption, not the action, binding, tension, or timing sector.
         var key = cue ? "float-fishing-strike-accepted" : _phaseKey;
         var header = Loc.GetString(key);
@@ -333,13 +414,15 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         else if (!strike)
             _dial.ShowIdle();
 
-        // A wide chord belongs in the existing footer and must not cover the active arc.
+        // Nibble and Ready both require the same real use-in-hand binding.
+        // Wide chords occupy the existing footer; never overlap the distance reading.
+        var useBinding = strike || view.Phase == FloatPhase.Ready;
         var wideBinding = _requiresFooter || _centerBind.InkSize.X > 30f;
-        _centerKeycap.Modulate = strike && !wideBinding ? Color.White : Color.Transparent;
-        _footerKeycap.Modulate = strike && wideBinding ? Color.White : Color.Transparent;
+        _centerKeycap.Modulate = useBinding && !wideBinding ? Color.White : Color.Transparent;
+        _footerKeycap.Modulate = useBinding && wideBinding ? Color.White : Color.Transparent;
         _strikeCue.Modulate = cue ? Color.White : Color.Transparent;
-        _percent.Modulate = tension && !passive && !cue ? Color.White : Color.Transparent;
-        _reading.Modulate = tension ? Color.White : Color.Transparent;
+        _percent.Modulate = tension && !passive && !cue && !useBinding ? Color.White : Color.Transparent;
+        _reading.Modulate = tension && !(useBinding && wideBinding) ? Color.White : Color.Transparent;
     }
 
     private PanelContainer MakeKeycap(FloatKeycapLabel label)

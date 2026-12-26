@@ -450,7 +450,20 @@ public sealed partial class FishingRackWindow : FancyWindow
         }
 
         if (visible.Length == 0)
-            _rows.AddChild(new Label { Text = Loc.GetString("arcane-fishing-rack-empty"), FontColorOverride = HintColor });
+        {
+            // A missing snapshot is not an empty rack. Used counts the actual stock bins;
+            // a nonempty rack with no visible rows may have a filter or inaccessible row.
+            var key = _snapshot == null ? "arcane-fishing-rack-loading" :
+                _snapshot.Used == 0 ? "arcane-fishing-rack-empty-storage" : "arcane-fishing-rack-empty";
+            var empty = new RichTextLabel
+            {
+                HorizontalExpand = true,
+                Margin = new Thickness(6, 4),
+                MouseFilter = MouseFilterMode.Ignore,
+            };
+            empty.SetMessage(Loc.GetString(key), HintColor);
+            _rows.AddChild(empty);
+        }
 
         _capacity.Text = _snapshot is { } snapshot
             ? Loc.GetString("arcane-fishing-rack-capacity", ("used", snapshot.Used), ("capacity", snapshot.Capacity))
@@ -777,6 +790,15 @@ public sealed partial class FishingRackWindow : FancyWindow
         {
             base.KeyboardFocusExited();
             UpdateSurface();
+        }
+
+        protected override void Draw(DrawingHandleScreen handle)
+        {
+            base.Draw(handle);
+            // The selected surface and keyboard focus are independent. In particular,
+            // arrow-key selection must not erase the indication of where Enter will act.
+            if (HasKeyboardFocus() && PixelSize.X > 2 && PixelSize.Y > 2)
+                handle.DrawRect(UIBox2.FromDimensions(Vector2.One, (Vector2) PixelSize - 2 * Vector2.One), TextColor, false);
         }
 
         private void UpdateSurface()

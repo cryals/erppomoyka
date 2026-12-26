@@ -29,6 +29,7 @@ arcane-fishing-rack-full = The rack is full.
 arcane-fishing-rack-failed = The transfer did not complete.
 arcane-fishing-rack-ready = Select an item to inspect it.
 arcane-fishing-rack-empty = No matching items.
+arcane-fishing-rack-empty-storage = The loading rack has no stock.
 arcane-fishing-rack-capacity = Physical stock: { $used } / { $capacity }
 arcane-fishing-rack-loading = Loading physical stock…
 arcane-fishing-rack-page = { $page } / { $count }

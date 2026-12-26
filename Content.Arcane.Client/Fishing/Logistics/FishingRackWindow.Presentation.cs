@@ -161,14 +161,29 @@ public sealed partial class FishingRackWindow
         _search.Stylesheet = local;
     }
 
-    private static Control RackTooltip(Control source) => new Tooltip
+    private static Control? RackTooltip(Control source)
     {
-        Text = source.ToolTip,
-        MaxWidth = 240,
-        PanelOverride = Frame(Shell, Edge),
-        ModulateSelfOverride = Color.White,
-        MouseFilter = MouseFilterMode.Ignore,
-    };
+        var message = source.ToolTip;
+        if (source.Root is not { } root || string.IsNullOrWhiteSpace(message))
+            return null;
+
+        var width = Math.Max(1f, Math.Min(240f, root.Size.X - 8f));
+        var text = new RichTextLabel
+        {
+            Margin = new Thickness(8, 6),
+            MouseFilter = MouseFilterMode.Ignore,
+        };
+        text.SetMessage(message, TextColor);
+        return new PanelContainer
+        {
+            SetWidth = width,
+            MaxWidth = width,
+            PanelOverride = Frame(Shell, Edge),
+            ModulateSelfOverride = Color.White,
+            MouseFilter = MouseFilterMode.Ignore,
+            Children = { text },
+        };
+    }
 
     private static StyleBoxFlat Frame(Color fill, Color edge) => new(fill)
     {

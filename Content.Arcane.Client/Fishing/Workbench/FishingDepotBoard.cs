@@ -963,6 +963,8 @@ internal sealed class FishingDepotBoardButton : Button
         DrawModeChanged();
     }
 
+    internal Func<bool>? CanStartDrag;
+    internal event Action? DragArmed;
     internal event Action? Activated;
     internal event Action<ScreenCoordinates>? Dragged;
     internal event Action<ScreenCoordinates>? Dropped;
@@ -1009,10 +1011,12 @@ internal sealed class FishingDepotBoardButton : Button
 
     protected override void KeyBindDown(GUIBoundKeyEventArgs args)
     {
-        if (args.Function == EngineKeyFunctions.UIClick && Dragged != null && !Disabled)
+        if (args.Function == EngineKeyFunctions.UIClick && Dragged != null && !Disabled &&
+            CanStartDrag?.Invoke() != false)
         {
             UserInterfaceManager.ControlFocused = this;
             _pointerStart = args.PointerLocation.Position;
+            DragArmed?.Invoke();
             args.Handle();
             return;
         }
@@ -1077,7 +1081,11 @@ internal sealed class FishingDepotBoardButton : Button
         if (wasDrag)
         {
             // SDL may synthesize a key release during focus loss. A drop can send a draft command.
-            if (Window?.IsFocused == true)
+            // SDL reports exactly the main window focus through IClyde.IsFocused.
+            // Headless reports that focus only at the main-window backend, not its dummy window.
+            var clyde = IoCManager.Resolve<Robust.Client.Graphics.IClyde>();
+            if (Window is { } window && (window.IsFocused ||
+                ReferenceEquals(window, clyde.MainWindow) && clyde.IsFocused))
                 Dropped?.Invoke(args.PointerLocation);
             else
                 DragCancelled?.Invoke();

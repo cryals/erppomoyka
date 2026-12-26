@@ -246,6 +246,7 @@ public sealed class FishingDepotWindow : FancyWindow
             button.Label.Visible = false;
             button.Children.Add(row);
             button.Activated += () => SelectSlot(slot);
+            WireReturnDrag(button, slot);
             _shortcutButtons.Add(slot, button);
             _shortcutIcons.Add(slot, icon);
             _slots.Children.Add(button);
@@ -443,7 +444,10 @@ public sealed class FishingDepotWindow : FancyWindow
             // not move the labelled drop targets under the pointer.
             icon.Visible = true;
             button.Pressed = _focusedSlot == slot;
-            SetTooltipText(button, SlotName(slot) + " · " + (name ?? Loc.GetString("fishing-depot-empty")));
+            var tip = SlotName(slot) + " · " + (name ?? Loc.GetString("fishing-depot-empty"));
+            if (CanReturnDrag(slot, out _, out _))
+                tip += "\n" + Loc.GetString("fishing-depot-drag-return-hint");
+            SetTooltipText(button, tip);
         }
     }
 
@@ -474,6 +478,7 @@ public sealed class FishingDepotWindow : FancyWindow
     {
         var ready = expected != null && target == expected;
         _board.ShowDrop(expected, ready);
+        _remove.SetDropHighlight(false, false);
         _dragOverlay.UpdateGhost(icon, pointer, ready, target != null && target != expected);
         foreach (var (slot, button) in _shortcutButtons)
             button.SetDropHighlight(expected == slot, expected == slot && ready);
@@ -481,7 +486,68 @@ public sealed class FishingDepotWindow : FancyWindow
 
     private bool CatalogueHasPointerGesture() =>
         UserInterfaceManager.ControlFocused is FishingDepotBoardButton button &&
-        button.Parent == _entries && button.HasPointerGesture;
+        (button.Parent == _entries || _shortcutButtons.ContainsValue(button)) && button.HasPointerGesture;
+
+    // Drag an actual proposed part, never a merely hovered catalogue preview. The
+    // existing persistent footer is the return target even in compact scroll mode.
+    private bool CanReturnDrag(FishingRigSlot slot, out FishingDepotSnapshot snapshot,
+        out FishingDepotPartPreview part)
+    {
+        snapshot = default!;
+        part = default;
+        if (_pending || _showRecipes || _focusedSlot != slot || _candidate != null ||
+            _snapshot is not { DraftId: not 0, Status: FishingDepotResult.Success } state ||
+            state.Slots.FirstOrDefault(value => value.Slot == slot).Proposed is not { } proposed ||
+            slot == FishingRigSlot.Body && state.Slots.Any(value => value.Slot != slot && value.Proposed != null))
+            return false;
+        snapshot = state;
+        part = proposed;
+        return true;
+    }
+
+    private void WireReturnDrag(FishingDepotBoardButton button, FishingRigSlot slot)
+    {
+        FishingDepotSnapshot? armed = null;
+        FishingDepotPartPreview part = default;
+        button.CanStartDrag = () => CanReturnDrag(slot, out _, out _);
+        button.DragArmed += () =>
+        {
+            armed = CanReturnDrag(slot, out var state, out part) ? state : null;
+        };
+        bool StillCurrent() => armed != null && CanReturnDrag(slot, out var current, out var now) &&
+            current.DraftId == armed.DraftId && current.Revision == armed.Revision &&
+            current.Depot == armed.Depot && current.SelectedRig == armed.SelectedRig && now.Item == part.Item;
+        bool ReturnTarget(ScreenCoordinates pointer)
+        {
+            if (!_remove.VisibleInTree || _remove.Disabled)
+                return false;
+            for (var hit = UserInterfaceManager.MouseGetControl(pointer); hit != null; hit = hit.Parent)
+                if (hit == _remove)
+                    return true;
+            return false;
+        }
+        button.Dragged += pointer =>
+        {
+            var valid = StillCurrent();
+            var ready = valid && ReturnTarget(pointer);
+            HighlightDrop(null);
+            _remove.SetDropHighlight(valid, ready);
+            _dragOverlay.UpdateGhost(valid ? PartImage(part.Prototype, slot).Image : null, pointer, ready, false);
+        };
+        button.Dropped += pointer =>
+        {
+            var ready = StillCurrent() && ReturnTarget(pointer);
+            armed = null;
+            HighlightDrop(null);
+            if (ready)
+                Send(FishingDepotCommand.Stage, null, slot);
+        };
+        button.DragCancelled += () =>
+        {
+            armed = null;
+            HighlightDrop(null);
+        };
+    }
 
     private void ToggleDisclosure(bool details)
     {
@@ -675,6 +741,11 @@ public sealed class FishingDepotWindow : FancyWindow
         {
             _candidate = null;
         }
+        if (UserInterfaceManager.ControlFocused is FishingDepotBoardButton captured &&
+            _shortcutButtons.ContainsValue(captured) && captured.HasPointerGesture &&
+            (resetCatalogue || pending || snapshot.Status != FishingDepotResult.Success ||
+             _snapshot?.Revision != snapshot.Revision))
+            HighlightDrop(null);
         _snapshot = snapshot;
         _pending = pending;
         _result = result;

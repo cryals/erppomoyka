@@ -29,6 +29,7 @@ arcane-fishing-rack-full = Стойка заполнена.
 arcane-fishing-rack-failed = Не удалось переместить предмет.
 arcane-fishing-rack-ready = Выберите предмет для осмотра.
 arcane-fishing-rack-empty = Подходящих предметов нет.
+arcane-fishing-rack-empty-storage = В хранилище нет предметов.
 arcane-fishing-rack-capacity = Занято мест: { $used } / { $capacity }
 arcane-fishing-rack-loading = Загружается содержимое стойки…
 arcane-fishing-rack-page = { $page } / { $count }

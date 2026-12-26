@@ -110,3 +110,4 @@ fishing-depot-profile-fly-scale = Arcane fly-rig illustration; scale is schemati
 fishing-depot-profile-night-eye = The night float is shown with a schematic lower attachment.
 fishing-depot-profile-inline-weight = The inline weight sits on the main line. Mount shown schematically.
 fishing-depot-profile-pyramid-branch = The pyramid hangs from its eye on a separate dropper. Mount shown schematically.
+fishing-depot-drag-return-hint = Drag the selected part onto “Remove in draft”, or click that button. It returns to stock only when you assemble.

@@ -4,6 +4,9 @@
 using System.Linq;
 using System.Numerics;
 using Content.Arcane.Client.Fishing;
+using Content.Arcane.Common.CCVar;
+using Content.Arcane.Common.Input;
+using Content.Client.Gameplay;
 using Content.Arcane.Server.Bitrunning.Systems;
 using Content.Arcane.Server.Fishing;
 using Content.Arcane.Shared.Bitrunning.Components;
@@ -12,9 +15,20 @@ using Content.Goobstation.Shared.Fishing.Components;
 using Content.Goobstation.Shared.Fishing.Events;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Input;
 using Content.Shared.Item;
 using Content.Shared.Throwing;
+using Robust.Client.Graphics;
+using Robust.Client.Input;
+using Robust.Client.ResourceManagement;
+using Robust.Client.State;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
+using Robust.Shared;
+using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
+using Robust.Shared.Maths;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 using Robust.UnitTesting.Pool;
@@ -32,8 +46,16 @@ public sealed class LoneStarLoanerCircularTest : GameTest
 
     [TestCase("ArcaneLoneStarCoveFishingWater", 7.5f, 11.5f, 11.5f)]
     [TestCase("ArcaneLoneStarDamFishingWater", 28.5f, 13.5f, 24.5f)]
-    public async Task OriginalLoanerOnPublicWaterSendsCircularViewAndAwardsRealFish(
+    public Task OriginalLoanerOnPublicWaterSendsCircularViewAndAwardsRealFish(
         string expectedWater, float originX, float originY, float aimX)
+        => RunOriginalLoaner(expectedWater, originX, originY, aimX, false);
+
+    [Test]
+    public Task ReadyKeycapUsesCurrentBindingThemeAndNativeKeyInput()
+        => RunOriginalLoaner("ArcaneLoneStarCoveFishingWater", 7.5f, 11.5f, 11.5f, true);
+
+    private async Task RunOriginalLoaner(
+        string expectedWater, float originX, float originY, float aimX, bool verifyReadyKeycap)
     {
         await Pair.CreateTestMap();
         var quantum = SEntMan.System<QuantumServerSystem>();
@@ -58,6 +80,9 @@ public sealed class LoneStarLoanerCircularTest : GameTest
         NetEntity netRod = default;
         float settledDistance = 0f;
         Vector2 settledActor = default;
+        KeyBindingRegistration[]? originalUseBindings = null;
+        bool originalUseModified = false;
+        string? originalTheme = null;
 
         try
         {
@@ -120,6 +145,18 @@ public sealed class LoneStarLoanerCircularTest : GameTest
 
             // Allow the real client attachment and held item to replicate.
             await Pair.RunTicksSync(16);
+            if (verifyReadyKeycap)
+            {
+                // Same actual gameplay-state setup as InteractionTest; instantiate real HUD controllers.
+                var state = Client.ResolveDependency<IStateManager>();
+                await Client.WaitPost(() =>
+                {
+                    if (state.CurrentState is not GameplayState)
+                        state.RequestStateChange<GameplayState>();
+                });
+                await Pair.ReallyBeIdle(5);
+                await Client.WaitAssertion(() => Assert.That(state.CurrentState, Is.InstanceOf<GameplayState>()));
+            }
             await Server.WaitAssertion(() =>
             {
                 Cast(rod, target);
@@ -178,6 +215,14 @@ public sealed class LoneStarLoanerCircularTest : GameTest
                 Assert.That(view.Phase, Is.EqualTo(FloatPhase.Nibble));
                 Assert.That(view.DistanceTenths, Is.Positive);
                 Assert.That(view.StrikeZoneMax, Is.GreaterThan(view.StrikeZoneMin));
+                if (verifyReadyKeycap)
+                {
+                    var ui = Client.ResolveDependency<IUserInterfaceManager>();
+                    ui.GetUIController<FloatCycleHudController>().FrameUpdate(new FrameEventArgs(0));
+                    var panel = ui.PopupRoot.Children.Single(c => c.Name == "FloatCycleHud");
+                    var hint = Descendants(panel).OfType<RichTextLabel>().Single(c => c.Name == "FloatCycleFightControls");
+                    Assert.That(hint.Modulate, Is.EqualTo(Color.Transparent));
+                }
             });
 
             // Real use-in-hand, not a server shortcut accepting a strike packet.
@@ -205,6 +250,73 @@ public sealed class LoneStarLoanerCircularTest : GameTest
             Assert.That(accepted, Is.True);
             await Pair.RunTicksSync(6);
             await Client.WaitAssertion(() => Assert.That(CEntMan.System<FloatCycleClientSystem>().StrikeAcceptedAt, Is.Not.Null));
+
+            if (verifyReadyKeycap)
+            {
+                // The actual public run is now hooked. Update the actual live HUD with
+                // the real CVar and registered keys; restore all settings before gameplay resumes.
+                await Client.WaitAssertion(() =>
+                {
+                    var input = Client.ResolveDependency<IInputManager>();
+                    var ui = Client.ResolveDependency<IUserInterfaceManager>();
+                    var config = Client.ResolveDependency<IConfigurationManager>();
+                    var hud = ui.GetUIController<FloatCycleHudController>();
+                    Assert.That(CEntMan.System<FloatCycleClientSystem>().CurrentView?.Phase,
+                        Is.EqualTo(FloatPhase.Strike).Or.EqualTo(FloatPhase.Fight));
+                    var panel = ui.PopupRoot.Children.Single(c => c.Name == "FloatCycleHud");
+                    var hint = Descendants(panel).OfType<RichTextLabel>().Single(c => c.Name == "FloatCycleFightControls");
+                    var oldWheel = config.GetCVar(ArcaneCVars.FishingMouseWheel);
+                    var functions = new[] { ArcaneKeyFunctions.FishingPull, ArcaneKeyFunctions.FishingRelease };
+                    var saved = functions.ToDictionary(f => f, f => (Modified: input.IsKeyFunctionModified(f),
+                        Bindings: input.GetKeyBindings(f).Select(SnapshotBinding).ToArray()));
+                    try
+                    {
+                        config.SetCVar(ArcaneCVars.FishingMouseWheel, true);
+                        hud.FrameUpdate(new FrameEventArgs(0));
+                        Assert.That(hint.Modulate, Is.EqualTo(Color.White));
+                        Assert.That(hint.GetMessage(), Is.EqualTo(Loc.GetString("float-fishing-fight-wheel")));
+
+                        foreach (var function in functions)
+                        foreach (var bind in input.GetKeyBindings(function).ToArray())
+                            input.RemoveBinding(bind);
+                        config.SetCVar(ArcaneCVars.FishingMouseWheel, false);
+                        hud.FrameUpdate(new FrameEventArgs(0));
+                        var unbound = Loc.GetString("float-fishing-strike-unbound");
+                        Assert.That(hint.GetMessage(), Is.EqualTo(Loc.GetString("float-fishing-fight-keys",
+                            ("pull", unbound), ("release", unbound))));
+                        Assert.That(input.AllBindings.Any(b => b.BaseKey is Keyboard.Key.F14 or Keyboard.Key.F15), Is.False);
+                        var pull = input.RegisterBinding(new KeyBindingRegistration
+                        {
+                            Function = ArcaneKeyFunctions.FishingPull, BaseKey = Keyboard.Key.F14,
+                            Type = KeyBindingType.State, Mod1 = Keyboard.Key.Control,
+                        });
+                        var release = input.RegisterBinding(new KeyBindingRegistration
+                        {
+                            Function = ArcaneKeyFunctions.FishingRelease, BaseKey = Keyboard.Key.F15,
+                            Type = KeyBindingType.State,
+                        });
+                        hud.FrameUpdate(new FrameEventArgs(0));
+                        Assert.That(hint.GetMessage(), Is.EqualTo(Loc.GetString("float-fishing-fight-keys",
+                            ("pull", ExpectedDisplay(input, pull)), ("release", ExpectedDisplay(input, release)))));
+                    }
+                    finally
+                    {
+                        foreach (var function in functions)
+                        {
+                            if (!saved[function].Modified)
+                                input.ResetBindingsFor(function);
+                            else
+                            {
+                                foreach (var bind in input.GetKeyBindings(function).ToArray())
+                                    input.RemoveBinding(bind);
+                                foreach (var bind in saved[function].Bindings)
+                                    input.RegisterBinding(bind);
+                            }
+                        }
+                        config.SetCVar(ArcaneCVars.FishingMouseWheel, oldWheel);
+                    }
+                });
+            }
 
             // Real connected client packets, as used by the wheel/key controls.
             // Their source/UI mapping is verified separately in actual GUI.
@@ -252,9 +364,102 @@ public sealed class LoneStarLoanerCircularTest : GameTest
                 Assert.That(run!.ObjectivePoints, Is.Zero);
                 Assert.That(Vector2.Distance(settledActor, transform.GetWorldPosition(actor)), Is.LessThan(0.1f));
                 Assert.That(Vector2.Distance(settledActor, transform.GetWorldPosition(lure)), Is.LessThanOrEqualTo(3f));
-                Assert.That(hands.TryUseItemInHand(actor), Is.True);
+                if (!verifyReadyKeycap)
+                    Assert.That(hands.TryUseItemInHand(actor), Is.True);
+            });
+            if (verifyReadyKeycap)
+            {
+                // Headless native control/binding integration: inspect actual controller children,
+                // rebind live and route a real native key event through GameplayState to server.
+                await Client.WaitAssertion(() =>
+                {
+                    var input = Client.ResolveDependency<IInputManager>();
+                    var ui = Client.ResolveDependency<IUserInterfaceManager>();
+                    var configs = Client.ResolveDependency<IConfigurationManager>();
+                    var controller = ui.GetUIController<FloatCycleHudController>();
+
+                    Assert.That(input.Enabled, Is.True);
+                    Assert.That(ui.KeyboardFocused, Is.Null);
+                    Assert.That(ui.ControlFocused, Is.Null);
+                    Assert.That(input.Contexts.ActiveContext.FunctionExistsHierarchy(ContentKeyFunctions.UseItemInHand), Is.True);
+                    Assert.That(input.AllBindings.Any(b => b.BaseKey == Keyboard.Key.F13), Is.False);
+
+                    originalTheme = configs.GetCVar(CVars.InterfaceTheme);
+                    originalUseModified = input.IsKeyFunctionModified(ContentKeyFunctions.UseItemInHand);
+                    originalUseBindings = input.GetKeyBindings(ContentKeyFunctions.UseItemInHand)
+                        .Select(SnapshotBinding).ToArray();
+
+                    configs.SetCVar(CVars.InterfaceTheme, "SS14OperativeTheme");
+                    controller.FrameUpdate(new FrameEventArgs(0));
+                    var panel = ui.PopupRoot.Children.Single(c => c.Name == "FloatCycleHud");
+                    var center = Descendants(panel).OfType<PanelContainer>().Single(c => c.Name == "FloatCycleCenterKeycap");
+                    var footer = Descendants(panel).OfType<PanelContainer>().Single(c => c.Name == "FloatCycleFooterKeycap");
+                    var tension = Descendants(panel).OfType<Label>().Single(c => c.Name == "FloatCycleTension");
+                    var distance = Descendants(panel).OfType<Label>().Single(c => c.Name == "FloatCycleDistance");
+                    var cue = Descendants(panel).OfType<TextureRect>().Single(c => c.Name == "FloatCycleStrikeCue");
+                    var fightHint = Descendants(panel).OfType<RichTextLabel>().Single(c => c.Name == "FloatCycleFightControls");
+                    Assert.That(fightHint.Modulate, Is.EqualTo(Color.Transparent));
+                    var expectedTexture = Client.ResolveDependency<IResourceCache>()
+                        .GetResource<TextureResource>("/Textures/_Arcane/Interface/Fishing/ReelThemes/SS14OperativeTheme-keycap.png",
+                            useFallback: false).Texture;
+
+                    Assert.That(panel.Visible, Is.True);
+                    Assert.That(panel.Children.OfType<Label>().Single().Text, Is.EqualTo(Loc.GetString("float-fishing-at-shore")));
+                    Assert.That(((StyleBoxTexture) center.PanelOverride!).Texture, Is.SameAs(expectedTexture));
+                    Assert.That(((StyleBoxTexture) footer.PanelOverride!).Texture, Is.SameAs(expectedTexture));
+                    Assert.That(tension.Modulate, Is.EqualTo(Color.Transparent));
+                    Assert.That(cue.Modulate, Is.EqualTo(Color.Transparent));
+
+                    // Remove binding: real unbound footer, no overlapping distance.
+                    foreach (var binding in input.GetKeyBindings(ContentKeyFunctions.UseItemInHand).ToArray())
+                        input.RemoveBinding(binding);
+                    controller.FrameUpdate(new FrameEventArgs(0));
+                    Assert.That(center.Modulate, Is.EqualTo(Color.Transparent));
+                    Assert.That(footer.Modulate, Is.EqualTo(Color.White));
+                    Assert.That(footer.Children.OfType<Label>().Single().Text,
+                        Is.EqualTo(Loc.GetString("float-fishing-strike-unbound")));
+                    Assert.That(distance.Modulate, Is.EqualTo(Color.Transparent));
+
+                    // Wide real chord: use the footer and preserve the selected theme.
+                    var wide = input.RegisterBinding(new KeyBindingRegistration
+                    {
+                        Function = ContentKeyFunctions.UseItemInHand,
+                        BaseKey = Keyboard.Key.F13,
+                        Mod1 = Keyboard.Key.Control,
+                        Mod2 = Keyboard.Key.Shift,
+                    });
+                    controller.FrameUpdate(new FrameEventArgs(0));
+                    Assert.That(center.Modulate, Is.EqualTo(Color.Transparent));
+                    Assert.That(footer.Modulate, Is.EqualTo(Color.White));
+                    Assert.That(footer.Children.OfType<Label>().Single().Text, Is.EqualTo(ExpectedDisplay(input, wide)));
+                    Assert.That(distance.Modulate, Is.EqualTo(Color.Transparent));
+
+                    // Short new binding: actual center keycap, optical-center art and free footer.
+                    input.RemoveBinding(wide);
+                    var shortBinding = input.RegisterBinding(new KeyBindingRegistration
+                    {
+                        Function = ContentKeyFunctions.UseItemInHand,
+                        BaseKey = Keyboard.Key.F13,
+                    });
+                    controller.FrameUpdate(new FrameEventArgs(0));
+                    Assert.That(center.Modulate, Is.EqualTo(Color.White));
+                    Assert.That(footer.Modulate, Is.EqualTo(Color.Transparent));
+                    Assert.That(center.Children.OfType<Label>().Single().Text, Is.EqualTo(ExpectedDisplay(input, shortBinding)));
+                    Assert.That(center.Children.OfType<Label>().Single().Text, Is.Not.Empty);
+                    Assert.That(((StyleBoxTexture) center.PanelOverride!).Texture, Is.SameAs(expectedTexture));
+                    Assert.That(distance.Modulate, Is.EqualTo(Color.White));
+                    Assert.That(tension.Modulate, Is.EqualTo(Color.Transparent));
+                });
+
+                await Client.WaitPost(() => Client.ResolveDependency<IInputManager>().KeyDown(ReadyKey()));
+                await Pair.RunTicksSync(1);
+                await Client.WaitPost(() => Client.ResolveDependency<IInputManager>().KeyUp(ReadyKey()));
+                await Pair.RunTicksSync(8);
+            }
+            await Server.WaitAssertion(() =>
+            {
                 Assert.That(cycle.GetState(actor), Is.Null);
-                Assert.That(run.ObjectivePoints, Is.EqualTo(1));
+                Assert.That(run!.ObjectivePoints, Is.EqualTo(1));
                 var caught = FishOnMap(grid);
                 caught.ExceptWith(baseline);
                 Assert.That(caught, Has.Count.EqualTo(1));
@@ -285,6 +490,30 @@ public sealed class LoneStarLoanerCircularTest : GameTest
         }
         finally
         {
+            if (originalUseBindings != null || originalTheme != null)
+            {
+                await Client.WaitPost(() =>
+                {
+                    var input = Client.ResolveDependency<IInputManager>();
+                    input.ReleaseAllKeys();
+                    if (originalUseBindings != null)
+                    {
+                        if (!originalUseModified)
+                        {
+                            input.ResetBindingsFor(ContentKeyFunctions.UseItemInHand);
+                        }
+                        else
+                        {
+                            foreach (var binding in input.GetKeyBindings(ContentKeyFunctions.UseItemInHand).ToArray())
+                                input.RemoveBinding(binding);
+                            foreach (var binding in originalUseBindings)
+                                input.RegisterBinding(binding);
+                        }
+                    }
+                    if (originalTheme != null)
+                        Client.ResolveDependency<IConfigurationManager>().SetCVar(CVars.InterfaceTheme, originalTheme);
+                });
+            }
             await Server.WaitPost(() =>
             {
                 if (actor != default && session.AttachedEntity == actor)
@@ -301,6 +530,50 @@ public sealed class LoneStarLoanerCircularTest : GameTest
         {
             var action = new ThrowFishingLureActionEvent { Performer = actor, Target = coordinates };
             SEntMan.EventBus.RaiseLocalEvent(held, action);
+        }
+    }
+
+    private static string ExpectedDisplay(IInputManager input, IKeyBinding binding)
+    {
+        // Headless input deliberately provides empty OS key names. Real GUI retains its
+        // native string; both use the same registered hardware key IDs when unavailable.
+        var keys = new[] { binding.Mod3, binding.Mod2, binding.Mod1, binding.BaseKey }
+            .Where(k => k != Keyboard.Key.Unknown).ToArray();
+        if (keys.All(k => !string.IsNullOrWhiteSpace(input.GetKeyName(k))))
+            return binding.GetKeyString();
+        return string.Join("+", keys.Select(k =>
+        {
+            var name = input.GetKeyName(k);
+            return string.IsNullOrWhiteSpace(name) ? k.ToString() : name;
+        }));
+    }
+
+    private static KeyEventArgs ReadyKey()
+        => new(Keyboard.Key.F13, false, false, false, false, false, 0);
+
+    private static KeyBindingRegistration SnapshotBinding(IKeyBinding binding)
+        => new()
+        {
+            Function = binding.Function,
+            Type = binding.BindingType,
+            BaseKey = binding.BaseKey,
+            Mod1 = binding.Mod1,
+            Mod2 = binding.Mod2,
+            Mod3 = binding.Mod3,
+            Priority = binding.Priority,
+            CanFocus = binding.CanFocus,
+            CanRepeat = binding.CanRepeat,
+            AllowSubCombs = binding.AllowSubCombs,
+            CommandWhenUIFocused = binding.CommandWhenUIFocused,
+        };
+
+    private static IEnumerable<Control> Descendants(Control root)
+    {
+        foreach (var child in root.Children)
+        {
+            yield return child;
+            foreach (var descendant in Descendants(child))
+                yield return descendant;
         }
     }
 

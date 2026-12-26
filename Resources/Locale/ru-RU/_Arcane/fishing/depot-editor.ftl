@@ -110,3 +110,4 @@ fishing-depot-profile-fly-scale = Схема нахлыста Arcane; масшт
 fishing-depot-profile-night-eye = Нижнее крепление ночного поплавка показано условно.
 fishing-depot-profile-inline-weight = Сквозное грузило надето на основную леску. Схема условная.
 fishing-depot-profile-pyramid-branch = Грузило висит за ушко на отдельном отводе. Схема условная.
+fishing-depot-drag-return-hint = Перетащи выбранную деталь на «Снять в черновике» или нажми эту кнопку. Деталь вернётся в накопитель только после сборки.
