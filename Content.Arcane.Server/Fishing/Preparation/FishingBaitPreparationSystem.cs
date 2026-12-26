@@ -1,0 +1,348 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using Content.Arcane.Server.Fishing.Workbench;
+using Content.Arcane.Shared.Bitrunning.Components;
+using Content.Arcane.Shared.Fishing.Workbench;
+using Content.Server.Power.Components;
+using Content.Server.Power.EntitySystems;
+using Content.Shared.ActionBlocker;
+using Content.Shared.Chemistry.Components;
+using Content.Shared.Chemistry.Components.SolutionManager;
+using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Chemistry.Reagent;
+using Content.Shared.FixedPoint;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction;
+using Content.Shared.Item;
+using Content.Shared.Mind;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.Popups;
+using Content.Shared.Stacks;
+using Content.Shared.Station.Components;
+using Content.Shared.Station.Systems;
+using Content.Shared.Tag;
+using Content.Shared.Verbs;
+using Content.Shared.Wires;
+using Robust.Shared.Audio.Components;
+using Robust.Shared.Spawners;
+using Robust.Shared.Containers;
+using Robust.Shared.Enums;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Player;
+
+namespace Content.Arcane.Server.Fishing.Preparation;
+
+/// <summary>
+/// An opt-in, server-authoritative conversion of one complete station dough slice
+/// into a distinct physical bait UID. It does not activate fishing encounters,
+/// grant admission receipts, or change the existing bait-slot approval policy.
+/// </summary>
+public sealed partial class FishingBaitPreparationSystem : EntitySystem
+{
+    private static readonly EntProtoId DoughSlice = "FoodDoughSlice";
+    private static readonly EntProtoId DoughBait = "ArcaneFishingBaitDough";
+    private static readonly EntProtoId Workbench = "ArcaneFishingWorkbench";
+    private static readonly ProtoId<TagPrototype> BaitTag = "ArcaneFishingBaitPortion";
+    // Existing FoodDoughSliceBase recipe, not a Fishing Planet weight or a new balance number.
+    private static readonly FixedPoint2 FullSliceNutriment = FixedPoint2.New(7.5f);
+    private static readonly ReagentId Nutriment = new("Nutriment", null);
+
+    [Dependency] private ActionBlockerSystem _actions = default!;
+    [Dependency] private SharedContainerSystem _containers = default!;
+    [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private SharedInteractionSystem _interaction = default!;
+    [Dependency] private SharedMindSystem _minds = default!;
+    [Dependency] private MobStateSystem _mobs = default!;
+    [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private PowerReceiverSystem _power = default!;
+    [Dependency] private IPrototypeManager _prototypes = default!;
+    [Dependency] private SharedSolutionContainerSystem _solutions = default!;
+    [Dependency] private StationSystem _stations = default!;
+    [Dependency] private TagSystem _tags = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private FishingWorkbenchSystem _workbench = default!;
+    [Dependency] private SharedWiresSystem _wires = default!;
+
+    // These are short-lived synchronous reentrancy guards, not an inventory or persistent escrow.
+    private readonly HashSet<EntityUid> _busyInputs = [];
+    private readonly HashSet<EntityUid> _busyBenches = [];
+
+    public override void Initialize()
+    {
+        SubscribeLocalEvent<FishingBaitPreparationComponent, GetVerbsEvent<AlternativeVerb>>(OnGetVerbs);
+    }
+
+    private void OnGetVerbs(Entity<FishingBaitPreparationComponent> bench, ref GetVerbsEvent<AlternativeVerb> args)
+    {
+        if (!args.CanAccess || !args.CanInteract || !args.CanComplexInteract || args.Using is not { } slice ||
+            _busyInputs.Contains(slice) || _busyBenches.Contains(bench.Owner) ||
+            !TryCapture(bench.Owner, args.User, slice, out var offered))
+        {
+            return;
+        }
+
+        // Capture identifiers, not a cached grant. The action revalidates the actual active hand.
+        var benchUid = bench.Owner;
+        var user = args.User;
+        args.Verbs.Add(new AlternativeVerb
+        {
+            Text = Loc.GetString("fishing-bait-prepare-dough"),
+            // Native ExecuteVerbEvent rebuilds the verb set. CompareTo includes IconEntity,
+            // so the actual held slice UID participates in matching the original UI offer.
+            IconEntity = GetNetEntity(slice),
+            Act = () =>
+            {
+                if (!TryPrepare(benchUid, user, slice, offered) && Alive(user) &&
+                    TryComp<ActorComponent>(user, out var currentActor) &&
+                    ReferenceEquals(currentActor.PlayerSession, offered.Session) &&
+                    currentActor.PlayerSession.AttachedEntity == user)
+                {
+                    _popup.PopupEntity(Loc.GetString("fishing-bait-prepare-refused"), user, user);
+                }
+            },
+        });
+    }
+
+    private bool TryPrepare(EntityUid bench, EntityUid user, EntityUid slice, in Preparation offered)
+    {
+        if (!_busyInputs.Add(slice))
+            return false;
+
+        if (!_busyBenches.Add(bench))
+        {
+            _busyInputs.Remove(slice);
+            return false;
+        }
+
+        EntityUid? staged = null;
+        var consumed = false;
+        var released = false;
+        Preparation scope = default;
+        try
+        {
+            if (!TryCapture(bench, user, slice, out scope) || !SameOfferedActorAndHand(offered, scope) ||
+                !_prototypes.TryIndex(DoughBait, out EntityPrototype? prototype) ||
+                prototype.Abstract)
+            {
+                return false;
+            }
+
+            // Prepare exactly one inaccessible UID before modifying the original slice.
+            // Every failure path deletes this staging object; no nullspace claim persists.
+            staged = Spawn(DoughBait, MapCoordinates.Nullspace);
+            if (!IsStagedPortion(staged.Value) ||
+                !TryCapture(bench, user, slice, out var current) ||
+                current != scope || !ReferenceEquals(current.Session, scope.Session) ||
+                !IsStagedPortion(staged.Value))
+            {
+                return false;
+            }
+
+            // Capture checks finished; no mutating container operations between here and deletion.
+            Del(slice);
+            consumed = Deleted(slice);
+            if (!consumed)
+                return false;
+
+            // Commit was authorized while the item was held at a functioning station workbench.
+            // Place the *same* staged UID at the original user's station tile, even if an
+            // input-removal callback changes power or hand selection after the paid conversion.
+            // No admission receipt, source marker, or chemical state is copied to the output.
+            if (IsStagedPortion(staged.Value) && ReleaseSiteStillExists(scope))
+                _transform.SetCoordinates(staged.Value, scope.OutputCoordinates);
+
+            // If a server callback already released this exact paid entity on the original
+            // station grid, count the valid release rather than issuing another portion.
+            released = IsReleasedPortion(staged.Value, scope);
+            if (!released)
+                return false;
+
+            if (Alive(user) && TryComp<ActorComponent>(user, out var actor) &&
+                ReferenceEquals(actor.PlayerSession, scope.Session) && actor.PlayerSession.AttachedEntity == user)
+            {
+                _popup.PopupEntity(Loc.GetString("fishing-bait-prepare-complete"), user, user);
+            }
+
+            return true;
+        }
+        finally
+        {
+            // A callback in placement could have completed the exact release before returning.
+            // Keep a legitimately paid portion on the original station grid, never an unpaid
+            // or offsite/nullspace staging object. If a station is destroyed during commit,
+            // do not fabricate replacement ingredients or an extra bait portion.
+            try
+            {
+                if (staged is { } output && Alive(output) && !released &&
+                    (!consumed || !IsReleasedPortion(output, scope)))
+                {
+                    Del(output);
+                }
+            }
+            finally
+            {
+                _busyBenches.Remove(bench);
+                _busyInputs.Remove(slice);
+            }
+        }
+    }
+
+    private static bool SameOfferedActorAndHand(in Preparation offered, in Preparation current)
+        => ReferenceEquals(offered.Session, current.Session) && offered.Mind == current.Mind &&
+           offered.Hand == current.Hand && offered.Station == current.Station &&
+           offered.Grid == current.Grid && offered.Map == current.Map;
+
+    private bool TryCapture(EntityUid bench, EntityUid user, EntityUid slice, out Preparation scope)
+    {
+        scope = default;
+        if (!TryCapturePhysical(bench, user, slice, out var before) ||
+            !_solutions.TryGetSolution(slice, "food", out var solutionEntity, out _, errorOnMissing: false) ||
+            solutionEntity.Value.Owner != slice ||
+            !_interaction.IsAccessible(user, bench) ||
+            !_interaction.InRangeUnobstructed(user, bench) ||
+            !_actions.CanUseHeldEntity(user, slice) ||
+            !_actions.CanComplexInteract(user) ||
+            !_actions.CanInteract(user, bench) ||
+            !TryCapturePhysical(bench, user, slice, out scope) ||
+            scope != before || !ReferenceEquals(scope.Session, before.Session))
+        {
+            return false;
+        }
+
+        // Direct solution re-check after access events. No foreign solution entities,
+        // diluted/partially eaten slices or additional reagents can be silently consumed.
+        return IsFullCleanSlice(slice);
+    }
+
+    private bool TryCapturePhysical(EntityUid bench, EntityUid user, EntityUid slice, out Preparation scope)
+    {
+        scope = default;
+        if (!Alive(bench) || !Alive(user) || !Alive(slice) ||
+            MetaData(bench).EntityPrototype?.ID != Workbench.Id ||
+            !HasComp<FishingBaitPreparationComponent>(bench) ||
+            !HasComp<FishingWorkbenchComponent>(bench) ||
+            !Transform(bench).Anchored ||
+            !TryComp<ApcPowerReceiverComponent>(bench, out var receiver) ||
+            !_power.IsPowered(bench, receiver) || _wires.IsPanelOpen(bench) ||
+            _workbench.GetInstalledTier(bench) < 1 ||
+            !_mobs.IsAlive(user) ||
+            !TryComp<ActorComponent>(user, out var actor) ||
+            actor.PlayerSession.AttachedEntity != user ||
+            actor.PlayerSession.Status != SessionStatus.InGame ||
+            !_minds.TryGetMind(user, out var mindId, out var mind) ||
+            mind.OwnedEntity != user || mind.CurrentEntity != user ||
+            mind.UserId != actor.PlayerSession.UserId ||
+            !_minds.TryGetMind(actor.PlayerSession, out var registeredMindId, out var registeredMind) ||
+            registeredMindId != mindId || !ReferenceEquals(registeredMind, mind) ||
+            !_hands.TryGetActiveItem(user, out var active) || active != slice ||
+            _hands.GetActiveHand(user) is not { } hand ||
+            _containers.TryGetContainingContainer(user, out _) ||
+            _containers.TryGetContainingContainer(bench, out _) ||
+            !_containers.TryGetContainingContainer(slice, out var held) || held.Owner != user ||
+            !IsFullCleanSlice(slice))
+        {
+            return false;
+        }
+
+        var userXform = Transform(user);
+        var benchXform = Transform(bench);
+        var sliceXform = Transform(slice);
+        if (userXform.GridUid is not { } grid || !Alive(grid) ||
+            !HasComp<MapGridComponent>(grid) ||
+            userXform.ParentUid != grid || benchXform.ParentUid != grid ||
+            sliceXform.ParentUid != user || benchXform.GridUid != grid || sliceXform.GridUid != grid ||
+            userXform.MapUid is not { } map || !Alive(map) || !HasComp<MapComponent>(map) ||
+            benchXform.MapUid != map || sliceXform.MapUid != map || Transform(grid).MapUid != map ||
+            HasComp<AvatarConnectionComponent>(user) || HasComp<AvatarConnectionComponent>(bench) ||
+            HasComp<AvatarConnectionComponent>(slice) ||
+            IsDomainMarked(user) || IsDomainMarked(bench) || IsDomainMarked(slice) ||
+            IsDomainMarked(grid) || IsDomainMarked(map) ||
+            _stations.GetOwningStation(grid) is not { } station || !Alive(station) ||
+            IsDomainMarked(station) || !HasComp<StationDataComponent>(station) ||
+            _stations.GetLargestGrid(station) != grid ||
+            _stations.GetOwningStation(user) != station ||
+            _stations.GetOwningStation(bench) != station ||
+            _stations.GetOwningStation(slice) != station)
+        {
+            return false;
+        }
+
+        // Require the real registered station's main grid, not a coincident map or tracked tag.
+        // This is location at conversion time, not an invented immutable food-origin receipt.
+        scope = new Preparation(actor.PlayerSession, mindId, hand, station, grid, map, userXform.Coordinates);
+        return true;
+    }
+
+    private bool IsFullCleanSlice(EntityUid input)
+        => Alive(input) &&
+           MetaData(input).EntityPrototype?.ID == DoughSlice.Id &&
+           HasComp<ItemComponent>(input) && !HasComp<StackComponent>(input) &&
+           !HasComp<ContainerManagerComponent>(input) &&
+           !HasComp<SolutionManagerComponent>(input) &&
+           !HasComp<ContainedSolutionComponent>(input) &&
+           HasOnlyTransientAudioChildren(input) &&
+           TryComp<SolutionComponent>(input, out var chemical) &&
+           chemical.Solution.Volume == FullSliceNutriment &&
+           chemical.Solution.Contents.Count == 1 &&
+           chemical.Solution.GetReagentQuantity(Nutriment) == FullSliceNutriment;
+
+    // Native pickup handling spawns an engine Audio child on the held item. A
+    // non-looping, timed, non-persistent audio leaf is not nested tackle or food.
+    // Reject all other attached entities and any extra component on the audio.
+    private bool HasOnlyTransientAudioChildren(EntityUid input)
+    {
+        using var children = Transform(input).ChildEnumerator;
+        while (children.MoveNext(out var child))
+        {
+            if (!Alive(child) || MetaData(child).EntityPrototype?.ID != "Audio" ||
+                !TryComp<AudioComponent>(child, out var audio) || audio.Params.Loop ||
+                !HasComp<TimedDespawnComponent>(child) || Transform(child).ParentUid != input ||
+                Transform(child).ChildCount != 0)
+            {
+                return false;
+            }
+
+            foreach (var component in AllComps(child))
+            {
+                if (component is not (MetaDataComponent or TransformComponent or AudioComponent or TimedDespawnComponent))
+                    return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool IsStagedPortion(EntityUid output)
+        => IsBaitPortion(output) && Transform(output).MapID == MapId.Nullspace &&
+           !_containers.TryGetContainingContainer(output, out _);
+
+    private bool IsBaitPortion(EntityUid output)
+        => Alive(output) && MetaData(output).EntityPrototype?.ID == DoughBait.Id &&
+           HasComp<ItemComponent>(output) && !HasComp<StackComponent>(output) &&
+           !HasComp<ContainerManagerComponent>(output) && Transform(output).ChildCount == 0 &&
+           !IsDomainMarked(output) && !HasComp<AvatarConnectionComponent>(output) &&
+           _tags.HasTag(output, BaitTag);
+
+    private bool ReleaseSiteStillExists(in Preparation scope)
+        => Alive(scope.Grid) && Alive(scope.Map) && Alive(scope.Station) &&
+           HasComp<MapGridComponent>(scope.Grid) && HasComp<MapComponent>(scope.Map) &&
+           HasComp<StationDataComponent>(scope.Station) && !IsDomainMarked(scope.Grid) &&
+           !IsDomainMarked(scope.Map) && !IsDomainMarked(scope.Station) &&
+           Transform(scope.Grid).MapUid == scope.Map &&
+           _stations.GetOwningStation(scope.Grid) == scope.Station &&
+           scope.OutputCoordinates.EntityId == scope.Grid;
+
+    private bool IsReleasedPortion(EntityUid output, in Preparation scope)
+        => IsBaitPortion(output) && ReleaseSiteStillExists(scope) &&
+           Transform(output).GridUid == scope.Grid && Transform(output).MapUid == scope.Map;
+
+    private bool IsDomainMarked(EntityUid entity)
+        => HasComp<BitrunningDomainRuntimeComponent>(entity);
+
+    private bool Alive(EntityUid entity)
+        => !TerminatingOrDeleted(entity) && !EntityManager.IsQueuedForDeletion(entity);
+
+    private readonly record struct Preparation(ICommonSession Session, EntityUid Mind, string Hand,
+        EntityUid Station, EntityUid Grid, EntityUid Map, EntityCoordinates OutputCoordinates);
+}

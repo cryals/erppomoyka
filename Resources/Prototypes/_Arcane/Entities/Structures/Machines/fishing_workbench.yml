@@ -75,3 +75,4 @@
     - ArcaneFishingWorkbenchStarter
     - ArcaneFishingWorkbenchAdvanced
   - type: FishingWorkbench
+  - type: FishingBaitPreparation
