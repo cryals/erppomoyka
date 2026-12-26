@@ -172,12 +172,18 @@ public sealed class FishingMapEnvironmentTest : GameTest
                 return false;
             var sharedMap = entities.System<SharedMapSystem>();
             var precipitation = entities.System<SharedWeatherSystem>();
-            var cabin = sharedMap.GetTileRef(viewerGrid.Value, grid, new Vector2i(5, 20));
-            var cove = sharedMap.GetTileRef(viewerGrid.Value, grid, new Vector2i(7, 12));
-            if (cabin.Tile.IsEmpty || cove.Tile.IsEmpty ||
-                precipitation.CanWeatherAffect((viewerGrid.Value, grid, roof), cabin) ||
-                !precipitation.CanWeatherAffect((viewerGrid.Value, grid, roof), cove))
-                return false;
+            foreach (var cell in new[] { new Vector2i(5, 20), new(11, 20), new(6, 18), new(8, 20), new(10, 22) })
+            {
+                var tile = sharedMap.GetTileRef(viewerGrid.Value, grid, cell);
+                if (tile.Tile.IsEmpty || precipitation.CanWeatherAffect((viewerGrid.Value, grid, roof), tile))
+                    return false;
+            }
+            foreach (var cell in new[] { new Vector2i(7, 12), new(10, 23) })
+            {
+                var tile = sharedMap.GetTileRef(viewerGrid.Value, grid, cell);
+                if (tile.Tile.IsEmpty || !precipitation.CanWeatherAffect((viewerGrid.Value, grid, roof), tile))
+                    return false;
+            }
             var weather = entities.System<StatusEffectsSystem>();
             if (weather.TryGetStatusEffect(clientMap.Value, "WeatherSnowfallLight", out _))
                 return false; // Station weather must not be a local status on this domain map.
@@ -245,19 +251,28 @@ public sealed class FishingMapEnvironmentTest : GameTest
                 var roof = SComp<RoofComponent>(actualGrid);
                 var grid = SComp<MapGridComponent>(actualGrid);
                 var roofs = SEntMan.System<Content.Shared.Light.EntitySystems.SharedRoofSystem>();
-                Assert.That(roofs.IsRooved((actualGrid, grid, roof), new Vector2i(5, 20)), Is.True,
-                    "The cabin must retain its indoor light and weather shelter.");
-                Assert.That(roofs.IsRooved((actualGrid, grid, roof), new Vector2i(7, 12)), Is.False,
-                    "The cove must receive the real map light and weather, not an implicit whole-grid roof.");
+                var sheltered = new[] { new Vector2i(5, 20), new(11, 20), new(6, 18), new(8, 20), new(10, 22) };
+                var outdoor = new[] { new Vector2i(7, 12), new(10, 23) };
+                foreach (var cell in sheltered)
+                    Assert.That(roofs.IsRooved((actualGrid, grid, roof), cell), Is.True, $"Sheltered cabin cell {cell}.");
+                foreach (var cell in outdoor)
+                    Assert.That(roofs.IsRooved((actualGrid, grid, roof), cell), Is.False, $"Outdoor cell {cell}.");
                 mapId = SComp<MapComponent>(domainMap).MapId;
                 netMap = SEntMan.GetNetEntity(domainMap);
                 netGrid = SEntMan.GetNetEntity(actualGrid);
-                var cabin = mapSystem.GetTileRef(actualGrid, grid, new Vector2i(5, 20));
-                var cove = mapSystem.GetTileRef(actualGrid, grid, new Vector2i(7, 12));
-                Assert.That(cabin.Tile.IsEmpty || cove.Tile.IsEmpty, Is.False);
                 var precipitation = SEntMan.System<SharedWeatherSystem>();
-                Assert.That(precipitation.CanWeatherAffect((actualGrid, grid, roof), cabin), Is.False);
-                Assert.That(precipitation.CanWeatherAffect((actualGrid, grid, roof), cove), Is.True);
+                foreach (var cell in sheltered)
+                {
+                    var tile = mapSystem.GetTileRef(actualGrid, grid, cell);
+                    Assert.That(tile.Tile.IsEmpty, Is.False);
+                    Assert.That(precipitation.CanWeatherAffect((actualGrid, grid, roof), tile), Is.False);
+                }
+                foreach (var cell in outdoor)
+                {
+                    var tile = mapSystem.GetTileRef(actualGrid, grid, cell);
+                    Assert.That(tile.Tile.IsEmpty, Is.False);
+                    Assert.That(precipitation.CanWeatherAffect((actualGrid, grid, roof), tile), Is.True);
+                }
                 SEntMan.System<SharedDeviceLinkSystem>().SaveLinks(null, serverUid, pod,
                     [("BitrunningServerSource", "BitrunningNetpodSink")]);
                 createdMind = minds.CreateMind(session.UserId, "Fishing environment native runner");

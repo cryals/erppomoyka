@@ -54,9 +54,9 @@ public sealed class LoneStarLakeTest : GameTest
                 Assert.That(connection.ObjectiveGoal, Is.EqualTo(5));
 
                 var grid = connection.DomainGridUid!.Value;
-                Assert.That(connection.SpawnCoordinates, Is.EqualTo(At(grid, 10.5f, 21.5f)));
-                Assert.That(connection.ExitCoordinates, Is.EqualTo(At(grid, 10.5f, 23.5f)));
-                Assert.That(connection.CacheCoordinates, Is.EqualTo(At(grid, 5.5f, 19.5f)));
+                Assert.That(connection.SpawnCoordinates, Is.EqualTo(At(grid, 5.5f, 19.5f)));
+                Assert.That(connection.ExitCoordinates, Is.EqualTo(At(grid, 11.5f, 21.5f)));
+                Assert.That(connection.CacheCoordinates, Is.EqualTo(At(grid, 7.5f, 19.5f)));
                 Assert.That(connection.HasExplicitCacheMarker, Is.True);
 
                 var deliveries = SEntMan.AllEntityQueryEnumerator<BitrunningObjectiveDeliveryPointComponent, TransformComponent>();
@@ -77,11 +77,11 @@ public sealed class LoneStarLakeTest : GameTest
                     if (entity.GridUid == grid && metadata.EntityPrototype?.ID == connection.CompletionRewardCachePrototype.Id)
                         rewards.Add(entity.Coordinates);
                 }
-                Assert.That(rewards, Is.EqualTo(new[] { At(grid, 5.5f, 19.5f) }));
+                Assert.That(rewards, Is.EqualTo(new[] { At(grid, 7.5f, 19.5f) }));
 
                 var atmos = SEntMan.System<AtmosphereSystem>();
                 Assert.That(SComp<GravityComponent>(grid).Enabled, Is.True);
-                foreach (var tile in new[] { (10.5f, 21.5f), (10.5f, 13.5f), (28.5f, 13.5f), (6.5f, 18.5f), (8.5f, 20.5f), (5.5f, 19.5f), (10.5f, 23.5f) })
+                foreach (var tile in new[] { (10.5f, 21.5f), (10.5f, 13.5f), (28.5f, 13.5f), (6.5f, 18.5f), (8.5f, 20.5f), (5.5f, 19.5f), (10.5f, 23.5f), (11.5f, 21.5f), (7.5f, 19.5f), (10.5f, 22.5f), (11.5f, 20.5f) })
                 {
                     var air = atmos.GetTileMixture(Probe(tile.Item1, tile.Item2));
                     Assert.That(air, Is.Not.Null);
@@ -188,7 +188,7 @@ public sealed class LoneStarLakeTest : GameTest
     }
 
     [Test]
-    public async Task DebugApcPowersBothCabinLightsAfterColdBoot()
+    public async Task DebugApcPowersAllThreeCabinLightsAfterColdBoot()
     {
         await Pair.CreateTestMap();
         var quantum = SEntMan.System<QuantumServerSystem>();
@@ -238,7 +238,7 @@ public sealed class LoneStarLakeTest : GameTest
                     lampPositions.Add(xform.Coordinates);
                 }
 
-                Assert.That(lampPositions, Is.EquivalentTo(new[] { At(grid, 5.5f, 21.5f), At(grid, 6.5f, 21.5f) }));
+                Assert.That(lampPositions, Is.EquivalentTo(new[] { At(grid, 5.5f, 21.5f), At(grid, 6.5f, 21.5f), At(grid, 10.5f, 21.5f) }));
             });
         }
         finally
