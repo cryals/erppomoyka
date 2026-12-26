@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "alaska_blackfish"
+    },
+    {
+      "name": "bull_trout"
+    },
+    {
+      "name": "chum_salmon"
+    },
+    {
+      "name": "coho_salmon"
+    },
+    {
+      "name": "dolly_varden"
+    },
+    {
+      "name": "longnose_sucker"
+    },
+    {
+      "name": "pink_salmon"
+    },
+    {
+      "name": "sockeye_salmon"
+    },
+    {
+      "name": "bighead_carp"
+    },
+    {
+      "name": "eurasian_ruffe"
+    },
+    {
+      "name": "grass_carp"
+    },
+    {
+      "name": "silver_carp"
+    },
+    {
+      "name": "golden_tench"
+    }
+  ]
+}

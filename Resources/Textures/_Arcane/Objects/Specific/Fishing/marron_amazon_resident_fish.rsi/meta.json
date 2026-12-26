@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "apapa"
+    },
+    {
+      "name": "red_peacock_bass"
+    },
+    {
+      "name": "redtail_catfish"
+    },
+    {
+      "name": "tambaqui"
+    },
+    {
+      "name": "trahira"
+    },
+    {
+      "name": "banded_aracu"
+    },
+    {
+      "name": "bicuda"
+    },
+    {
+      "name": "bull_shark"
+    },
+    {
+      "name": "electric_eel"
+    },
+    {
+      "name": "orinoco_peacock_bass"
+    },
+    {
+      "name": "piraiba"
+    }
+  ]
+}

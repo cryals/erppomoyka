@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "arapaima"
+    },
+    {
+      "name": "biara"
+    },
+    {
+      "name": "brycon"
+    },
+    {
+      "name": "flag_tailed_prochilodus"
+    },
+    {
+      "name": "flatwhiskered_catfish"
+    },
+    {
+      "name": "gilded_catfish"
+    },
+    {
+      "name": "jacunda"
+    },
+    {
+      "name": "payara"
+    }
+  ]
+}

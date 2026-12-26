@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "red_bellied_piranha"
+    },
+    {
+      "name": "red_tail_barracuda"
+    },
+    {
+      "name": "redeye_piranha"
+    },
+    {
+      "name": "ripsaw_catfish"
+    },
+    {
+      "name": "silver_arowana"
+    },
+    {
+      "name": "silver_croaker"
+    },
+    {
+      "name": "sorubim_catfish"
+    },
+    {
+      "name": "spotted_aracu"
+    }
+  ]
+}

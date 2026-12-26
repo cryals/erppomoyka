@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "elephant_fish"
+    },
+    {
+      "name": "bulldog_fish"
+    },
+    {
+      "name": "cornish_jack"
+    },
+    {
+      "name": "giraffe_catfish"
+    },
+    {
+      "name": "kamba_catfish"
+    },
+    {
+      "name": "african_sharptooth_catfish"
+    },
+    {
+      "name": "african_pike"
+    },
+    {
+      "name": "nile_perch"
+    },
+    {
+      "name": "african_tigerfish"
+    },
+    {
+      "name": "goliath_tigerfish"
+    },
+    {
+      "name": "congo_yellowfish"
+    },
+    {
+      "name": "banded_tilapia"
+    },
+    {
+      "name": "nile_tilapia"
+    },
+    {
+      "name": "purple_labeo"
+    },
+    {
+      "name": "rednose_labeo"
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "common_nase"
+    },
+    {
+      "name": "azov_shad"
+    },
+    {
+      "name": "beluga"
+    },
+    {
+      "name": "black_sea_roach"
+    },
+    {
+      "name": "blue_bream"
+    },
+    {
+      "name": "chinese_sleeper"
+    },
+    {
+      "name": "monkey_goby"
+    },
+    {
+      "name": "sterlet"
+    },
+    {
+      "name": "white_eye_bream"
+    },
+    {
+      "name": "ziege"
+    },
+    {
+      "name": "amur_bitterling"
+    },
+    {
+      "name": "arctic_grayling"
+    },
+    {
+      "name": "baikal_omul"
+    },
+    {
+      "name": "common_dace"
+    },
+    {
+      "name": "common_minnow"
+    },
+    {
+      "name": "humpback_whitefish"
+    },
+    {
+      "name": "lenok"
+    },
+    {
+      "name": "siberian_taimen"
+    }
+  ]
+}

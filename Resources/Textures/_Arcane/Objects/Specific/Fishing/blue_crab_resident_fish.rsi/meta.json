@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "american_gizzard_shad"
+    },
+    {
+      "name": "bigmouth_buffalo"
+    },
+    {
+      "name": "black_drum"
+    },
+    {
+      "name": "bonefish"
+    },
+    {
+      "name": "permit"
+    },
+    {
+      "name": "shoal_bass"
+    },
+    {
+      "name": "southern_flounder"
+    },
+    {
+      "name": "speckled_peacock_bass"
+    }
+  ]
+}

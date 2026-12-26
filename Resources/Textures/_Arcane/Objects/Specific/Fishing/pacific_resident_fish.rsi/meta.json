@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "albacore"
+    },
+    {
+      "name": "bigeye_tuna"
+    },
+    {
+      "name": "yellowfin_tuna"
+    },
+    {
+      "name": "pacific_bluefin_tuna"
+    },
+    {
+      "name": "dogtooth_tuna"
+    },
+    {
+      "name": "skipjack_tuna"
+    },
+    {
+      "name": "striped_bonito"
+    },
+    {
+      "name": "giant_trevally"
+    },
+    {
+      "name": "greater_amberjack"
+    },
+    {
+      "name": "japanese_amberjack"
+    },
+    {
+      "name": "japanese_jack_mackerel"
+    },
+    {
+      "name": "mahi_mahi"
+    },
+    {
+      "name": "narrow_barred_mackerel"
+    },
+    {
+      "name": "japanese_anchovy"
+    },
+    {
+      "name": "giant_grouper"
+    },
+    {
+      "name": "green_jobfish"
+    },
+    {
+      "name": "ruby_snapper"
+    },
+    {
+      "name": "norway_atlantic_salmon"
+    }
+  ]
+}
