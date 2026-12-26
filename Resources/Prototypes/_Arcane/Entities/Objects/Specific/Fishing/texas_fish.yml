@@ -90,6 +90,10 @@
   name: Grass pickerel
   description: A slender olive pike with a flat snout and a dorsal fin set close to the tail.
   components:
+  # Arcane measured-tackle adaptation: vegetated, fish-eating Esox; reuse the
+  # established Chain Pickerel burst shape, not a numeric Fishing Planet force.
+  - type: MeasuredFloatFishBehavior
+    fightPattern: Burst
   - type: Sprite
     state: grass_pickerel
   - type: Fish

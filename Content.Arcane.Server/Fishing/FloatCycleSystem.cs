@@ -801,7 +801,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
     /// Lets a measured fish take a small amount of line. A blocked path still relieves the
     /// angler's tension but does not move the lure or accrue imaginary payout.
     /// </summary>
-    private bool TryPayOut(Session session, float step, ref float distance)
+    private bool TryPayOut(Session session, float step, ref float distance, float runSide = 0f)
     {
         // Leave a small margin for expressing world distance in grid-local coordinates.
         var available = Math.Min(session.Plan.BreakDistance - distance,
@@ -819,12 +819,27 @@ public sealed partial class FloatCycleSystem : EntitySystem
             return true;
 
         var grid = (session.Plan.Grid, gridComp);
-        var next = position.Offset(away / length * travel);
+        var direction = away / length;
+        if (runSide != 0f)
+        {
+            // Equal bounded path speed, deterministic side-run in the actual grid frame.
+            // ReelRemaining is still charged by the real radial distance, not path length.
+            direction = Vector2.Normalize(direction + new Vector2(-direction.Y, direction.X) * runSide);
+        }
+        var next = position.Offset(direction * travel);
         if (!HasClearFishingLine(session) || !IsClearWaterStep(session, grid, position, next) ||
             !_interaction.InRangeUnobstructed(actor, _transform.ToMapCoordinates(next), session.Plan.BreakDistance,
                 predicate: uid => uid == session.Actor || uid == session.Lure))
         {
             return true;
+        }
+
+        // New autonomous run only: preflight interaction callbacks must not move an
+        // obsolete lure or operate on a changed actor sample. Existing explicit release is unchanged.
+        if (runSide != 0f && (!IsCurrent(session) || !StillValid(session, out distance) || !IsCurrent(session) ||
+            Transform(session.Lure).Coordinates != position || _transform.GetMapCoordinates(session.Actor) != actor))
+        {
+            return false;
         }
 
         _transform.SetCoordinates(session.Lure, next);

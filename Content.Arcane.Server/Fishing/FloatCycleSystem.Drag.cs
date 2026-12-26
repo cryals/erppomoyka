@@ -110,6 +110,25 @@ public sealed partial class FloatCycleSystem
             _dragPopups.PopupEntity(Loc.GetString("fishing-drag-slip"), session.Actor, session.Actor);
         }
 
+        // An authored burst fish may pull line through a slipping clutch even while
+        // the angler is not yielding. Reuse normal payout speed and water/line safety.
+        // This is an Arcane measured-tackle movement adaptation, not a Wiki force curve.
+        if (step > 0f && !session.PassiveLoad && drag.SpoolSlips &&
+            session.MeasuredFightPattern == MeasuredFloatFightPattern.Burst &&
+            intent is FloatIntent.Pull or FloatIntent.Neutral)
+        {
+            var runSecond = (long) Math.Floor(Math.Max(0d, session.MeasuredFightSeconds - step));
+            var side = (runSecond & 1) == 0 ? 0.5f : -0.5f;
+            if (!TryPayOut(session, step, ref distance, side))
+            {
+                if (IsCurrent(session))
+                    Abort(session);
+                return false;
+            }
+            // Exactly one movement per tick. Explicit Release keeps its radial behavior.
+            return true;
+        }
+
         switch (intent)
         {
             case FloatIntent.Pull when !drag.SpoolSlips:
