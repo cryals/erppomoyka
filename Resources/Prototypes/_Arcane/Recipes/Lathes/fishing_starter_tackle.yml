@@ -72,3 +72,15 @@
     Steel: 100
     Glass: 100
     Plastic: 100
+
+# Proposed station economy: same one-sheet unit and duration as the starter floats/line.
+# Research gate is FishingEquipAdv; source floating weight and line strength are not prices.
+- type: latheRecipe
+  id: ArcaneFishingTackleFloatPencil
+  result: ArcaneFishingTackleFloatPencil
+  categories:
+  - Service
+  completetime: 2
+  applyMaterialDiscount: false
+  materials:
+    Plastic: 100

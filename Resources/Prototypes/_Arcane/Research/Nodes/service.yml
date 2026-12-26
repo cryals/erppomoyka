@@ -272,6 +272,7 @@
   - ScanningFish
   recipeUnlocks:
   - ArcaneFishingBodyFloatTele
+  - ArcaneFishingTackleFloatPencil
   position: 11,-3
 
 - type: technology
