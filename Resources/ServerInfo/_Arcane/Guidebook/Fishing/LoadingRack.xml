@@ -31,6 +31,14 @@ Hold one full, clean dough slice in your active hand. Right-click the anchored, 
 
 Pick up the portion and use it on the loading rack to store it. This is a physical station item; preparation does not grant a Bitrun admission receipt or enable fishing with a station rig in a virtual domain.
 
+## Prepare bread bait
+
+Use the ordinary dough recipe above, then cook the dough in a powered kitchen microwave for 10 seconds, with no other ingredients. Cut the plain loaf into eight full slices with a kitchen knife.
+
+Hold one full, clean plain bread slice in your active hand. At the anchored, powered station fishing workbench, right-click and select [bold]Prepare bread bait[/bold]. One slice is consumed; one prepared bread bait portion appears at your feet. Other foods, partly eaten bread or bread containing additional reagents are refused.
+
+Pick it up and store it on the linked tackle rack. This station recipe does not grant personal bait admission to Bitrun.
+
 ## Assemble or change a rod
 
 The starting Fishing Equipment technology unlocks six starter designs in the bench or Service TechFab: modular fishing rig (100 Steel, 100 Plastic); ash rod blank (200 Wood, 100 Steel); open spinning reel (100 Steel, 100 Plastic); monofilament line (100 Plastic); barbed single hook (100 Steel); pear float (100 Plastic). The rig is the empty chassis. The five parts occupy Blank, Reel, Line, Hook or lure, and Float respectively; Accessory is optional for this set.
@@ -41,9 +49,19 @@ Use [bold]Assemble and dispense[/bold] to complete the valid assembly, then [bol
 
 Use the Recipes tab to inspect actual unlocked fabrication designs and required materials. Finish or cancel an open draft before using the separate catalogue.
 
+## Advanced tackle and ratings
+
+Scan three separate fish at a research console and purchase advanced fishing equipment research for 5,000 general research points. A linked workbench or Service TechFab can fabricate the telescopic blank (100 Steel, 100 Glass, 100 Plastic) pencil float (100 Plastic), and fine spinning reel (100 Steel, 100 Plastic). The pencil float is a compatible alternative to the pear float; its different shape does not itself mean a higher bite chance.
+
+The fine spinning reel (Callisto XS 1000) is for compatible grade-2 or higher float and spinning blanks, with maximum drag 2.20 kgf, pickup 60 cm per handle revolution and 5.3:1 gear ratio. It holds 100 m of the starter 0.12 mm mono line. Replacing the starter reel does not raise the 0.90 kgf line limit.
+
+Starter mono line: 0.12 mm diameter and 0.90 kgf breaking load. Starter reel: maximum drag 1.25 kgf and pickup 50 cm per handle revolution. Maximum drag is the rated value, not the current setting. The weaker of the blank and line determines the break limit. The reel can release line before that limit when drag is set lower. This is a load, not fish weight.
+
+For fishing, 1 tile is approximately 2 m. Line capacity and in-game casting distance are different values. The starter mono retail spool is 137.16 m; the starter reel holds 65 m of this line. Displayed casting distance is an estimate without a skill bonus for supported tackle on compatible water, not a promise to cast the entire line length. Assembling a station rig does not grant admission to fish in a virtual domain.
+
 ## Recover a completed rod
 
 The workbench's completed output is not public inventory in the rack. Only its authorised owner can collect it. If the original link is unavailable, interact with the original rack and use the Collect the assembled rod interaction. Do not start a second assembly instead. If the output is occupied and collection is unavailable, report the blockage.
 
-The rack is a station stock device, not a route to export virtual-domain equipment. To fish in the current Lone Star domain, use its existing basic loaner; assembling a station rig does not enable that rig in the domain.
+The rack is a station stock device, not a route to export virtual-domain equipment. To fish in the current Lone Star domain, use its existing basic loaner or fitted domain float rig; assembling a station rig does not enable that rig in the domain.
 </Document>

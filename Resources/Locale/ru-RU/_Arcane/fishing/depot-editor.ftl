@@ -22,19 +22,19 @@ fishing-depot-empty-blank = Бланк не установлен
 fishing-depot-profile-unavailable = Для этого бланка нет крупного профиля
 fishing-depot-preview-only = Только примерка: детали не перемещены
 fishing-depot-reel-values =
-    Фрикцион: { $drag } кгс
+    Макс. фрикцион: { $drag } кгс
     Подмотка: { $pickup } см/оборот
     Справочные данные
 fishing-depot-reel-values-compact = { $drag } кгс · { $pickup } см/об
 fishing-depot-line-values = Справочно: { $mm } мм · разрыв { $force } кгс
 fishing-depot-body-values = Справочная длина: { $length } м
 fishing-depot-compare-reel =
-    Фрикцион: { $drag } → { $nextDrag } кгс
+    Макс. фрикцион: { $drag } → { $nextDrag } кгс
     Подмотка: { $pickup } → { $nextPickup } см/об
     Справочные данные
 fishing-depot-compare-other = { $first } → { $second }
 fishing-depot-sort-name = Название
-fishing-depot-sort-drag = Фрикцион
+fishing-depot-sort-drag = Макс. фрикцион
 fishing-depot-sort-pickup = Подмотка
 fishing-depot-sort-break = Разрыв
 fishing-depot-sort-diameter = Диаметр
@@ -96,7 +96,7 @@ fishing-depot-break-changed = Предел: { $from } → { $to } кгс ({ $par
 fishing-depot-break-unknown = Новый предел неизвестен: нужны данные бланка и лески.
 fishing-depot-base-cast = Базовый заброс (тайлы): ≈ { $from } → { $to }.
 fishing-depot-comparison-info = О параметрах
-fishing-depot-comparison-help = Предел — нагрузка, при которой не выдержит бланк или леска, а не вес рыбы. Фрикцион может сдать леску раньше. См/оборот — за один оборот ручки. Дальность — игровой расчёт без бонуса к броску для базовой поплавочной оснастки на совместимой воде, не длина бланка.
+fishing-depot-comparison-help = Предел — нагрузка, при которой не выдержит бланк или леска, а не вес рыбы. Макс. фрикцион — паспортное значение, не текущая настройка. Фрикцион может стравить леску раньше, если настроен ниже предела. См/оборот — за оборот ручки. Дальность — игровой расчёт без бонуса к броску для базовой поплавочной оснастки на совместимой воде, не запас лески. 1 тайл ≈ 2 м.
 
 fishing-depot-profile-partial = Крупный профиль частичный. Детали без отдельного слоя видны на кнопках креплений.
 fishing-depot-start-entry-hint = 1. Выбери удочку.  2. Нажми на крепление и сравни детали.  3. Собери и забери у станка.

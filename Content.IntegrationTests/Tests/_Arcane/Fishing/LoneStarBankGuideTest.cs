@@ -29,6 +29,12 @@ public sealed class LoneStarBankGuideTest : GameTest
             "ArcaneFishRedearSunfish", "ArcaneFishWhiteCrappie" };
         var held = new[] { "ArcaneFishGuadalupeBass", "ArcaneFishThreadfinShad", "ArcaneFishWarmouth", "ArcaneFishYellowBass" };
         var active = coves.Concat(dams).Concat(either).ToHashSet(StringComparer.Ordinal);
+        var mudSummer = new[] { "ArcaneFishLargemouthBass", "ArcaneFishWhiteCrappie", "ArcaneFishGrassPickerel" };
+        var mudPike = new[] { "ArcaneFishPumpkinseed", "ArcaneFishGrassPickerel", "ArcaneFishLargemouthBass",
+            "ArcaneFishChainPickerel", "ArcaneFishWhiteCrappie" };
+        var mudNew = new[] { "ArcaneFishLargemouthBass", "ArcaneFishChainPickerel", "ArcaneFishPumpkinseed" };
+        var mudHeld = new[] { "ArcaneFishBlackBullheadCatfish", "ArcaneFishBluntnoseMinnow", "ArcaneFishBowfin",
+            "ArcaneFishCommonShiner", "ArcaneFishFreshwaterDrum", "ArcaneFishSpottedGar" };
         await Server.WaitAssertion(() =>
         {
             Assert.That(SProtoMan.TryIndex<BitrunningVirtualDomainPrototype>("MudwaterRiver", out var missouri), Is.True);
@@ -43,6 +49,13 @@ public sealed class LoneStarBankGuideTest : GameTest
             Assert.That(cove.Intersect(dam), Is.EquivalentTo(either));
             Assert.That(cove.Union(dam), Is.EquivalentTo(active));
             Assert.That(cove.Concat(dam).Intersect(held), Is.Empty);
+            Assert.That(ReadWater("ArcaneMudwaterSummerBendFishingWater", "ArcaneMudwaterSummerBendFishTable"), Is.EquivalentTo(mudSummer));
+            Assert.That(ReadWater("ArcaneMudwaterPikeShoalFishingWater", "ArcaneMudwaterPikeShoalFishTable"), Is.EquivalentTo(mudPike));
+            var closed = SProtoMan.Index<EntityPrototype>("ArcaneMudwaterCatfishPoolFishingWater");
+            Assert.That(closed.TryComp<FishingSpotComponent>(out var closedSpot, SEntMan.ComponentFactory));
+            Assert.That(closedSpot!.ZoneWater, Is.False);
+            Assert.That(SEntMan.System<EntityTableSystem>().ListSpawns(closedSpot.FishList), Is.Empty);
+            Assert.That(mudSummer.Concat(mudPike).Distinct().Except(active), Is.EquivalentTo(mudNew));
 
             HashSet<string> ReadWater(string waterId, string tableId)
             {
@@ -90,6 +103,11 @@ public sealed class LoneStarBankGuideTest : GameTest
             Assert.That(prototypes.Index(mudwaterGuideId).Text.CanonPath,
                 Is.EqualTo("/ServerInfo/_Arcane/Guidebook/Fishing/MudwaterBanks.xml"));
             allowedEntries.Add(mudwaterGuideId.Id);
+            allowedEntries.UnionWith(mudNew.Select(id => "ArcaneFishingCard" + id["ArcaneFish".Length..]));
+            Assert.That(prototypes.Index(mudwaterGuideId).Children.Select(id => id.Id), Is.EquivalentTo(
+                mudNew.Select(id => "ArcaneFishingCard" + id["ArcaneFish".Length..])));
+            Assert.That(prototypes.Index(child).Children.Select(id => id.Id), Is.EquivalentTo(
+                active.Select(id => "ArcaneFishingCard" + id["ArcaneFish".Length..])));
             var publicGuides = prototypes.EnumeratePrototypes<GuideEntryPrototype>().ToArray();
             Assert.That(publicGuides.Where(g => g.ID.StartsWith("ArcaneFishing", StringComparison.Ordinal) ||
                 g.Text.CanonPath.StartsWith("/ServerInfo/_Arcane/Guidebook/Fishing/", StringComparison.Ordinal))
@@ -166,6 +184,53 @@ public sealed class LoneStarBankGuideTest : GameTest
                         Assert.That(mudwaterText, Does.Contain(ru ? "отдельная наживка для них не нужна" : "no separate bait is required"));
                         Assert.That(mudwaterText, Does.Contain(ru ? "система ветра, дождя и смены дня и ночи пока не активна" : "regional wind, rain and day/night cycle are not active"));
                         Assert.That(mudwaterText, Does.Not.Contain(ru ? "шесть порций хлебной наживки" : "six bread bait portions"));
+                        using var mudFile = resources.ContentFileReadText(docs.ResolveDocumentPath(prototypes.Index(mudwaterGuideId).Text));
+                        var regionalLists = mudFile.ReadToEnd().Split('\n').Select(raw => raw.Trim())
+                            .Where(line => line.StartsWith("- [bold]", StringComparison.Ordinal)).ToArray();
+                        Assert.That(regionalLists, Has.Length.EqualTo(2));
+                        var mudNames = ru
+                            ? new[] { "Последние песни лета", "Щучий вызов" }
+                            : new[] { "Last Songs of Summer", "Pike Challenge" };
+                        var mudGroups = new[] { mudSummer, mudPike };
+                        for (var i = 0; i < mudNames.Length; i++)
+                        {
+                            var prefix = "- [bold]" + mudNames[i] + "[/bold]: ";
+                            Assert.That(regionalLists[i], Does.StartWith(prefix));
+                            var actual = regionalLists[i][prefix.Length..].TrimEnd('.')
+                                .Replace(ru ? " и " : " and ", ", ").Split(", ", StringSplitOptions.RemoveEmptyEntries);
+                            Assert.That(actual.Select(name => name.ToLowerInvariant()), Is.EquivalentTo(
+                                mudGroups[i].Select(id => loc.GetEntityData(id).Name.ToLowerInvariant())));
+                        }
+                        Assert.That(mudwaterText, Does.Contain(ru ? "Летняя излучина" : "Summer Bend"));
+                        Assert.That(mudwaterText, Does.Contain(ru ? "Щучья коса" : "Pike Shoal"));
+                        foreach (var id in mudHeld)
+                        {
+                            var name = loc.GetEntityData(id).Name;
+                            Assert.That(mudwaterText.ToLowerInvariant(), Does.Not.Contain(name.ToLowerInvariant()));
+                            Assert.That(publicGuides.Any(g => string.Equals(loc.GetString(g.Name), name,
+                                StringComparison.OrdinalIgnoreCase)), Is.False, $"An article would expose {id} in global search");
+                        }
+                        foreach (var (id, price, quantity) in new[]
+                                 {
+                                     ("ArcaneFishLargemouthBass", 200, 2),
+                                     ("ArcaneFishChainPickerel", 175, 2),
+                                     ("ArcaneFishPumpkinseed", 100, 1),
+                                     ("ArcaneFishWhiteCrappie", 135, 2),
+                                     ("ArcaneFishGrassPickerel", 175, 2),
+                                 })
+                        {
+                            var card = "ArcaneFishingCard" + id["ArcaneFish".Length..];
+                            mudwaterWindow.HandleClick(card);
+                            Assert.That(mudwaterWindow.Selected?.Id, Is.EqualTo(card));
+                            var cardPage = Descendants(Descendants(mudwaterWindow).Single(c => c.Name == "EntryContainer")).ToArray();
+                            Assert.That(cardPage.OfType<GuidebookError>(), Is.Empty);
+                            Assert.That(cardPage.OfType<GuideEntityEmbed>().Count(), Is.EqualTo(1));
+                            var cardText = string.Concat(cardPage.OfType<RichTextLabel>().SelectMany(label => label.Nodes)
+                                .Where(node => node.IsPlainText).Select(node => node.Value.StringValue));
+                            Assert.That(cardText, Does.Contain(ru ? $"целой рыбы: {price} кредитов" : $"whole fish: {price} spesos"));
+                            Assert.That(cardText, Does.Contain(ru ? $"{quantity} предмет" : $"{quantity} item"));
+                            Assert.That(cardText, Does.Contain(ru ? "Маддуотер, Миссури" : "Mudwater River, Missouri"));
+                        }
                     }
                     finally
                     {
@@ -196,6 +261,42 @@ public sealed class LoneStarBankGuideTest : GameTest
                             : "One slice is consumed; one prepared bait portion appears at your feet"));
                         Assert.That(rackText, Does.Contain(ru
                             ? "не выдаёт подтверждение допуска в Битран" : "does not grant a Bitrun admission receipt"));
+                        Assert.That(rackPage.OfType<Label>().Select(label => label.Text),
+                            Does.Contain(ru ? "Приготовить наживку из хлеба" : "Prepare bread bait"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "микроволновке 10 секунд" : "microwave for 10 seconds"));
+                        Assert.That(rackText, Does.Contain(ru ? "на восемь целых ломтиков" : "eight full slices"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "Один ломтик расходуется; у ног появляется одна готовая порция хлебной наживки"
+                            : "One slice is consumed; one prepared bread bait portion appears at your feet"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "не выдаёт личный допуск на наживку в Битран"
+                            : "does not grant personal bait admission to Bitrun"));
+                        Assert.That(loc.GetString("fishing-bait-prepare-bread"),
+                            Is.EqualTo(ru ? "Приготовить наживку из хлеба" : "Prepare bread bait"));
+                        Assert.That(rackPage.OfType<Label>().Select(label => label.Text),
+                            Does.Contain(ru ? "Продвинутые снасти и характеристики" : "Advanced tackle and ratings"));
+                        Assert.That(rackText, Does.Contain(ru ? "поплавок-иглу (100 пластика)" : "pencil float (100 Plastic)"));
+                        Assert.That(rackText, Does.Contain(ru ? "1 клетка примерно равна 2 м" : "1 tile is approximately 2 m"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "Максимальный фрикцион — паспортное значение, не текущая настройка"
+                            : "Maximum drag is the rated value, not the current setting"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "50 см за оборот ручки" : "50 cm per handle revolution"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "137,16 м; на базовой катушке помещается 65 м" : "137.16 m; the starter reel holds 65 m"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "точную безынерционную катушку (100 стали, 100 пластика)"
+                            : "fine spinning reel (100 Steel, 100 Plastic)"));
+                        Assert.That(rackText, Does.Contain("Callisto XS 1000"));
+                        Assert.That(rackText, Does.Contain(ru ? "2,20 кгс" : "2.20 kgf"));
+                        Assert.That(rackText, Does.Contain(ru ? "60 см за оборот ручки" : "60 cm per handle revolution"));
+                        Assert.That(rackText, Does.Contain(ru ? "100 м стартовой мононити" : "100 m of the starter 0.12 mm mono line"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "не повышает предел лески 0,90 кгс"
+                            : "does not raise the 0.90 kgf line limit"));
+                        Assert.That(loc.GetString("fishing-depot-sort-drag"), Is.EqualTo(ru ? "Макс. фрикцион" : "Max. drag"));
+                        Assert.That(loc.GetString("fishing-depot-comparison-help"), Does.Contain(ru ? "1 тайл ≈ 2 м" : "1 tile ≈ 2 m"));
                     }
 
                     var titles = page.OfType<Label>().Select(label => label.Text).ToArray();

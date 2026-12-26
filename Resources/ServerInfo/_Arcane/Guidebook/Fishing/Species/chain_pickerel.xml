@@ -1,0 +1,29 @@
+<Document>
+# Chain pickerel
+
+Esox niger
+
+Dark bands form a chain-like pattern along its sides.
+
+<GuideEntityEmbed Entity="ArcaneFishChainPickerel" Caption="In-game sprite" Scale="3" Interactive="false"/>
+
+## Where to fish in Bitrunning
+
+Mudwater River, Missouri: Pike Shoal only. The mapped basic Mudwater loaner needs no separate bait; use the circular fishing indicator. Catfish Pool (Catfish Heaven) is closed.
+
+[textlink="Back to the banks" link="ArcaneFishingMudwaterBanks"]
+
+## In-game values
+
+- Classic rod only: base resistance coefficient 0.031. The basic Mudwater loaner's circular cycle uses normalized tension rather than this coefficient. This coefficient is not a catch probability.
+- Base appraisal value of the whole fish: 175 spesos. This is an item's appraisal, not a Bitrunning payout or permission to export the catch.
+- Successful slicing with a kitchen knife produces 2 items named “raw carp fillet”, the common fish-meat ingredient.
+
+## Reference tackle in Fishing Planet
+
+Examples of bait in the source game: Small Minnows, Shiners and Large Minnows. Recommended hook size: #2/0–#5/0.
+
+Examples of lures: casting spoons, shads and jerkbaits.
+
+These are Fishing Planet references, not active bait filters, size classes, or catch odds in Bitrunning.
+</Document>

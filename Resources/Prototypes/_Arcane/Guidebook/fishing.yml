@@ -15,6 +15,10 @@
   id: ArcaneFishingMudwaterBanks
   name: guide-entry-arcane-fishing-mudwater-banks
   text: /ServerInfo/_Arcane/Guidebook/Fishing/MudwaterBanks.xml
+  children:
+  - ArcaneFishingCardLargemouthBass
+  - ArcaneFishingCardPumpkinseed
+  - ArcaneFishingCardChainPickerel
 
 - type: guideEntry
   id: ArcaneFishingLoneStarBanks
@@ -81,3 +85,18 @@
   id: ArcaneFishingCardSpottedBass
   name: guide-entry-arcane-fishing-card-spotted-bass
   text: /ServerInfo/_Arcane/Guidebook/Fishing/Species/spotted_bass.xml
+
+- type: guideEntry
+  id: ArcaneFishingCardLargemouthBass
+  name: guide-entry-arcane-fishing-card-largemouth-bass
+  text: /ServerInfo/_Arcane/Guidebook/Fishing/Species/largemouth_bass.xml
+
+- type: guideEntry
+  id: ArcaneFishingCardChainPickerel
+  name: guide-entry-arcane-fishing-card-chain-pickerel
+  text: /ServerInfo/_Arcane/Guidebook/Fishing/Species/chain_pickerel.xml
+
+- type: guideEntry
+  id: ArcaneFishingCardPumpkinseed
+  name: guide-entry-arcane-fishing-card-pumpkinseed
+  text: /ServerInfo/_Arcane/Guidebook/Fishing/Species/pumpkinseed.xml

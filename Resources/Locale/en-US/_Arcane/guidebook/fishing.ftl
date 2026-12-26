@@ -12,3 +12,6 @@ guide-entry-arcane-fishing-card-green-sunfish = Green sunfish
 guide-entry-arcane-fishing-card-redear-sunfish = Redear sunfish
 guide-entry-arcane-fishing-card-smallmouth-buffalo = Smallmouth buffalo
 guide-entry-arcane-fishing-card-spotted-bass = Spotted bass
+guide-entry-arcane-fishing-card-largemouth-bass = Largemouth bass
+guide-entry-arcane-fishing-card-chain-pickerel = Chain pickerel
+guide-entry-arcane-fishing-card-pumpkinseed = Pumpkinseed

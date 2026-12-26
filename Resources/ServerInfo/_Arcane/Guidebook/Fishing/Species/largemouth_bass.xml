@@ -1,0 +1,29 @@
+<Document>
+# Largemouth bass
+
+Micropterus salmoides
+
+A greenish bass with a dark stripe along its side.
+
+<GuideEntityEmbed Entity="ArcaneFishLargemouthBass" Caption="In-game sprite" Scale="3" Interactive="false"/>
+
+## Where to fish in Bitrunning
+
+Mudwater River, Missouri: both Summer Bend and Pike Shoal. The mapped basic Mudwater loaner needs no separate bait; use the circular fishing indicator. Catfish Pool (Catfish Heaven) is closed.
+
+[textlink="Back to the banks" link="ArcaneFishingMudwaterBanks"]
+
+## In-game values
+
+- Classic rod only: base resistance coefficient 0.034. The basic Mudwater loaner's circular cycle uses normalized tension rather than this coefficient. This coefficient is not a catch probability.
+- Base appraisal value of the whole fish: 200 spesos. This is an item's appraisal, not a Bitrunning payout or permission to export the catch.
+- Successful slicing with a kitchen knife produces 2 items named “raw carp fillet”, the common fish-meat ingredient.
+
+## Reference tackle in Fishing Planet
+
+Examples of bait in the source game: Small Minnows and Shiners. Recommended hook size: #4–#4/0.
+
+Examples of lures: casting spoons, bass jigs and spinnerbaits.
+
+These are Fishing Planet references, not active bait filters, size classes, or catch odds in Bitrunning.
+</Document>

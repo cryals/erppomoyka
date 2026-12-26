@@ -12,3 +12,6 @@ guide-entry-arcane-fishing-card-green-sunfish = Зелёный солнечни�
 guide-entry-arcane-fishing-card-redear-sunfish = Красноухий солнечник
 guide-entry-arcane-fishing-card-smallmouth-buffalo = Малоротый буффало
 guide-entry-arcane-fishing-card-spotted-bass = Пятнистый басс
+guide-entry-arcane-fishing-card-largemouth-bass = Большеротый окунь
+guide-entry-arcane-fishing-card-chain-pickerel = Цепная щука
+guide-entry-arcane-fishing-card-pumpkinseed = Солнечный окунь
