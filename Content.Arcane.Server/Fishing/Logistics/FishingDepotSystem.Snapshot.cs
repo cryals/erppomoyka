@@ -21,12 +21,24 @@ public sealed partial class FishingDepotSystem
             ready = GetNetEntity(item);
         }
 
+        var readyTicket = 0UL;
+        var recoverAtDepot = false;
+        if (TryGetReadyOutput(actor, bench, out var claimItem, out var ticket))
+        {
+            ready = GetNetEntity(claimItem);
+            readyTicket = ticket;
+        }
+        else
+        {
+            recoverAtDepot = HasReadyClaimAtOriginalBench(actor, bench);
+        }
+
         if (!CanOperate(actor, bench))
-            return Empty(FishingDepotResult.Unavailable, ready);
+            return Empty(FishingDepotResult.Unavailable, ready, readyTicket, recoverAtDepot);
 
         var link = ResolveDepot(bench, out var depot);
-        if (link != FishingDepotResult.Success || !TryGetStock(depot, out var rods, out var stock))
-            return Empty(link == FishingDepotResult.Success ? FishingDepotResult.Unavailable : link, ready);
+        if (link != FishingDepotResult.Success || !StationRackAllows(depot, actor) || !TryGetStock(depot, out var rods, out var stock))
+            return Empty(link == FishingDepotResult.Success ? FishingDepotResult.Unavailable : link, ready, readyTicket, recoverAtDepot);
 
         _drafts.TryGetValue(actor, out var draft);
         if (draft is not null && (draft.Bench != bench || draft.Depot != depot ||
@@ -52,11 +64,11 @@ public sealed partial class FishingDepotSystem
         }
 
         return new FishingDepotSnapshot(FishingDepotResult.Success, GetNetEntity(depot), InventoryGeneration(depot),
-            draft?.Id ?? 0, draft?.Revision ?? 0, GetNetEntity(draft?.Rig), rows.ToArray(), slots, ready);
+            draft?.Id ?? 0, draft?.Revision ?? 0, GetNetEntity(draft?.Rig), rows.ToArray(), slots, ready, readyTicket, recoverAtDepot);
 
         void AddRow(EntityUid row)
         {
-            if (Classify(row) is not { } kind)
+            if (Classify(row) is not { } kind || !StationRackAcceptsItem(depot, row))
                 return;
 
             var meta = MetaData(row);
@@ -88,6 +100,7 @@ public sealed partial class FishingDepotSystem
         return new FishingDepotPartPreview(GetNetEntity(item), meta.EntityPrototype?.ID, meta.EntityName);
     }
 
-    private FishingDepotSnapshot Empty(FishingDepotResult status, NetEntity? ready = null)
-        => new(status, null, 0, 0, 0, null, [], [], ready);
+    private FishingDepotSnapshot Empty(FishingDepotResult status, NetEntity? ready = null, ulong readyTicket = 0,
+        bool recoverAtDepot = false)
+        => new(status, null, 0, 0, 0, null, [], [], ready, readyTicket, recoverAtDepot);
 }

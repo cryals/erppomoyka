@@ -1,0 +1,4 @@
+- type: guideEntry
+  id: ArcaneFishingLoadingRack
+  name: guide-entry-arcane-fishing-loading-rack
+  text: /ServerInfo/_Arcane/Guidebook/Fishing/LoadingRack.xml

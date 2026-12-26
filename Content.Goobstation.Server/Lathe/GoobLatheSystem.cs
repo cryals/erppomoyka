@@ -6,6 +6,11 @@ using Content.Shared.Lathe;
 using Content.Shared.Materials;
 using Content.Shared.Popups;
 
+// Arcane-Start
+using System.Linq;
+using Robust.Shared.Prototypes;
+// Arcane-End
+
 public sealed partial class GoobLatheSystem : EntitySystem
 {
     [Dependency] private LatheSystem _lathe = default!;
@@ -39,6 +44,18 @@ public sealed partial class GoobLatheSystem : EntitySystem
                 _totalMaterials[mat] += add;
             }
         }
+
+        // Arcane-Start
+        var amounts = _totalMaterials.ToDictionary(entry => new ProtoId<MaterialPrototype>(entry.Key), entry => entry.Value);
+        if (_lathe.TryCustomRefund(uid, amounts, comp.Queue.Clear) is { } custom)
+        {
+            if (!custom)
+                _popup.PopupEntity(Loc.GetString("fishing-workbench-refund-no-space"), uid, args.Actor);
+            else
+                _lathe.UpdateUserInterfaceState(uid, comp);
+            return;
+        }
+        // Arcane-End
 
         if (!_materialStorage.CanChangeMaterialAmount(uid, _totalMaterials))
         {

@@ -1,0 +1,75 @@
+using System.Linq;
+using Content.Arcane.Client.Fishing.Workbench;
+using Content.Arcane.Shared.Fishing;
+using Content.Arcane.Shared.Fishing.Logistics;
+using NUnit.Framework;
+using Robust.Shared.GameObjects;
+
+namespace Content.Tests.Client._Arcane.Fishing;
+
+[TestFixture]
+public sealed class FishingInspectorComparisonTest
+{
+    private const string Wood = "ArcaneFishingBodyWood", Tele = "ArcaneFishingBodyFloatTele",
+        Reel = "ArcaneFishingTackleReelOpenSpin", Mono = "ArcaneFishingTackleLineMono";
+
+    [Test]
+    public void FittingLongerBlankChangesCastNotLineLimitAndDoesNotMutateDraft()
+    {
+        var stock = Stock();
+        var before = FishingDepotInspectorModel.MeasurePlan(stock, false);
+        var preview = FishingDepotInspectorModel.MeasurePlan(stock, true, Option(FishingRigSlot.Body, Tele));
+        Assert.That(before.Limit, Is.EqualTo((0.9d, FishingRodFailure.Line)));
+        Assert.That(preview.Limit, Is.EqualTo(before.Limit));
+        Assert.That(before.BaseCastTiles, Is.EqualTo(7d));
+        Assert.That(preview.BaseCastTiles, Is.EqualTo(7d * 6.5 / 4.5).Within(1e-8));
+        Assert.That(FishingDepotInspectorModel.MeasurePlan(stock, true).BaseCastTiles, Is.EqualTo(7d));
+    }
+
+    [Test]
+    public void PartRatingsDoNotPromiseACastOrAReelDependentBreakingStrength()
+    {
+        var stock = Stock();
+        foreach (var reel in new[] { "ArcaneFishingTackleReelLowCast", "UnratedReel" })
+        {
+            var p = FishingDepotInspectorModel.MeasurePlan(stock, true, Option(FishingRigSlot.Reel, reel));
+            Assert.That(p.Limit, Is.EqualTo((0.9d, FishingRodFailure.Line)));
+            Assert.That(p.BaseCastTiles, Is.Null);
+        }
+        var missing = FishingDepotInspectorModel.MeasurePlan(stock, true, Option(FishingRigSlot.Line, "UnratedLine"));
+        Assert.That(missing.Limit, Is.Null);
+        Assert.That(missing.BaseCastTiles, Is.Null);
+        var blocked = Option(FishingRigSlot.Body, Tele) with { StageResult = FishingDepotResult.Incompatible };
+        Assert.That(FishingDepotInspectorModel.MeasurePlan(stock, true, blocked).BaseCastTiles, Is.EqualTo(7d));
+        Assert.That(FishingDepotInspectorModel.MeasurePlan(stock with
+        {
+            Slots = stock.Slots.Where(x => x.Slot != FishingRigSlot.Float).ToArray(),
+        }, true).BaseCastTiles, Is.Null);
+        var unknownAccessory = new FishingDepotPartPreview(new NetEntity(19), null, "unidentified");
+        var occupied = stock with
+        {
+            Slots = stock.Slots.Select(x => x.Slot == FishingRigSlot.Accessory
+                ? x with { Proposed = unknownAccessory } : x).ToArray(),
+        };
+        Assert.That(FishingDepotInspectorModel.MeasurePlan(occupied, true).BaseCastTiles, Is.Null);
+    }
+
+    private static FishingDepotEntry Option(FishingRigSlot slot, string model)
+        => new(new NetEntity(99), model, model, FishingDepotKind.Part, 1, slot, FishingDepotAvailability.Free, FishingDepotResult.Success);
+
+    private static FishingDepotSnapshot Stock()
+    {
+        var n = 2;
+        FishingDepotSlotPreview Slot(FishingRigSlot kind, string? id)
+        {
+            FishingDepotPartPreview? p = id == null ? null : new(new NetEntity(++n), id, id);
+            return new(kind, p, p);
+        }
+        return new(FishingDepotResult.Success, new NetEntity(1), 1, 1, 0, new NetEntity(2), [],
+        [
+            Slot(FishingRigSlot.Body, Wood), Slot(FishingRigSlot.Reel, Reel), Slot(FishingRigSlot.Line, Mono),
+            Slot(FishingRigSlot.Terminal, "ArcaneFishingTackleHookBarbed"), Slot(FishingRigSlot.Float, "ArcaneFishingTackleFloatPear"),
+            Slot(FishingRigSlot.Accessory, null),
+        ], null);
+    }
+}

@@ -1,0 +1,33 @@
+<Document>
+# Fishing tackle stock
+
+<GuideEntityEmbed Entity="ArcaneFishingTackleLoadingRack" Caption="Fishing tackle loading rack"/>
+
+## Store and retrieve equipment
+
+The tackle loading rack holds the actual rods, components and prepared bait. Use a held fishing item on the anchored rack to store it. Ordinary food and raw sheet materials do not belong in this stock.
+
+Interact with the rack to open its physical inventory. Search or filter by item type; enable the available-only filter to hide items reserved for an assembly. Select an item to inspect it. Choose [bold]Take in hand[/bold], or drag the item from the list to the hand panel. Keep a hand free. To deposit the item in the active hand, use [bold]Store held item[/bold] or drag that item from the hand panel to the list.
+
+Tab and Shift+Tab move keyboard focus; Enter activates a focused action. If stock or your held item changes, make a fresh selection. Reserved items cannot be removed while a workbench assembly is using them.
+
+## Connect a workbench
+
+The tackle rack and the material silo are separate devices. On the same station grid, use a multitool to connect the workbench's Fishing depot request port to one rack's Fishing depot stock port. An additional rack link is ambiguous.
+
+In the material silo window, use the Machines list to connect the workbench to the native material supply independently. This link is for raw materials, not rods or tackle. Keep the workbench powered.
+
+## Assemble or change a rod
+
+Put the rod and candidate components in the linked rack. At the workbench, open Rod assembly. Select the rod, select an attachment, and inspect its installed part and available replacements. Use the compatibility filter and reference characteristics to compare parts. Add a replacement to the draft; the actual items have not moved yet.
+
+Use [bold]Assemble and dispense[/bold] to complete the valid assembly, then [bold]Collect rig[/bold] with a free hand. The completed rod is the original physical rod, not a separate copy. A cancelled draft releases its reservations.
+
+Use the Recipes tab to inspect actual unlocked fabrication designs and required materials. Finish or cancel an open draft before using the separate catalogue.
+
+## Recover a completed rod
+
+The workbench's completed output is not public inventory in the rack. Only its authorised owner can collect it. If the original link is unavailable, interact with the original rack and use the Collect the assembled rod interaction. Do not start a second assembly instead. If the output is occupied and collection is unavailable, report the blockage.
+
+The rack is a station stock device, not a route to export virtual-domain equipment.
+</Document>

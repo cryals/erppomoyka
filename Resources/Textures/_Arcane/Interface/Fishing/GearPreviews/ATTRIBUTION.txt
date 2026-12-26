@@ -1,0 +1,4 @@
+Original UI-only fishing gear portraits. Art: by cryals; CC-BY-SA-3.0.
+19 native RGBA 128x128 portraits: 8 modular bodies, 5 reels, 6 hooks.
+Reference wiki: https://github.com/cryals/fish-planet-folk/tree/88d31253318f33206726785a02c880b3415969011c6815a6621b3247971a6cb1
+Original SS220-guided assets; no resized world item icons or source game picture pixels.

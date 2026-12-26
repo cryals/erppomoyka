@@ -29,6 +29,8 @@
   - type: Machine
     board: ArcaneFishingWorkbenchBoard
   - type: WiresPanel
+  - type: GuideHelp
+    guides: [ ArcaneFishingLoadingRack ]
   - type: ActivatableUI
     key: enum.LatheUiKey.Key
   - type: ActivatableUIRequiresPower
@@ -38,6 +40,10 @@
     interfaces:
       enum.LatheUiKey.Key:
         type: LatheBoundUserInterface
+      enum.ResearchClientUiKey.Key:
+        type: ResearchClientBoundUserInterface
+      enum.FishingDepotUiKey.Workbench:
+        type: FishingDepotBoundUserInterface
   - type: Pullable
   - type: MaterialStorage
     storageLimit: 10000
@@ -48,10 +54,23 @@
       - RawMaterial
       - Ingot
   - type: OreSiloClient
+  - type: FishingDepotBench
+  - type: DeviceLinkSource
+    ports: [ FishingTackleDepotRequest ]
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      fishing-depot-output: !type:ContainerSlot
   - type: ApcPowerReceiver
     powerLoad: 150
   - type: PowerState
     idlePowerDraw: 150
     workingPowerDraw: 700
+  - type: ResearchClient
+  - type: TechnologyDatabase
   - type: Lathe
+    trackQueueActors: true
+    dynamicPacks:
+    - ArcaneFishingWorkbenchStarter
   - type: FishingWorkbench

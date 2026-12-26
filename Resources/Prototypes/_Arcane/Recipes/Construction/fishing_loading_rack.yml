@@ -1,0 +1,8 @@
+- type: construction
+  parent: BaseStorageStructure
+  id: ArcaneFishingTackleLoadingRack
+  graph: ArcaneFishingTackleLoadingRack
+  targetNode: rack
+  canRotate: false
+  conditions:
+  - !type:FishingRackBuildSpace {}

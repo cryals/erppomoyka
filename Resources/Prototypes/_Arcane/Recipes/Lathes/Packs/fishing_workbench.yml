@@ -1,0 +1,9 @@
+- type: latheRecipePack
+  id: ArcaneFishingWorkbenchStarter
+  recipes:
+  - ArcaneFishingRig
+  - ArcaneFishingBodyWood
+  - ArcaneFishingTackleReelOpenSpin
+  - ArcaneFishingTackleLineMono
+  - ArcaneFishingTackleHookBarbed
+  - ArcaneFishingTackleFloatPear

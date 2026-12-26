@@ -1,0 +1,112 @@
+fishing-depot-title = Fishing tackle bench
+fishing-depot-linked-stock = Linked stock
+fishing-depot-search = Search stock
+fishing-depot-compatible = Only compatible
+fishing-depot-compatible-row = Fits · { $stats }
+fishing-depot-stage = Add to draft
+fishing-depot-remove = Remove in draft
+fishing-depot-cancel = Cancel draft
+fishing-depot-commit = Assemble and dispense
+fishing-depot-collect = Collect rig
+fishing-depot-refresh = Refresh
+fishing-depot-pending = Waiting for the bench…
+fishing-depot-empty = Empty
+fishing-depot-no-rating = Reference ratings unavailable
+fishing-depot-pick-rig = Select a rod from the linked stock
+fishing-depot-no-rods = No rods in storage. Put a rod in the linked tackle rack to start assembling.
+fishing-depot-no-matching-rods = No rods match this search. Change or clear the search.
+fishing-depot-no-matching-parts = No matching parts
+fishing-depot-click-attachment = Select a labelled attachment
+fishing-depot-select-detail = Choose a part on the rod
+fishing-depot-empty-blank = No blank fitted
+fishing-depot-profile-unavailable = No detailed profile for this blank
+fishing-depot-preview-only = Preview only — parts have not moved
+fishing-depot-reel-values =
+    Drag: { $drag } kgf
+    Pickup: { $pickup } cm/turn
+    Reference values
+fishing-depot-reel-values-compact = { $drag } kgf · { $pickup } cm/turn
+fishing-depot-line-values = Reference: { $mm } mm · { $force } kgf
+fishing-depot-body-values = Reference length: { $length } m
+fishing-depot-compare-reel =
+    Drag: { $drag } → { $nextDrag } kgf
+    Pickup: { $pickup } → { $nextPickup } cm/turn
+    Reference values
+fishing-depot-compare-other = { $first } → { $second }
+fishing-depot-sort-name = Name
+fishing-depot-sort-drag = Drag
+fishing-depot-sort-pickup = Pickup
+fishing-depot-sort-break = Break test
+fishing-depot-sort-diameter = Diameter
+fishing-depot-sort-length = Length
+fishing-depot-slot-body = Blank
+fishing-depot-slot-reel = Reel
+fishing-depot-slot-line = Line
+fishing-depot-slot-terminal = Hook or lure
+fishing-depot-slot-float = Float
+fishing-depot-slot-accessory = Accessory
+fishing-depot-missing-link = No depot is linked
+fishing-depot-ambiguous-link = Multiple depots are linked
+fishing-depot-reserved = Part reserved in another draft
+fishing-depot-incompatible = Does not fit this rig
+fishing-depot-stale = Stock or draft changed; check the current view
+fishing-depot-full = Linked stock is full
+fishing-depot-output-occupied = Collect the previous output first
+fishing-depot-no-hand = Free a hand to collect the rod
+fishing-depot-unavailable = The bench could not complete the action
+fishing-depot-loading = Checking linked stock…
+fishing-depot-draft-updated = Draft updated; parts have not moved
+fishing-depot-draft-cancelled = Draft cancelled
+fishing-depot-output-ready = The assembled rod is in output
+fishing-depot-output-collected = Assembled rod collected
+fishing-depot-stock-icon-fallback = Using the standard item icon where detailed art is unavailable
+
+fishing-depot-compact-details = Details
+fishing-depot-compact-compare = Compare
+fishing-depot-compact-filters = Filters
+
+fishing-depot-assembly-verb = Assemble fishing rod
+
+fishing-depot-tab-assembly = Rod assembly
+fishing-depot-tab-recipes = Recipes
+fishing-depot-open-recipes = Open recipe catalogue
+fishing-depot-recipes-draft = Your assembly is saved in this window. Finish or cancel the draft before opening the fabrication catalogue.
+fishing-depot-recipes-native = Open the workshop's fabrication catalogue to inspect actual unlocked designs and materials. The catalogue uses the workshop's normal power and research requirements.
+fishing-depot-recover-origin = Your completed rod is held securely at the original tackle rack. Restore the original live link or collect it directly at that rack.
+
+fishing-depot-slot-terminal-short = Hook/lure
+fishing-depot-compact-slot-hint = Choose an attachment or drag a matching part onto it.
+fishing-depot-slot-fallback-hint = No complete side profile for this assembly. The buttons show its actual parts or empty slots.
+fishing-depot-compact-installed = Installed: { $name } { $stats }
+fishing-depot-body-line-rating = Reference line rating: { $min }–{ $max } kgf
+fishing-depot-body-cast-rating = Reference casting load: { $min }–{ $max } g
+fishing-depot-compare-line =
+    Diameter: { $oldDiameter } → { $nextDiameter } mm
+    Breaking strength: { $oldBreak } → { $nextBreak } kgf
+fishing-depot-compare-values = Before: { $first }; after: { $second }
+fishing-depot-compare-blank =
+    Blank length: { $oldLength } → { $newLength } m
+    Recommended line: { $oldMin }–{ $oldMax } → { $newMin }–{ $newMax } kgf
+fishing-depot-break-line = line
+fishing-depot-break-blank = blank
+fishing-depot-break-both = blank and line
+fishing-depot-break-known = Break limit: { $value } kgf ({ $part }).
+fishing-depot-break-unchanged = Break limit unchanged: { $value } kgf ({ $part }).
+fishing-depot-break-changed = Break limit: { $from } → { $to } kgf ({ $part }).
+fishing-depot-break-unknown = New break limit unknown: blank and line ratings are needed.
+fishing-depot-base-cast = Cast without skill bonus: ≈ { $from } → { $to } tiles.
+fishing-depot-comparison-info = About stats
+fishing-depot-comparison-help = The break limit is the load at which the blank or line fails, not fish weight. The reel can release line before then. Cm/turn is per turn of the handle. Cast distance is an in-game estimate for the basic float rig on compatible water, not blank length.
+
+fishing-depot-profile-partial = Partial side profile. Parts without their own layer are visible on the attachment buttons.
+fishing-depot-start-entry-hint = 1. Select a rod.  2. Select an attachment and compare parts.  3. Assemble and collect at the bench.
+fishing-depot-ready-entry-hint = Your rod is in the output compartment. Collect it below; other tackle stays in storage.
+fishing-depot-profile-lowcast-partial = Partial side profile: the low-profile reel and its connected parts are shown as separate icons, not mounted side layers.
+fishing-depot-profile-feeder-schematic = Schematic side branch for the cage feeder; the knot itself is not simulated.
+fishing-depot-profile-ultralight-scale = Schematic scale is illustrative.
+fishing-depot-profile-slip-schematic = The line through the float channel is shown schematically.
+fishing-depot-profile-fly-scale = Arcane fly-rig illustration; scale is schematic.
+
+fishing-depot-profile-night-eye = The night float is shown with a schematic lower attachment.
+fishing-depot-profile-inline-weight = The inline weight sits on the main line. Mount shown schematically.
+fishing-depot-profile-pyramid-branch = The pyramid hangs from its eye on a separate dropper. Mount shown schematically.

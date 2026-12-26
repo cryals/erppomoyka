@@ -1,0 +1,46 @@
+# The structural bill and ordinary return are the existing Rack graph's exact 2 Steel.
+# This is a fixed, unpowered tackle stand, not an ordinary ore/material silo.
+- type: constructionGraph
+  id: ArcaneFishingTackleLoadingRack
+  start: start
+  graph:
+  - node: start
+    actions:
+    - !type:DeleteEntity {}
+    edges:
+    - to: rack
+      completed:
+      - !type:SnapToGrid
+        southRotation: true
+      steps:
+      - material: Steel
+        amount: 2
+        doAfter: 1
+  - node: rack
+    entity: ArcaneFishingTackleLoadingRack
+    actions:
+    - !type:SetAnchor
+      value: true
+    edges:
+    - to: start
+      conditions:
+      - !type:FishingRackDismantleRequested {}
+      - !type:ContainerEmpty
+        container: fishing-depot-rods
+        examineText: fishing-rack-dismantle-empty-rods
+        guideStep: fishing-rack-dismantle-empty-rods
+      - !type:ContainerEmpty
+        container: fishing-depot-stock
+        examineText: fishing-rack-dismantle-empty-stock
+        guideStep: fishing-rack-dismantle-empty-stock
+      - !type:ContainerEmpty
+        container: fishing-depot-ready
+        examineText: fishing-rack-dismantle-empty-ready
+        guideStep: fishing-rack-dismantle-empty-ready
+      completed:
+      - !type:SpawnPrototype
+        prototype: SheetSteel1
+        amount: 2
+      steps:
+      - tool: Screwing
+        doAfter: 1

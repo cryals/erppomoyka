@@ -1,0 +1,3 @@
+Original UI-only fishing profile layers. Art: by cryals; CC-BY-SA-3.0.
+Native RGBA 384x144, shared coordinates, recovered original unmodified pixels.
+No 32px item/world assets changed; no claim of 576px detailed hero.

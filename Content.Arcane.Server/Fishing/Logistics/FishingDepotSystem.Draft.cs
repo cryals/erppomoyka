@@ -36,10 +36,12 @@ public sealed partial class FishingDepotSystem
         var link = ResolveDepot(bench, out var depot);
         if (link != FishingDepotResult.Success)
             return link;
+        if (!StationRackAllows(depot, actor))
+            return FishingDepotResult.Unavailable;
 
         if (inventoryGeneration == 0 || inventoryGeneration != InventoryGeneration(depot) ||
             !TryGetStock(depot, out var rods, out _) ||
-            !rods.Contains(rod) || Classify(rod) != FishingDepotKind.Rod)
+            !rods.Contains(rod) || Classify(rod) != FishingDepotKind.Rod || !StationRackAcceptsItem(depot, rod))
         {
             return FishingDepotResult.Stale;
         }
@@ -112,7 +114,7 @@ public sealed partial class FishingDepotSystem
     private FishingDepotResult CanStage(Draft draft, BaseContainer stock, FishingRigSlot slot, EntityUid? item)
     {
         var index = (int) slot;
-        if (item is { } candidate && (!Alive(candidate) ||
+        if (item is { } candidate && (!Alive(candidate) || !StationRackAcceptsItem(draft.Depot, candidate) ||
             candidate != draft.Original[index] && !stock.Contains(candidate)))
         {
             return FishingDepotResult.InvalidItem;
@@ -193,7 +195,7 @@ public sealed partial class FishingDepotSystem
 
     private bool Unchanged(Draft draft, BaseContainer rods, BaseContainer stock)
     {
-        if (!Alive(draft.Rig) || BusyRod(draft.Rig) || !rods.Contains(draft.Rig) ||
+        if (!StationRackAllowsDraft(draft) || !Alive(draft.Rig) || BusyRod(draft.Rig) || !rods.Contains(draft.Rig) ||
             !_reservations.TryGetValue(draft.Rig, out var rodLease) || rodLease != draft.Id)
         {
             return false;

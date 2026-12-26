@@ -94,6 +94,7 @@ public sealed partial class LatheMenu : FancyWindow
         }
 
         SetEntityTrauma(); // Trauma
+        EnableFishingKeyboard(uid); // Arcane: only the concrete fishing workbench.
     }
 
     /// <summary>
@@ -101,6 +102,7 @@ public sealed partial class LatheMenu : FancyWindow
     /// </summary>
     public void PopulateRecipes()
     {
+        var keyboardRecipe = CaptureFishingRecipeFocus(); // Arcane
         var searchBarText = SearchBar.Text.Trim().ToLowerInvariant();
         var recipesToShow = new List<(LatheRecipePrototype Proto, string Name)>(Recipes.Count);
         foreach (var recipe in Recipes)
@@ -144,6 +146,7 @@ public sealed partial class LatheMenu : FancyWindow
         _entityManager.TryGetComponent(Entity, out LatheComponent? lathe);
 
         var materials = _materialStorage.GetStoredMaterials(Entity);
+        RememberFishingRecipeMaterials(materials); // Arcane: concrete fishing workbench only.
 
         int idx = 0;
         foreach (var recipe in sortedRecipesToShow)
@@ -161,6 +164,8 @@ public sealed partial class LatheMenu : FancyWindow
                         amount = 1;
                     RecipeQueueAction?.Invoke(s, amount);
                 };
+                if (_fishingKeyboard)
+                    control.EnableFishingKeyboard(WireFishingRowAction); // Arcane
                 RecipeList.AddChild(control);
                 UserInterfaceManager.GetUIController<UiMotionUIController>().AnimateListItem(control, idx); // Arcane
             }
@@ -192,6 +197,8 @@ public sealed partial class LatheMenu : FancyWindow
         {
             RecipeList.RemoveChild(childIdx);
         }
+        RestoreFishingRecipeFocus(keyboardRecipe); // Arcane
+        RefreshFishingCompactState(); // Arcane
     }
 
     private string GenerateTooltipText(LatheRecipePrototype prototype)
@@ -272,8 +279,13 @@ public sealed partial class LatheMenu : FancyWindow
             }
         }
 
-        if (Categories != null && (Categories.Count == currentCategories.Count || !Categories.All(currentCategories.Contains)))
+        // Arcane-Edit-Start: the fishing catalogue must not retain an obsolete category
+        // after a research pack is changed or disconnected.
+        if (Categories != null && (_fishingKeyboard
+                ? Categories.Count == currentCategories.Count && Categories.All(currentCategories.Contains)
+                : Categories.Count == currentCategories.Count || !Categories.All(currentCategories.Contains)))
             return;
+        // Arcane-Edit-End
 
         Categories = currentCategories;
         var sortedCategories = currentCategories
@@ -289,6 +301,14 @@ public sealed partial class LatheMenu : FancyWindow
         }
 
         FilterOption.SelectId(-1);
+        if (_fishingKeyboard)
+        {
+            CurrentCategory = null;
+            FilterOption.Disabled = FilterOption.ItemCount <= 1;
+            if (FilterOption.Disabled && FilterOption.HasKeyboardFocus())
+                FocusFishingSafeControl();
+            PopulateRecipes();
+        }
     }
 
     /// <summary>
@@ -297,6 +317,7 @@ public sealed partial class LatheMenu : FancyWindow
     /// <param name="queue"></param>
     public void PopulateQueueList(IReadOnlyCollection<LatheRecipeBatch> queue)
     {
+        var resetKeyboardFocus = CaptureFishingQueueChange(queue); // Arcane
         // Get the existing list of queue controls
         var oldChildCount = QueueList.ChildCount;
 
@@ -318,6 +339,8 @@ public sealed partial class LatheMenu : FancyWindow
                 queuedRecipeBox.OnDeletePressed += s => QueueDeleteAction?.Invoke(s);
                 queuedRecipeBox.OnMoveUpPressed += s => QueueMoveUpAction?.Invoke(s);
                 queuedRecipeBox.OnMoveDownPressed += s => QueueMoveDownAction?.Invoke(s);
+                if (_fishingKeyboard)
+                    queuedRecipeBox.EnableFishingKeyboard(WireFishingRowAction); // Arcane
                 QueueList.AddChild(queuedRecipeBox);
                 UserInterfaceManager.GetUIController<UiMotionUIController>().AnimateListItem(queuedRecipeBox, idx); // Arcane
             }
@@ -343,10 +366,14 @@ public sealed partial class LatheMenu : FancyWindow
         {
             QueueList.RemoveChild(childIdx);
         }
+        if (_fishingKeyboard)
+            UpdateFishingQueueFocus(queue.Count, resetKeyboardFocus);
+        RefreshFishingCompactState(); // Arcane
     }
 
     public void SetQueueInfo(ProtoId<LatheRecipePrototype>? recipeProto)
     {
+        UpdateFishingCurrentFocus(recipeProto); // Arcane
         FabricatingContainer.Visible = recipeProto != null;
         if (recipeProto == null)
             return;
@@ -357,6 +384,7 @@ public sealed partial class LatheMenu : FancyWindow
         FabricatingDisplayContainer.AddChild(GetRecipeDisplayControl(recipe));
 
         NameLabel.Text = _lathe.GetRecipeName(recipe);
+        RefreshFishingCompactState(); // Arcane
     }
 
     public Control GetRecipeDisplayControl(LatheRecipePrototype recipe)

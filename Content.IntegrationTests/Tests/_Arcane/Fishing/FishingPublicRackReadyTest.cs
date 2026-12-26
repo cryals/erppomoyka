@@ -1,0 +1,1192 @@
+#nullable enable
+using System.Linq;
+using System.Reflection;
+using Content.Arcane.Client.Fishing.Logistics;
+using Content.Arcane.Client.Fishing.Workbench;
+using Content.Arcane.Server.Fishing.Logistics;
+using Content.Arcane.Server.Fishing.Workbench;
+using Content.Arcane.Shared.Bitrunning.Components;
+using Content.Arcane.Shared.Fishing;
+using Content.Arcane.Shared.Fishing.Logistics;
+using Content.Client.Guidebook.Controls;
+using Content.Client.Lathe.UI;
+using Content.Client.UserInterface.Controls;
+using Content.IntegrationTests.Tests.Interaction;
+using Content.Server.Atmos.EntitySystems;
+using Content.Server.Power.Components;
+using Content.Server.Power.EntitySystems;
+using Content.Shared.Atmos;
+using Content.Shared.DeviceLinking;
+using Content.Shared.Hands;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction.Events;
+using Content.Shared.Lathe;
+using Content.Shared.Verbs;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Containers;
+using Robust.Shared.ContentPack;
+using Robust.Shared.EntitySerialization.Systems;
+using Robust.Shared.Input;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+
+namespace Content.IntegrationTests.Tests._Arcane.Fishing;
+
+/// <summary>
+/// Real station prototype IDs on actual powered maps. The Ready opt-in is a private combined
+/// acceptance layer: owner capability remains round-local; a serialized item without it stays sealed.
+/// </summary>
+[TestOf(typeof(FishingDepotSystem))]
+public sealed class FishingPublicRackReadyTest : InteractionTest
+{
+    protected override string PlayerPrototype => "MobHuman";
+    private const FishingDepotUiKey Key = FishingDepotUiKey.Workbench;
+    private static readonly (FishingRigSlot Slot, string Proto, string Container)[] Parts =
+    [
+        (FishingRigSlot.Body, "ArcaneFishingBodyWood", "fishing-body"),
+        (FishingRigSlot.Reel, "ArcaneFishingTackleReelOpenSpin", "fishing-reel"),
+        (FishingRigSlot.Line, "ArcaneFishingTackleLineMono", "fishing-line"),
+        (FishingRigSlot.Terminal, "ArcaneFishingTackleHookBarbed", "fishing-terminal"),
+        (FishingRigSlot.Float, "ArcaneFishingTackleFloatPear", "fishing-float"),
+    ];
+
+    private sealed record Station(EntityUid Map, MapId Id, EntityUid Grid, EntityUid Bench, EntityUid Rack);
+    private sealed record Rig(EntityUid Item, string Identity, Dictionary<FishingRigSlot, EntityUid> Parts);
+    private FishingDepotSystem Depot => Server.System<FishingDepotSystem>();
+    private SharedContainerSystem Containers => Server.System<SharedContainerSystem>();
+
+    [Test]
+    public async Task StationHelpOpensTheSameArticleFromAssemblyRecipesAndPhysicalRack()
+    {
+        const string guideId = "ArcaneFishingLoadingRack";
+        var oldScale = 0f;
+        var oldAuto = true;
+        await Client.WaitAssertion(() =>
+        {
+            oldScale = Client.CfgMan.GetCVar(Robust.Shared.CVars.DisplayUIScale);
+            oldAuto = Client.CfgMan.GetCVar(Robust.Shared.CVars.ResAutoScaleEnabled);
+        });
+        try
+        {
+            await Client.WaitAssertion(() =>
+            {
+                var pixels = UiMan.RootControl.Window.RenderTarget.Size;
+                Assert.That(pixels.X > 0 && pixels.Y > 0, Is.True);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.ResAutoScaleEnabled, false);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, Math.Max(pixels.X / 658f, pixels.Y / 354f));
+            });
+            await RunTicks(8);
+            Station station = null!;
+            NetEntity netBench = default, netRack = default;
+            await Server.WaitAssertion(() =>
+            {
+                station = SpawnStation(MapData.MapUid, MapData.MapId, MapData.Grid);
+                netBench = SEntMan.GetNetEntity(station.Bench);
+                netRack = SEntMan.GetNetEntity(station.Rack);
+            });
+            await WaitForPower(station.Bench);
+            await OpenActualAssembly(station);
+
+            // Start from the focus the real window gave the player. A detached or cyclic header fails.
+            var seen = new HashSet<Control>();
+            TextureButton keyboardHelp = null!;
+            await Client.WaitAssertion(() => keyboardHelp = ExpectHelp(GetWindow<FishingDepotWindow>()));
+            while (true)
+            {
+                Control focus = null!;
+                await Client.WaitAssertion(() =>
+                {
+                    focus = UiMan.KeyboardFocused!;
+                    Assert.That(focus, Is.Not.Null);
+                    Assert.That(focus.VisibleInTree, Is.True);
+                    Assert.That(seen.Add(focus), Is.True, "Reverse tab cycled without reaching the real help button.");
+                });
+                if (focus == keyboardHelp)
+                    break;
+                await ClickControl(focus, EngineKeyFunctions.GuiTabNavigatePrev);
+            }
+            await ClickControl(keyboardHelp, EngineKeyFunctions.TextSubmit);
+            await CheckArticleAndClose();
+
+            await ClickAssemblyButton("fishing-depot-tab-recipes");
+            await ClickAssemblyButton("fishing-depot-open-recipes");
+            await RunTicks(20);
+            await Pair.RunUntilSynced();
+            await Server.WaitAssertion(() => Assert.That(SUiSys.IsUiOpen(station.Bench, LatheUiKey.Key, SPlayer), Is.True));
+            await ClickHelp<LatheMenu>();
+            await CloseBui(LatheUiKey.Key, netBench);
+            await CloseBui(Key, netBench);
+
+            await Activate(netRack, awaitDoAfters: false);
+            await RunTicks(20);
+            await Pair.RunUntilSynced();
+            await Server.WaitAssertion(() => Assert.That(SUiSys.IsUiOpen(station.Rack, FishingRackUiKey.Key, SPlayer), Is.True));
+            await ClickHelp<FishingRackWindow>();
+            await CloseBui(FishingRackUiKey.Key, netRack);
+
+        }
+        finally
+        {
+            await Client.WaitPost(() =>
+            {
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, oldScale);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.ResAutoScaleEnabled, oldAuto);
+            });
+        }
+
+        TextureButton ExpectHelp(FancyWindow window)
+        {
+            Assert.That(window.HelpGuidebookIds?.Select(x => x.Id), Is.EqualTo(new[] { guideId }));
+            Assert.That(window.HelpButton.VisibleInTree && !window.HelpButton.Disabled, Is.True);
+            Assert.That(TryFindWindow<GuidebookWindow>(out _), Is.False, "Opening a workstation is not a request for help.");
+            return window.HelpButton;
+        }
+
+        async Task ClickHelp<T>() where T : FancyWindow
+        {
+            TextureButton help = null!;
+            await Client.WaitAssertion(() => help = ExpectHelp(GetWindow<T>()));
+            await ClickVisible(help);
+            await CheckArticleAndClose();
+        }
+
+        async Task ClickAssemblyButton(string label)
+        {
+            Button button = null!;
+            await Client.WaitAssertion(() =>
+            {
+                var text = Loc.GetString(label);
+                button = Descend(GetWindow<FishingDepotWindow>()).OfType<Button>().Single(x =>
+                    x.VisibleInTree && !x.Disabled && x.Text == text);
+            });
+            await ClickVisible(button);
+        }
+
+        async Task ClickVisible(Control control)
+        {
+            await Client.WaitAssertion(() =>
+            {
+                var center = control.GlobalPixelPosition + control.PixelSize / 2;
+                Assert.That(control.Window, Is.Not.Null);
+                var pixels = control.Window!.RenderTarget.Size;
+                Assert.That(center.X >= 0 && center.X < pixels.X && center.Y >= 0 && center.Y < pixels.Y, Is.True);
+                var hit = UiMan.MouseGetControl(new ScreenCoordinates(center, control.Window.Id));
+                // ClickControl dispatches directly. First prove an actual mouse hit routes to this button.
+                for (; hit != null && hit != control; hit = hit.Parent)
+                    Assert.That(hit.MouseFilter, Is.Not.EqualTo(Control.MouseFilterMode.Stop),
+                        "An unrelated or input-consuming child covered this control.");
+                Assert.That(hit, Is.SameAs(control));
+            });
+            await ClickControl(control);
+        }
+
+        async Task CheckArticleAndClose()
+        {
+            await RunTicks(3);
+            ScrollContainer scroll = null!;
+            TextureButton close = null!;
+            await Client.WaitAssertion(() =>
+            {
+                // Real GuidebookSystem and controller, not a synthetic GuidebookWindow or command.
+                var guide = GetWindow<GuidebookWindow>();
+                Assert.That(guide.Selected?.Id, Is.EqualTo(guideId));
+                var entry = Descend(guide).Single(x => x.Name == "EntryContainer");
+                var body = Descend(entry).ToArray();
+                Assert.That(body.OfType<GuidebookError>(), Is.Empty);
+                Assert.That(body.OfType<Label>().Any(x => x.Text is
+                    "Fishing tackle stock" or "Хранилище рыболовных снастей"), Is.True);
+                var origin = guide.GlobalPixelPosition;
+                var corner = origin + guide.PixelSize;
+                var pixels = UiMan.RootControl.Window.RenderTarget.Size;
+                Assert.That(origin.X >= 0 && origin.Y >= 0 && corner.X <= pixels.X + 1 && corner.Y <= pixels.Y + 1,
+                    Is.True, "The complete context window must fit without moving it manually.");
+                scroll = guide.FindControl<ScrollContainer>("Scroll");
+                close = guide.FindControl<TextureButton>("CloseButton");
+                Assert.That(UiMan.KeyboardFocused, Is.SameAs(scroll));
+                Assert.That(scroll.Height, Is.GreaterThan(60f));
+            });
+            await ClickControl(scroll, EngineKeyFunctions.TextCursorDown);
+            await Client.WaitAssertion(() => Assert.That(scroll.VScrollTarget, Is.GreaterThan(0f)));
+            await ClickVisible(close);
+            await Client.WaitAssertion(() => Assert.That(TryFindWindow<GuidebookWindow>(out _), Is.False));
+        }
+
+        static IEnumerable<Control> Descend(Control control)
+        {
+            foreach (var child in control.Children)
+            {
+                yield return child;
+                foreach (var nested in Descend(child))
+                    yield return nested;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A physical rod must remain findable after switching from a filtered draft back to rack stock.
+    /// Uses the actual BUI, search control, native rack link, and owner's real deposited entities.
+    /// </summary>
+    [Test]
+    public async Task WorkbenchCatalogueScopeResetsFilterAndReceiptWhenRackReconnects()
+    {
+        const string rodName = "scope-rod-search";
+        const string bodyName = "separate-blank-search";
+        const string reelName = "renamed-stored-reel";
+        var expectedNames = new Dictionary<FishingRigSlot, string>
+        {
+            [FishingRigSlot.Body] = bodyName,
+            [FishingRigSlot.Reel] = reelName,
+        };
+        Station station = null!;
+        Rig original = null!;
+        NetEntity netRod = default, netBody = default, netReel = default;
+        ulong draftBeforeDisconnect = 0;
+        await Server.WaitAssertion(() =>
+        {
+            station = SpawnStation(MapData.MapUid, MapData.MapId, MapData.Grid);
+        });
+        await WaitForPower(station.Bench);
+        try
+        {
+            await Server.WaitAssertion(() =>
+            {
+                original = DepositOriginal(station, rodName);
+                Server.System<MetaDataSystem>().SetEntityName(original.Parts[FishingRigSlot.Body], bodyName);
+                netRod = SEntMan.GetNetEntity(original.Item);
+                netBody = SEntMan.GetNetEntity(original.Parts[FishingRigSlot.Body]);
+                netReel = SEntMan.GetNetEntity(original.Parts[FishingRigSlot.Reel]);
+            });
+            await OpenActualAssembly(station);
+            await EnterSearch(rodName);
+            await ClickRow(netRod);
+            await WaitForDraft(station);
+            await SyncView();
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                Assert.That(ReadField<FishingDepotSnapshot>(window, "_snapshot").SelectedRig, Is.EqualTo(netRod));
+                Assert.That(GetControlFromField<LineEdit>("_search", window).Text, Is.Empty,
+                    "The rod search term does not describe the independently named blank.");
+                Assert.That(ReadField<FishingRigSlot?>(window, "_focusedSlot"), Is.EqualTo(FishingRigSlot.Body));
+                Assert.That(ReadField<object>(window, "_sortBy").ToString(), Is.EqualTo("BlankLength"));
+                FindRow(window, netBody);
+            });
+
+            await EnterSearch(bodyName);
+            await ClickRow(netBody);
+            // Measure the actual popup supplied by the actual comparison, through the
+            // native tooltip positioning function. This checks wrapping, not a mouse
+            // timer, framebuffer capture or a fabricated server snapshot.
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                var estimate = GetControlFromField<RichTextLabel>("_estimate", window);
+                Assert.That(estimate.VisibleInTree && estimate.TooltipSupplier != null, Is.True);
+                Assert.That(estimate.Window, Is.Not.Null);
+                var estimateHit = false;
+                // Test actual native mouse hit routing before invoking the supplied popup.
+                // The estimate can be partially in a scroll viewport; sample visible interior points.
+                for (var i = 1; i <= 3; i++)
+                {
+                    var point = estimate.GlobalPixelPosition + new Vector2i(estimate.PixelSize.X / 2,
+                        estimate.PixelSize.Y * i / 4);
+                    var hit = UiMan.MouseGetControl(new ScreenCoordinates(point, estimate.Window!.Id));
+                    for (; hit != null && hit != estimate; hit = hit.Parent) { }
+                    if (hit != estimate)
+                        continue;
+                    estimateHit = true;
+                    break;
+                }
+                Assert.That(estimateHit, Is.True, "A real pointer must reach the comparison label before tooltip supply.");
+                var tooltip = estimate.TooltipSupplier!(estimate);
+                Assert.That(tooltip, Is.Not.Null);
+                var root = estimate.Root!;
+                root.PopupRoot.AddChild(tooltip!);
+                try
+                {
+                    Tooltips.PositionTooltip(root.Size, root.Size - new Vector2(1), tooltip!);
+                    var label = tooltip!.Children.OfType<RichTextLabel>().Single();
+                    Assert.That(label.GetMessage(), Is.EqualTo(estimate.ToolTip));
+                    Assert.That(tooltip.DesiredSize.X, Is.LessThanOrEqualTo(Math.Min(320f, root.Size.X - 8f)));
+                    Assert.That(tooltip.DesiredSize.Y, Is.LessThanOrEqualTo(root.Height));
+                    Assert.That(label.DesiredSize.Y, Is.GreaterThan(35f), "Comparison help must wrap into multiple lines.");
+                }
+                finally
+                {
+                    root.PopupRoot.RemoveChild(tooltip!);
+                }
+                var info = GetControlFromField<Button>("_comparisonInfo", window);
+                Assert.That(info.VisibleInTree && !info.Disabled, Is.True);
+                info.GrabKeyboardFocus();
+            });
+            await ClickControl<FishingDepotWindow>("_comparisonInfo", EngineKeyFunctions.TextSubmit);
+            await RunTicks(8);
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                var explanation = GetControlFromField<RichTextLabel>("_comparisonExplanation", window);
+                Assert.That(explanation.VisibleInTree, Is.True);
+                Assert.That(explanation.GetMessage(), Is.EqualTo(GetControlFromField<RichTextLabel>("_estimate", window).ToolTip));
+                Assert.That(GetControlFromField<Button>("_comparisonInfo", window).HasKeyboardFocus(), Is.True);
+                for (var parent = explanation.Parent; parent != null; parent = parent.Parent)
+                {
+                    if (parent is not ScrollContainer { VScrollEnabled: true } scroll || explanation.Height > scroll.Height)
+                        continue;
+                    var top = explanation.GlobalPosition.Y - scroll.GlobalPosition.Y;
+                    Assert.That(top, Is.GreaterThanOrEqualTo(-2f));
+                    Assert.That(top + explanation.Height, Is.LessThanOrEqualTo(scroll.Height + 2f),
+                        "Keyboard activation should bring the expanded explanation into the viewport.");
+                }
+            });
+            await ClickControl<FishingDepotWindow>("_comparisonInfo", EngineKeyFunctions.TextSubmit);
+            await Client.WaitAssertion(() =>
+            {
+                Assert.That(GetControlFromField<RichTextLabel>("_comparisonExplanation",
+                    GetWindow<FishingDepotWindow>()).VisibleInTree, Is.False);
+                var stage = GetControlFromField<Button>("_stage", GetWindow<FishingDepotWindow>());
+                Assert.That(stage.VisibleInTree && !stage.Disabled, Is.True);
+                stage.GrabKeyboardFocus();
+            });
+            await ClickControl<FishingDepotWindow>("_stage", EngineKeyFunctions.TextSubmit);
+            await SyncView();
+            await Server.WaitAssertion(() =>
+            {
+                var state = Depot.GetSnapshot(SPlayer, station.Bench);
+                draftBeforeDisconnect = state.DraftId;
+                Assert.That(draftBeforeDisconnect, Is.Not.Zero);
+                Assert.That(state.Revision, Is.EqualTo(1));
+                Assert.That(state.Slots.Single(s => s.Slot == FishingRigSlot.Body).Proposed?.Item, Is.EqualTo(netBody));
+                Assert.That(Containers.GetContainer(original.Item, "fishing-body").ContainedEntities, Is.Empty);
+                // An ordinary snapshot change in the same catalogue must not eat the text.
+                Server.System<MetaDataSystem>().SetEntityName(original.Parts[FishingRigSlot.Reel], reelName);
+            });
+            await SyncView();
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                var state = ReadField<FishingDepotSnapshot>(window, "_snapshot");
+                Assert.That(state.Inventory.Single(row => row.Item == netReel).Name, Is.EqualTo(reelName));
+                Assert.That(GetControlFromField<LineEdit>("_search", window).Text, Is.EqualTo(bodyName));
+                Assert.That(ReadField<FishingDepotResult?>(window, "_result"), Is.EqualTo(FishingDepotResult.Success));
+                Assert.That(ReadField<FishingDepotCommand?>(window, "_completed"), Is.EqualTo(FishingDepotCommand.Stage));
+            });
+
+            // Toggle the exact native DeviceLink route used by the rack connection; no fabricated
+            // UI snapshot, private reservation setter or replacement item is injected.
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(ToggleRack(station), Is.True);
+                Assert.That(Depot.GetSnapshot(SPlayer, station.Bench).Status, Is.EqualTo(FishingDepotResult.MissingLink));
+                var rack = Depot.GetRackStock(SPlayer, station.Rack);
+                Assert.That(rack.Status, Is.EqualTo(FishingDepotResult.Success));
+                Assert.That(rack.Rows.Any(row => row.Reserved), Is.False);
+                Assert.That(rack.Rows.Select(row => row.Item), Is.EquivalentTo(original.Parts.Values.Append(original.Item)));
+            });
+            await SyncView();
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                Assert.That(ReadField<FishingDepotSnapshot>(window, "_snapshot").Status,
+                    Is.EqualTo(FishingDepotResult.MissingLink));
+                Assert.That(GetControlFromField<LineEdit>("_search", window).Text, Is.Empty);
+                Assert.That(GetControlFromField<Button>("_stage", window).VisibleInTree, Is.False);
+            });
+            await Server.WaitAssertion(() => Assert.That(ToggleRack(station), Is.True));
+            await SyncView();
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                var state = ReadField<FishingDepotSnapshot>(window, "_snapshot");
+                Assert.That(state.Status, Is.EqualTo(FishingDepotResult.Success));
+                Assert.That(state.DraftId, Is.Zero);
+                Assert.That(ReadField<FishingDepotCommand?>(window, "_completed"), Is.Null,
+                    "A new inventory scope must not advertise the cancelled old draft as updated.");
+                Assert.That(ReadField<FishingDepotResult?>(window, "_result"), Is.Null);
+                Assert.That(FindRow(window, netRod).VisibleInTree, Is.True);
+                Assert.That(UiMan.KeyboardFocused?.VisibleInTree, Is.True);
+            });
+            await ClickRow(netRod);
+            await WaitForDraft(station);
+            await SyncView();
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(Depot.GetSnapshot(SPlayer, station.Bench).DraftId, Is.GreaterThan(draftBeforeDisconnect));
+                StageAll(station, original, alreadyBegun: true);
+            });
+            await SyncView();
+            await ClickControl<FishingDepotWindow>("_commit");
+            await WaitForReady(station, original, expectedNames);
+            await SyncView();
+            await ClickControl<FishingDepotWindow>("_collect");
+            await SyncView();
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(HandSys.IsHolding(SPlayer, original.Item), Is.True);
+                Assert.That(ReadyBin(station).ContainedEntities, Is.Empty);
+                AssertMountedOriginal(original, expectedNames);
+            });
+        }
+        finally
+        {
+            await Server.WaitPost(() => SUiSys.CloseUi(station.Bench, Key, SPlayer));
+        }
+
+        async Task SyncView()
+        {
+            await RunTicks(20);
+            await Pair.RunUntilSynced();
+        }
+
+        async Task EnterSearch(string text)
+        {
+            var showFilters = false;
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                var search = GetControlFromField<LineEdit>("_search", window);
+                showFilters = !search.VisibleInTree;
+                if (showFilters)
+                    Assert.That(GetControlFromField<Button>("_filtersDisclosure", window).VisibleInTree, Is.True);
+            });
+            if (showFilters)
+                await ClickControl<FishingDepotWindow>("_filtersDisclosure");
+            await Client.WaitAssertion(() =>
+            {
+                var search = GetControlFromField<LineEdit>("_search", GetWindow<FishingDepotWindow>());
+                Assert.That(search.VisibleInTree && search.Editable, Is.True);
+                Assert.That(search.Text, Is.Empty);
+                search.GrabKeyboardFocus();
+                search.InsertAtCursor(text); // Real LineEdit change event, not an assignment to window state.
+                Assert.That(search.Text, Is.EqualTo(text));
+            });
+            await RunTicks(2);
+        }
+
+        Button FindRow(FishingDepotWindow window, NetEntity uid)
+        {
+            var row = GetControlFromField<BoxContainer>("_entries", window).Children.OfType<Button>()
+                .Single(button => ReadField<NetEntity?>(button, "Item") == uid);
+            Assert.That(row.VisibleInTree && !row.Disabled, Is.True);
+            return row;
+        }
+
+        async Task ClickRow(NetEntity uid)
+        {
+            Button row = null!;
+            await Client.WaitAssertion(() =>
+            {
+                row = FindRow(GetWindow<FishingDepotWindow>(), uid);
+                row.GrabKeyboardFocus();
+                Assert.That(row.HasKeyboardFocus(), Is.True);
+            });
+            await ClickControl(row, EngineKeyFunctions.TextSubmit);
+        }
+    }
+
+    [Test]
+    public async Task ActualWorkbenchBuiCommitAndCollectSameRigThroughOwnerRecoveryAndViewerClose()
+    {
+        Station station = null!;
+        Rig original = null!;
+        NetEntity netBench = default, netRig = default;
+        var rivalSession = await Server.AddDummySession();
+        EntityUid rival = default;
+        ulong ticket = 0;
+        try
+        {
+            await Server.WaitAssertion(() =>
+            {
+                station = SpawnStation(MapData.MapUid, MapData.MapId, MapData.Grid);
+                netBench = SEntMan.GetNetEntity(station.Bench);
+                rival = SSpawnAtPosition("MobHuman", At(station.Grid, 1, 1));
+                Server.PlayerMan.SetAttachedEntity(rivalSession, rival);
+            });
+            await WaitForPower(station.Bench);
+            await Server.WaitAssertion(() =>
+            {
+                original = DepositOriginal(station, "owner-ready-first");
+                netRig = SEntMan.GetNetEntity(original.Item);
+                Assert.That(Depot.GetSnapshot(SPlayer, station.Bench).Inventory.Select(x => x.Item),
+                    Is.EquivalentTo(original.Parts.Values.Append(original.Item).Select(uid => SEntMan.GetNetEntity(uid))));
+            });
+            await OpenActualAssembly(station);
+            await Server.WaitAssertion(() => Assert.That(Server.System<FishingDepotUiSystem>()
+                .OpenFor(station.Bench, rival), Is.True));
+            Button rodRow = null!;
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                rodRow = GetControlFromField<BoxContainer>("_entries", window).Children.OfType<Button>().Single();
+                Assert.That(rodRow.VisibleInTree && !rodRow.Disabled, Is.True);
+            });
+            await ClickControl(rodRow); // Actual coherent client sends Begin with its own binding.
+            await WaitForDraft(station);
+            await Server.WaitAssertion(() => StageAll(station, original, alreadyBegun: true));
+            await RunTicks(20);
+            await Pair.RunUntilSynced();
+            await Client.WaitAssertion(() =>
+            {
+                var commit = GetControlFromField<Button>("_commit", GetWindow<FishingDepotWindow>());
+                Assert.That(commit.VisibleInTree && !commit.Disabled, Is.True);
+            });
+            await ClickControl<FishingDepotWindow>("_commit"); // Real owner-bound wire Commit, no direct completion shortcut.
+            await WaitForReady(station, original);
+            await Server.WaitAssertion(() =>
+            {
+                var own = Depot.GetSnapshot(SPlayer, station.Bench);
+                ticket = own.ReadyTicket;
+                Assert.That(ticket, Is.Not.Zero);
+                Assert.That(own.ReadyOutput, Is.EqualTo(netRig));
+                Assert.That(own.DraftId, Is.Zero);
+                Assert.That(own.Inventory, Is.Empty);
+                AssertReadyGraph(station, original);
+                AssertNoForeignClaim(station, original, rival, ticket);
+                Assert.That(SUiSys.TryGetUiState<BoundUserInterfaceState>(station.Bench, Key, out _), Is.False,
+                    "A receipt must never be broadcast as shared PVS BUI state.");
+
+                // Ready seals the actual graph, including native child slots, not just hiding it from the UI.
+                Assert.That(Containers.Remove(original.Item, ReadyBin(station)), Is.False);
+                var body = original.Parts[FishingRigSlot.Body];
+                Assert.That(Containers.Remove(body, Containers.GetContainer(original.Item, "fishing-body")), Is.False);
+                var spare = SSpawnAtPosition("ArcaneFishingTackleSinkerSplitShot", At(station.Grid, 0, 0));
+                Assert.That(Containers.Insert(spare, Containers.GetContainer(original.Item, "fishing-accessory")), Is.False);
+                Assert.That(Containers.TryGetContainingContainer(spare, out _), Is.False);
+                AssertReadyGraph(station, original);
+
+                // Active virtual-domain avatar marker must not authorize station Ready, even for the same account.
+                SEntMan.AddComponent<BitrunningDomainRuntimeComponent>(SPlayer);
+                try
+                {
+                    Assert.That(Depot.TryGetReadyOutput(SPlayer, station.Rack, out _, out _), Is.False);
+                    Assert.That(Depot.CollectReady(SPlayer, station.Rack, original.Item, ticket), Is.EqualTo(FishingDepotResult.Unavailable));
+                    Assert.That(Depot.GetSnapshot(SPlayer, station.Bench).ReadyTicket, Is.Zero);
+                }
+                finally
+                {
+                    SEntMan.RemoveComponent<BitrunningDomainRuntimeComponent>(SPlayer);
+                }
+                Assert.That(Depot.GetSnapshot(SPlayer, station.Bench).ReadyTicket, Is.EqualTo(ticket));
+                AssertReadyGraph(station, original);
+
+                // A part marked after sealing is not laundered into communal station stock or a personal hand.
+                SEntMan.AddComponent<BitrunningDomainRuntimeComponent>(body);
+                try
+                {
+                    Assert.That(Depot.TryGetReadyOutput(SPlayer, station.Rack, out _, out _), Is.False);
+                    Assert.That(Depot.CollectReady(SPlayer, station.Bench, original.Item, ticket), Is.EqualTo(FishingDepotResult.Unavailable));
+                }
+                finally
+                {
+                    SEntMan.RemoveComponent<BitrunningDomainRuntimeComponent>(body);
+                }
+                Assert.That(Depot.GetSnapshot(SPlayer, station.Bench).ReadyTicket, Is.EqualTo(ticket));
+                Assert.That(ToggleRack(station), Is.True);
+                var unlinked = Depot.GetSnapshot(SPlayer, station.Bench);
+                Assert.That(unlinked.Status, Is.EqualTo(FishingDepotResult.MissingLink));
+                Assert.That(unlinked.ReadyOutput, Is.Null);
+                Assert.That(unlinked.ReadyTicket, Is.Zero);
+                Assert.That(unlinked.RecoverAtDepot, Is.True);
+                AssertNoForeignClaim(station, original, rival, ticket);
+                Assert.That(Depot.CollectReady(SPlayer, station.Bench, original.Item, ticket), Is.EqualTo(FishingDepotResult.Unavailable));
+                Assert.That(Depot.TryGetReadyOutput(SPlayer, station.Rack, out var item, out var originalTicket), Is.True);
+                Assert.That(item, Is.EqualTo(original.Item));
+                Assert.That(originalTicket, Is.EqualTo(ticket));
+                Assert.That(GetRecoveryVerbs(station.Rack, SPlayer).Count(), Is.EqualTo(1));
+                AssertReadyGraph(station, original);
+            });
+            await RunTicks(20);
+            await Pair.RunUntilSynced();
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                Assert.That(GetControlFromField<Button>("_collect", window).VisibleInTree, Is.False);
+                Assert.That(GetControlFromField<RichTextLabel>("_status", window).GetMessage(),
+                    Does.Contain(Loc.GetString("fishing-depot-recover-origin")));
+            });
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(ToggleRack(station), Is.True);
+                Assert.That(Depot.GetSnapshot(SPlayer, station.Bench).ReadyTicket, Is.EqualTo(ticket));
+            });
+            await CloseBui(Key, netBench);
+            // Same account detaches/re-attaches its existing body. This is native session attachment
+            // lifecycle and BUI reopen, NOT a claim about a new TCP connection or disk persistence.
+            await Server.WaitAssertion(() => Server.PlayerMan.SetAttachedEntity(ServerSession!, null));
+            await RunTicks(8);
+            await Server.WaitAssertion(() => Server.PlayerMan.SetAttachedEntity(ServerSession!, SPlayer));
+            await RunTicks(8);
+            await OpenActualAssembly(station);
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(Depot.GetSnapshot(SPlayer, station.Bench).ReadyTicket, Is.EqualTo(ticket));
+                var probe = SEntMan.AddComponent<FishingReadyClosePickupProbeComponent>(SPlayer);
+                probe.Bench = station.Bench;
+                probe.Item = original.Item;
+            });
+            // The deliberately closed BUI makes the final native hand Insert fail. The
+            // native pickup implementation logs one Error for that expected veto. Accept only
+            // that exact message during this raced call; every unrelated error remains fatal.
+            var expectedInsertErrors = 0;
+            bool JudgeExpectedInsertError(string _, Serilog.Events.LogEvent message)
+            {
+                if (message.Level != Serilog.Events.LogEventLevel.Error ||
+                    !message.RenderMessage().Contains("into users hand container when picking up.", StringComparison.Ordinal))
+                    return false;
+
+                expectedInsertErrors++;
+                return expectedInsertErrors == 1;
+            }
+
+            Pair.ServerLogHandler.JudgeLog += JudgeExpectedInsertError;
+            try
+            {
+                await ClickCollect();
+            }
+            finally
+            {
+                Pair.ServerLogHandler.JudgeLog -= JudgeExpectedInsertError;
+            }
+            Assert.That(expectedInsertErrors, Is.EqualTo(1));
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(SComp<FishingReadyClosePickupProbeComponent>(SPlayer).Ran, Is.True);
+                Assert.That(SUiSys.IsUiOpen(station.Bench, Key, SPlayer), Is.False);
+                Assert.That(HandSys.IsHolding(SPlayer, original.Item), Is.False);
+                AssertReadyGraph(station, original);
+                Assert.That(Depot.GetSnapshot(SPlayer, station.Bench).ReadyTicket, Is.EqualTo(ticket));
+            });
+            await Client.WaitAssertion(() => Assert.That(TryFindWindow<FishingDepotWindow>(out _), Is.False));
+            await OpenActualAssembly(station);
+            // Exercise a snapshot/access reentrancy: close and reopen the same actual BUI during
+            // access checking. Capture the old authorized view from the live server and client,
+            // not an arbitrary fabricated binding or receipt.
+            ulong oldBinding = 0;
+            uint oldAcknowledged = 0;
+            FishingDepotSnapshot oldSnapshot = null!;
+            await Server.WaitAssertion(() =>
+            {
+                oldBinding = ReadServerBinding();
+                Assert.That(oldBinding, Is.Not.Zero);
+                oldSnapshot = Depot.GetSnapshot(SPlayer, station.Bench);
+                Assert.That(oldSnapshot.ReadyTicket, Is.EqualTo(ticket));
+            });
+            await Client.WaitAssertion(() =>
+            {
+                var previous = ReadClientBinding(netBench);
+                Assert.That(previous.Binding, Is.EqualTo(oldBinding));
+                oldAcknowledged = previous.Acknowledged;
+            });
+            await Server.WaitAssertion(() =>
+            {
+                var probe = SEntMan.AddComponent<FishingReadyReopenViewProbeComponent>(SPlayer);
+                probe.Bench = station.Bench;
+                probe.ChecksRemaining = 3;
+            });
+            await RunTicks(40);
+            await Pair.RunUntilSynced();
+            ulong reopenedBinding = 0;
+            await Server.WaitAssertion(() =>
+            {
+                var probe = SComp<FishingReadyReopenViewProbeComponent>(SPlayer);
+                Assert.That(probe.Ran, Is.True);
+                Assert.That(probe.Reopened, Is.True);
+                Assert.That(Depot.GetSnapshot(SPlayer, station.Bench).ReadyTicket, Is.EqualTo(ticket));
+                reopenedBinding = ReadServerBinding();
+                Assert.That(reopenedBinding, Is.GreaterThan(oldBinding));
+            });
+            await Client.WaitAssertion(() => Assert.That(ReadClientBinding(netBench).Binding,
+                Is.EqualTo(reopenedBinding), "Coalesced native reopen must accept the new live server binding."));
+            // Replay only the previously authorized owner's actual old snapshot. The new
+            // client binding may never regress to this stale server reply.
+            await Server.WaitPost(() => SUiSys.ServerSendUiMessage(station.Bench, Key,
+                new FishingDepotViewMessage(oldBinding, oldAcknowledged, oldSnapshot, null), SPlayer));
+            await RunTicks(12);
+            await Pair.RunUntilSynced();
+            await Client.WaitAssertion(() => Assert.That(ReadClientBinding(netBench).Binding,
+                Is.EqualTo(reopenedBinding), "A delayed old view must not overwrite the replacement binding."));
+            TestContext.Out.WriteLine($"Actual Ready rebind: previous={oldBinding}, replacement server/client={reopenedBinding}; stale prior view rejected.");
+            await ClickCollect(); // Actual newly bound client window sends owner ticket, not direct API.
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(HandSys.IsHolding(SPlayer, original.Item), Is.True);
+                Assert.That(ReadyBin(station).ContainedEntities, Is.Empty);
+                Assert.That(Depot.TryGetReadyOutput(SPlayer, station.Rack, out _, out _), Is.False);
+                Assert.That(Depot.CollectReady(SPlayer, station.Bench, original.Item, ticket),
+                    Is.EqualTo(FishingDepotResult.Unavailable));
+                AssertMountedOriginal(original);
+
+                // Reassemble the same physical original, creating a fresh ticket. The old ticket
+                // cannot redeem it again; ordinary disconnected owner recovery is a real world verb.
+                Assert.That(Depot.TryDeposit(SPlayer, station.Rack, original.Item), Is.EqualTo(FishingDepotResult.Success));
+                var stock = Depot.GetSnapshot(SPlayer, station.Bench);
+                Assert.That(Depot.Begin(SPlayer, station.Bench, original.Item, stock.InventoryGeneration), Is.EqualTo(FishingDepotResult.Success));
+                var draft = Depot.GetSnapshot(SPlayer, station.Bench);
+                Assert.That(Depot.Commit(SPlayer, station.Bench, draft.DraftId, draft.Revision, requireOwnerReady: true), Is.EqualTo(FishingDepotResult.Success));
+                var next = Depot.GetSnapshot(SPlayer, station.Bench).ReadyTicket;
+                Assert.That(next, Is.Not.Zero.And.Not.EqualTo(ticket));
+                Assert.That(Depot.CollectReady(SPlayer, station.Rack, original.Item, ticket), Is.EqualTo(FishingDepotResult.Unavailable));
+                Assert.That(ToggleRack(station), Is.True);
+                AssertReadyGraph(station, original);
+                AssertNoForeignClaim(station, original, rival, next);
+                var recovery = GetRecoveryVerbs(station.Rack, SPlayer).Single();
+                Server.System<SharedVerbSystem>().ExecuteVerb(recovery, SPlayer, station.Rack);
+                Assert.That(HandSys.IsHolding(SPlayer, original.Item), Is.True);
+                Assert.That(ReadyBin(station).ContainedEntities, Is.Empty);
+                Assert.That(Depot.TryGetReadyOutput(SPlayer, station.Rack, out _, out _), Is.False);
+                AssertMountedOriginal(original);
+            });
+        }
+        finally
+        {
+            await Server.WaitPost(() =>
+            {
+                if (station != null)
+                {
+                    SUiSys.CloseUi(station.Bench, Key, SPlayer);
+                    if (rival != default)
+                        SUiSys.CloseUi(station.Bench, Key, rival);
+                }
+                if (rivalSession.AttachedEntity == rival)
+                    Server.PlayerMan.SetAttachedEntity(rivalSession, null);
+                if (ServerSession!.AttachedEntity == null && !SEntMan.Deleted(SPlayer))
+                    Server.PlayerMan.SetAttachedEntity(ServerSession, SPlayer);
+            });
+        }
+
+        async Task ClickCollect()
+        {
+            await RunTicks(20);
+            await Pair.RunUntilSynced();
+            await Client.WaitAssertion(() =>
+            {
+                var button = GetControlFromField<Button>("_collect", GetWindow<FishingDepotWindow>());
+                Assert.That(button.VisibleInTree && !button.Disabled, Is.True);
+            });
+            await ClickControl<FishingDepotWindow>("_collect");
+            await RunTicks(20);
+            await Pair.RunUntilSynced();
+        }
+    }
+
+    [Test]
+    public async Task NativeMapSaveUnloadLoadRetainsOneSealedRigButNeverReissuesOwnerReceipt()
+    {
+        Station before = null!, after = null!;
+        Rig original = null!, spare = null!, restored = null!, restoredSpare = null!;
+        MapId? savedMap = null, loadedMap = null;
+        var returnCoordinates = PlayerCoords;
+        var path = new ResPath($"/Maps/Test/fishing-ready-{Guid.NewGuid():N}.yml");
+        ulong ticket = 0;
+        try
+        {
+            await Server.WaitAssertion(() =>
+            {
+                // Independent map, not the InteractionTest's tracked map. Leave no attached
+                // avatar inside the saved graph; restore the same account to the loaded map later.
+                var map = MapSystem.CreateMap(out var id);
+                savedMap = id;
+                var grid = MapSystem.CreateGridEntity(id);
+                before = SpawnStation(map, id, grid);
+            });
+            await WaitForPower(before.Bench);
+            await Server.WaitAssertion(() =>
+            {
+                original = DepositOriginal(before, "persisted-ready-original");
+                spare = DepositOriginal(before, "persisted-ready-spare");
+                StageAll(before, original, alreadyBegun: false);
+                var plan = Depot.GetSnapshot(SPlayer, before.Bench);
+                Assert.That(Depot.Commit(SPlayer, before.Bench, plan.DraftId, plan.Revision, requireOwnerReady: true),
+                    Is.EqualTo(FishingDepotResult.Success));
+                ticket = Depot.GetSnapshot(SPlayer, before.Bench).ReadyTicket;
+                Assert.That(ticket, Is.Not.Zero);
+                AssertReadyGraph(before, original, expectEmptyOrdinaryStock: false);
+                Assert.That(Containers.GetContainer(before.Rack, FishingDepotSystem.RodsContainer).ContainedEntities,
+                    Is.EqualTo(new[] { spare.Item }));
+                Assert.That(Containers.GetContainer(before.Rack, FishingDepotSystem.StockContainer).ContainedEntities,
+                    Is.EquivalentTo(spare.Parts.Values));
+
+                Transform.SetCoordinates(SPlayer, SEntMan.GetCoordinates(returnCoordinates));
+                PlayerCoords = returnCoordinates;
+                var data = Server.ResolveDependency<IResourceManager>().UserData;
+                data.CreateDir(path.Directory);
+                var loader = Server.System<MapLoaderSystem>();
+                Assert.That(loader.TrySaveMap(before.Id, path), Is.True);
+                var yaml = data.ReadAllText(path);
+                Assert.That(yaml, Does.Contain(FishingDepotSystem.ReadyContainer));
+                Assert.That(yaml, Does.Contain(original.Identity));
+                foreach (var (slot, _, _) in Parts)
+                    Assert.That(yaml, Does.Contain(PartName(original.Identity, slot)));
+
+                MapSystem.DeleteMap(before.Id);
+                Assert.That(SEntMan.Deleted(before.Rack), Is.True);
+                Assert.That(SEntMan.Deleted(original.Item), Is.True);
+                foreach (var id in original.Parts.Values)
+                    Assert.That(SEntMan.Deleted(id), Is.True);
+            });
+            await Server.WaitIdleAsync();
+            await Server.WaitAssertion(() =>
+            {
+                var loader = Server.System<MapLoaderSystem>();
+                Assert.That(loader.TryLoadMap(path, out var loaded, out var grids), Is.True);
+                loadedMap = loaded!.Value.Comp.MapId;
+                var grid = grids!.Single();
+                var map = loaded.Value.Owner;
+                after = new Station(map, loadedMap.Value, grid.Owner,
+                    FindOne(map, "ArcaneFishingWorkbench"), FindOne(map, "ArcaneFishingTackleLoadingRack"));
+                // Runtime UIDs change on native deserialization, unlike same-round collection.
+                // Names are test-only identity fingerprints, not an authority or a persisted receipt.
+                restored = FindRestoredRig(after, original);
+                restoredSpare = FindRestoredRig(after, spare);
+                Assert.That(restored.Item, Is.Not.EqualTo(original.Item));
+                Assert.That(CountProto(map, "ArcaneFishingRig"), Is.EqualTo(2));
+                AssertReadyGraph(after, restored, expectEmptyOrdinaryStock: false);
+                Assert.That(Containers.GetContainer(after.Rack, FishingDepotSystem.RodsContainer).ContainedEntities,
+                    Is.EqualTo(new[] { restoredSpare.Item }));
+                Assert.That(Containers.GetContainer(after.Rack, FishingDepotSystem.StockContainer).ContainedEntities,
+                    Is.EquivalentTo(restoredSpare.Parts.Values));
+                Assert.That(Server.System<SharedDeviceLinkSystem>().GetLinkedSinks(
+                    (after.Bench, SComp<DeviceLinkSourceComponent>(after.Bench)), FishingDepotSystem.SourcePort),
+                    Is.EqualTo(new[] { after.Rack }));
+                Transform.SetCoordinates(SPlayer, At(after.Grid, 0, 0));
+                PlayerCoords = SEntMan.GetNetCoordinates(At(after.Grid, 0, 0));
+            });
+            await WaitForPower(after.Bench);
+            await Server.WaitAssertion(() =>
+            {
+                var observed = Depot.GetSnapshot(SPlayer, after.Bench);
+                Assert.That(observed.Status, Is.EqualTo(FishingDepotResult.Success));
+                Assert.That(observed.ReadyOutput, Is.Null);
+                Assert.That(observed.ReadyTicket, Is.Zero);
+                Assert.That(observed.RecoverAtDepot, Is.False);
+                Assert.That(Depot.TryGetReadyOutput(SPlayer, after.Rack, out _, out _), Is.False);
+                Assert.That(Depot.CollectReady(SPlayer, after.Rack, restored.Item, ticket), Is.EqualTo(FishingDepotResult.Unavailable));
+                Assert.That(GetRecoveryVerbs(after.Rack, SPlayer), Is.Empty);
+                Assert.That(Depot.GetRackStock(SPlayer, after.Rack).Rows.Select(x => x.Item),
+                    Is.EquivalentTo(restoredSpare.Parts.Values.Append(restoredSpare.Item)));
+                Assert.That(Containers.Remove(restored.Item, ReadyBin(after)), Is.False);
+                Assert.That(Containers.Remove(restored.Parts[FishingRigSlot.Body],
+                    Containers.GetContainer(restored.Item, "fishing-body")), Is.False);
+                // Native SaveLoad loads the physical graph, not the process's in-memory receipt.
+                // A legitimate fresh plan must fail closed instead of assigning the unknown rod or spawning a copy.
+                StageAll(after, restoredSpare, alreadyBegun: false);
+                var plan = Depot.GetSnapshot(SPlayer, after.Bench);
+                Assert.That(Depot.Commit(SPlayer, after.Bench, plan.DraftId, plan.Revision, requireOwnerReady: true),
+                    Is.EqualTo(FishingDepotResult.OutputOccupied));
+                Assert.That(Depot.GetSnapshot(SPlayer, after.Bench).ReadyTicket, Is.Zero);
+                Assert.That(Depot.Cancel(SPlayer, after.Bench, plan.DraftId, plan.Revision), Is.EqualTo(FishingDepotResult.Success));
+                Assert.That(CountProto(after.Map, "ArcaneFishingRig"), Is.EqualTo(2));
+                AssertReadyGraph(after, restored, expectEmptyOrdinaryStock: false);
+                Assert.That(Containers.GetContainer(after.Rack, FishingDepotSystem.RodsContainer).ContainedEntities,
+                    Is.EqualTo(new[] { restoredSpare.Item }));
+                Assert.That(Containers.GetContainer(after.Rack, FishingDepotSystem.StockContainer).ContainedEntities,
+                    Is.EquivalentTo(restoredSpare.Parts.Values));
+                Assert.That(HandSys.IsHolding(SPlayer, restored.Item), Is.False);
+            });
+        }
+        finally
+        {
+            await Server.WaitPost(() =>
+            {
+                if (!SEntMan.Deleted(SPlayer))
+                {
+                    Transform.SetCoordinates(SPlayer, SEntMan.GetCoordinates(returnCoordinates));
+                    PlayerCoords = returnCoordinates;
+                }
+                if (savedMap is { } source && MapSystem.MapExists(source))
+                    MapSystem.DeleteMap(source);
+                if (loadedMap is { } loaded && MapSystem.MapExists(loaded))
+                    MapSystem.DeleteMap(loaded);
+            });
+        }
+    }
+
+    private Station SpawnStation(EntityUid map, MapId id, Entity<MapGridComponent> grid)
+    {
+        var gas = new float[Atmospherics.AdjustedNumberOfGases];
+        gas[(int) Gas.Oxygen] = 21.824779f;
+        gas[(int) Gas.Nitrogen] = 82.10312f;
+        Server.System<AtmosphereSystem>().SetMapAtmosphere(map, false, new GasMixture(gas, Atmospherics.T20C));
+        var tile = new Tile(TileMan["Plating"].TileId);
+        var tiles = new List<(Vector2i, Tile)>();
+        for (var x = -4; x <= 3; x++)
+        for (var y = -3; y <= 3; y++)
+            tiles.Add((new Vector2i(x, y), tile));
+        MapSystem.SetTiles(grid.Owner, grid.Comp, tiles);
+        Transform.SetCoordinates(SPlayer, At(grid.Owner, 0, 0));
+        PlayerCoords = SEntMan.GetNetCoordinates(At(grid.Owner, 0, 0));
+        for (var x = -3; x <= 2; x++)
+            SSpawnAtPosition("CableApcExtension", At(grid.Owner, x, 0));
+        SSpawnAtPosition("APCHyperCapacity", At(grid.Owner, -2, 0));
+        var bench = SSpawnAtPosition("ArcaneFishingWorkbench", At(grid.Owner, 1, 0));
+        var rack = SSpawnAtPosition("ArcaneFishingTackleLoadingRack", At(grid.Owner, 0, 1));
+        var station = new Station(map, id, grid.Owner, bench, rack);
+        Assert.That(SComp<MetaDataComponent>(bench).EntityPrototype?.ID, Is.EqualTo("ArcaneFishingWorkbench"));
+        Assert.That(SComp<MetaDataComponent>(rack).EntityPrototype?.ID, Is.EqualTo("ArcaneFishingTackleLoadingRack"));
+        Assert.That(SComp<FishingTackleDepotComponent>(rack).OwnerReadyRecovery, Is.True);
+        Assert.That(ReadyBin(station), Is.TypeOf<Robust.Shared.Containers.Container>());
+        Assert.That(SComp<TransformComponent>(rack).Anchored, Is.True);
+        Assert.That(Server.System<FishingWorkbenchSystem>().GetInstalledTier(bench), Is.GreaterThanOrEqualTo(1));
+        Assert.That(ToggleRack(station), Is.True);
+        return station;
+    }
+
+    private Rig DepositOriginal(Station station, string identity)
+    {
+        var metadata = Server.System<MetaDataSystem>();
+        var item = SSpawnAtPosition("ArcaneFishingRig", At(station.Grid, 0, 0));
+        metadata.SetEntityName(item, identity);
+        Deposit(item);
+        var parts = new Dictionary<FishingRigSlot, EntityUid>();
+        foreach (var (slot, prototype, _) in Parts)
+        {
+            var part = SSpawnAtPosition(prototype, At(station.Grid, 0, 0));
+            metadata.SetEntityName(part, PartName(identity, slot));
+            Deposit(part);
+            parts.Add(slot, part);
+        }
+        return new Rig(item, identity, parts);
+
+        void Deposit(EntityUid uid)
+        {
+            Assert.That(HandSys.TryPickupAnyHand(SPlayer, uid, animate: false), Is.True);
+            Assert.That(Depot.TryDeposit(SPlayer, station.Rack, uid), Is.EqualTo(FishingDepotResult.Success));
+            Assert.That(HandSys.IsHolding(SPlayer, uid), Is.False);
+        }
+    }
+
+    private void StageAll(Station station, Rig rig, bool alreadyBegun)
+    {
+        var view = Depot.GetSnapshot(SPlayer, station.Bench);
+        if (!alreadyBegun)
+        {
+            Assert.That(Depot.Begin(SPlayer, station.Bench, rig.Item, view.InventoryGeneration), Is.EqualTo(FishingDepotResult.Success));
+            view = Depot.GetSnapshot(SPlayer, station.Bench);
+        }
+        Assert.That(view.SelectedRig, Is.EqualTo(SEntMan.GetNetEntity(rig.Item)));
+        foreach (var (slot, _, _) in Parts)
+        {
+            Assert.That(Depot.Stage(SPlayer, station.Bench, view.DraftId, view.Revision, slot, rig.Parts[slot]),
+                Is.EqualTo(FishingDepotResult.Success));
+            view = Depot.GetSnapshot(SPlayer, station.Bench);
+        }
+        Assert.That(view.Slots.Count(slot => slot.Proposed != null), Is.EqualTo(5));
+    }
+
+    private void AssertReadyGraph(Station station, Rig rig, bool expectEmptyOrdinaryStock = true,
+        IReadOnlyDictionary<FishingRigSlot, string>? expectedNames = null)
+    {
+        Assert.That(ReadyBin(station).ContainedEntities, Is.EqualTo(new[] { rig.Item }));
+        Assert.That(Containers.GetContainer(station.Bench, FishingDepotSystem.OutputContainer).ContainedEntities, Is.Empty);
+        if (expectEmptyOrdinaryStock)
+        {
+            Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.RodsContainer).ContainedEntities, Is.Empty);
+            Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.StockContainer).ContainedEntities, Is.Empty);
+        }
+        Assert.That(SComp<TransformComponent>(rig.Item).ParentUid, Is.EqualTo(station.Rack));
+        AssertMountedOriginal(rig, expectedNames);
+    }
+
+    private void AssertMountedOriginal(Rig rig, IReadOnlyDictionary<FishingRigSlot, string>? expectedNames = null)
+    {
+        foreach (var (slot, prototype, id) in Parts)
+        {
+            var part = rig.Parts[slot];
+            Assert.That(Containers.GetContainer(rig.Item, id).ContainedEntities, Is.EqualTo(new[] { part }));
+            Assert.That(SComp<MetaDataComponent>(part).EntityPrototype?.ID, Is.EqualTo(prototype));
+            var expectedName = expectedNames != null && expectedNames.TryGetValue(slot, out var customName)
+                ? customName : PartName(rig.Identity, slot);
+            Assert.That(SComp<MetaDataComponent>(part).EntityName, Is.EqualTo(expectedName));
+        }
+        Assert.That(SComp<MetaDataComponent>(rig.Item).EntityName, Is.EqualTo(rig.Identity));
+    }
+
+    private void AssertNoForeignClaim(Station station, Rig owner, EntityUid rival, ulong ticket)
+    {
+        var foreign = Depot.GetSnapshot(rival, station.Bench);
+        Assert.That(foreign.ReadyOutput, Is.Null);
+        Assert.That(foreign.ReadyTicket, Is.Zero);
+        Assert.That(foreign.RecoverAtDepot, Is.False);
+        Assert.That(Depot.TryGetReadyOutput(rival, station.Rack, out _, out _), Is.False);
+        Assert.That(GetRecoveryVerbs(station.Rack, rival), Is.Empty);
+        Assert.That(Depot.GetRackStock(rival, station.Rack).Rows.Any(row => row.Item == owner.Item), Is.False);
+        Assert.That(Depot.CollectReady(rival, station.Bench, owner.Item, ticket), Is.EqualTo(FishingDepotResult.Unavailable));
+        Assert.That(Depot.CollectReady(rival, station.Rack, owner.Item, ticket), Is.EqualTo(FishingDepotResult.Unavailable));
+    }
+
+    private Rig FindRestoredRig(Station station, Rig prior)
+    {
+        var rig = FindOne(station.Map, "ArcaneFishingRig", prior.Identity);
+        var parts = new Dictionary<FishingRigSlot, EntityUid>();
+        foreach (var (slot, prototype, _) in Parts)
+        {
+            var part = FindOne(station.Map, prototype, PartName(prior.Identity, slot));
+            Assert.That(part, Is.Not.EqualTo(prior.Parts[slot]));
+            parts.Add(slot, part);
+        }
+        return new Rig(rig, prior.Identity, parts);
+    }
+
+    private EntityUid FindOne(EntityUid map, string prototype, string? name = null)
+    {
+        var matches = new List<EntityUid>();
+        var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var meta, out var transform))
+        {
+            if (transform.MapUid == map && meta.EntityPrototype?.ID == prototype && (name == null || meta.EntityName == name))
+                matches.Add(uid);
+        }
+        Assert.That(matches, Has.Count.EqualTo(1), $"Expected exactly one {prototype} {name} in the loaded map");
+        return matches.Single();
+    }
+
+    private int CountProto(EntityUid map, string prototype)
+    {
+        var count = 0;
+        var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
+        while (query.MoveNext(out _, out var meta, out var transform))
+            if (transform.MapUid == map && meta.EntityPrototype?.ID == prototype)
+                count++;
+        return count;
+    }
+
+    private IEnumerable<Verb> GetRecoveryVerbs(EntityUid rack, EntityUid actor)
+        => Server.System<SharedVerbSystem>().GetLocalVerbs(rack, actor, typeof(InteractionVerb))
+            .Where(verb => verb.Text == Loc.GetString("fishing-depot-recover-ready-verb"));
+
+    private static string PartName(string rigName, FishingRigSlot slot) => $"{rigName}-{slot}";
+    private static EntityCoordinates At(EntityUid grid, int x, int y) => new(grid, new Vector2(x + 0.5f, y + 0.5f));
+    private BaseContainer ReadyBin(Station station) => Containers.GetContainer(station.Rack, FishingDepotSystem.ReadyContainer);
+    private bool ToggleRack(Station station) => Server.System<SharedDeviceLinkSystem>().ToggleLink(SPlayer, station.Bench,
+        station.Rack, FishingDepotSystem.SourcePort, FishingDepotSystem.SinkPort);
+
+    // Read-only observation of the actual live wire instances in this test, never a
+    // setter or a second API that could grant a receipt or change authorization.
+    private ulong ReadServerBinding()
+    {
+        var viewers = ReadField<System.Collections.IDictionary>(Server.System<FishingDepotUiSystem>(), "_viewers");
+        var view = viewers[SPlayer];
+        Assert.That(view, Is.Not.Null);
+        return ReadField<ulong>(view!, "Binding");
+    }
+
+    private (ulong Binding, uint Acknowledged) ReadClientBinding(NetEntity bench)
+    {
+        Assert.That(TryGetBui(Key, out var ui, bench), Is.True);
+        Assert.That(ui, Is.TypeOf<FishingDepotBoundUserInterface>());
+        return (ReadField<ulong>(ui!, "_binding"), ReadField<uint>(ui!, "_acknowledged"));
+    }
+
+    private static T ReadField<T>(object instance, string name)
+    {
+        var field = instance.GetType().GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        Assert.That(field, Is.Not.Null, $"Missing actual wire field {name}");
+        return (T) field!.GetValue(instance)!;
+    }
+
+    private async Task OpenActualAssembly(Station station)
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var verbs = Server.System<SharedVerbSystem>();
+            var verb = verbs.GetLocalVerbs(station.Bench, SPlayer, typeof(AlternativeVerb))
+                .Single(v => v.Text == Loc.GetString("fishing-depot-assembly-verb"));
+            verbs.ExecuteVerb(verb, SPlayer, station.Bench);
+            Assert.That(SUiSys.IsUiOpen(station.Bench, Key, SPlayer), Is.True);
+        });
+        await RunTicks(20);
+        await Pair.RunUntilSynced();
+    }
+
+    private async Task WaitForDraft(Station station)
+    {
+        var id = 0UL;
+        for (var i = 0; i < 10 && id == 0; i++)
+        {
+            await RunTicks(6);
+            await Server.WaitAssertion(() => id = Depot.GetSnapshot(SPlayer, station.Bench).DraftId);
+        }
+        Assert.That(id, Is.Not.Zero, "Actual client row click must open a draft");
+    }
+
+    private async Task WaitForReady(Station station, Rig expected,
+        IReadOnlyDictionary<FishingRigSlot, string>? expectedNames = null)
+    {
+        ulong ticket = 0;
+        for (var i = 0; i < 10 && ticket == 0; i++)
+        {
+            await RunTicks(6);
+            await Server.WaitAssertion(() => ticket = Depot.GetSnapshot(SPlayer, station.Bench).ReadyTicket);
+        }
+        Assert.That(ticket, Is.Not.Zero, "Actual client Commit must create a real owner receipt");
+        await Server.WaitAssertion(() => AssertReadyGraph(station, expected, expectedNames: expectedNames));
+    }
+
+    private async Task WaitForPower(EntityUid machine)
+    {
+        var powered = false;
+        for (var i = 0; i < 40 && !powered; i++)
+        {
+            await RunTicks(8);
+            await Server.WaitAssertion(() =>
+            {
+                var receiver = SComp<ApcPowerReceiverComponent>(machine);
+                Assert.That(receiver.NeedsPower, Is.True);
+                powered = receiver.Powered;
+            });
+        }
+        Assert.That(powered, Is.True, "Actual charged APC must power the workbench, no override");
+    }
+}
+
+/// <summary>Test-only real native BeforeEquippingHand callback closes the exact assembly BUI.</summary>
+[RegisterComponent]
+public sealed partial class FishingReadyClosePickupProbeComponent : Component
+{
+    public EntityUid Bench;
+    public EntityUid Item;
+    public bool Ran;
+}
+
+public sealed partial class FishingReadyClosePickupProbeSystem : EntitySystem
+{
+    [Dependency] private SharedUserInterfaceSystem _ui = default!;
+    public override void Initialize()
+        => SubscribeLocalEvent<FishingReadyClosePickupProbeComponent, BeforeEquippingHandEvent>(OnPickup);
+
+    private void OnPickup(Entity<FishingReadyClosePickupProbeComponent> probe, ref BeforeEquippingHandEvent args)
+    {
+        if (probe.Comp.Ran || args.Item != probe.Comp.Item)
+            return;
+        probe.Comp.Ran = true;
+        _ui.CloseUi(probe.Comp.Bench, FishingDepotUiKey.Workbench, probe.Owner);
+    }
+}
+
+/// <summary>Test-only access callback retires/reopens an actual owner BUI while a snapshot is being queried.</summary>
+[RegisterComponent]
+public sealed partial class FishingReadyReopenViewProbeComponent : Component
+{
+    public EntityUid Bench;
+    public int ChecksRemaining;
+    public bool Ran;
+    public bool Reopened;
+}
+
+public sealed partial class FishingReadyReopenViewProbeSystem : EntitySystem
+{
+    [Dependency] private SharedUserInterfaceSystem _ui = default!;
+    public override void Initialize()
+        => SubscribeLocalEvent<FishingReadyReopenViewProbeComponent, InteractionAttemptEvent>(OnAccess);
+
+    private void OnAccess(Entity<FishingReadyReopenViewProbeComponent> probe, ref InteractionAttemptEvent args)
+    {
+        if (probe.Comp.Ran || args.Target != probe.Comp.Bench || --probe.Comp.ChecksRemaining > 0)
+            return;
+        probe.Comp.Ran = true;
+        _ui.CloseUi(probe.Comp.Bench, FishingDepotUiKey.Workbench, probe.Owner);
+        // Test systems are discovered on both sides; resolve the server-only UI
+        // system from the server manager when this test-only callback actually runs.
+        probe.Comp.Reopened = EntityManager.System<FishingDepotUiSystem>().OpenFor(probe.Comp.Bench, probe.Owner);
+    }
+}

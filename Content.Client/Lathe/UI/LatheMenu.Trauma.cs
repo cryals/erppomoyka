@@ -85,6 +85,8 @@ public sealed partial class LatheMenu
         // Arcane-Start
         if (AlertLevel != previousAlert)
             PopulateRecipes();
+        UpdateFishingAdaptiveLayout(); // Concrete fishing workbench only.
+        RefreshFishingRecipeMaterials(); // Exact local+silo materials may arrive after the queue BUI update.
         // Arcane-End
     }
 }

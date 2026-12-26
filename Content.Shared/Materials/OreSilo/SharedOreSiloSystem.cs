@@ -2,6 +2,8 @@ using Content.Shared.Power.EntitySystems;
 using JetBrains.Annotations;
 using Robust.Shared.Utility;
 
+using Robust.Shared.Prototypes; // Arcane
+
 namespace Content.Shared.Materials.OreSilo;
 
 public abstract partial class SharedOreSiloSystem : EntitySystem
@@ -132,6 +134,42 @@ public abstract partial class SharedOreSiloSystem : EntitySystem
             args.Materials[mat] = 0;
         }
     }
+
+    // Arcane-Start
+    /// <summary>
+    /// Pays a guarded machine's complete batch using its actual local store and its currently
+    /// linked, powered, same-grid silo. An invalid or disconnected silo contributes nothing.
+    /// Existing generic material changes are intentionally not redirected through this API.
+    /// </summary>
+    public bool TryDebitClientMaterialsAtomically(EntityUid client,
+        IReadOnlyDictionary<ProtoId<MaterialPrototype>, int> costs, Action admit)
+    {
+        if (!TryComp<OreSiloClientComponent>(client, out var component))
+            return false;
+
+        return _materialStorage.TryDebitPhysicalStores(client, ResolvePhysicalSilo(client, component), costs, admit);
+    }
+
+    /// <summary>
+    /// Returns exact paid volumes, or leaves both physical stores and the native order
+    /// unchanged when neither connected store can accept the complete refund.
+    /// This intentionally works when the client machine itself is not powered.
+    /// </summary>
+    public bool TryCreditClientMaterialsAtomically(EntityUid client,
+        IReadOnlyDictionary<ProtoId<MaterialPrototype>, int> amounts, Action remove)
+    {
+        if (!TryComp<OreSiloClientComponent>(client, out var component))
+            return false;
+
+        return _materialStorage.TryCreditPhysicalStores(client, ResolvePhysicalSilo(client, component), amounts, remove);
+    }
+
+    private EntityUid? ResolvePhysicalSilo(EntityUid client, OreSiloClientComponent component)
+        => component.Silo is { } silo && TryComp<OreSiloComponent>(silo, out var siloComp) &&
+           siloComp.Clients.Contains(client) && CanTransmitMaterials(silo, client)
+            ? silo
+            : null;
+    // Arcane-End
 
     private void OnClientShutdown(Entity<OreSiloClientComponent> ent, ref ComponentShutdown args)
     {

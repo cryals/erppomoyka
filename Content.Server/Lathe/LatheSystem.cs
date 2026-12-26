@@ -191,18 +191,33 @@ namespace Content.Server.Lathe
             RaiseLocalEvent(uid, ref attempt);
             if (attempt.Cancelled)
                 return false;
+
+            if (attempt.PayAndAdmit is { } payAndAdmit)
+                return payAndAdmit(() => AdmitBatch(component, recipe, quantity, queuedBy));
             // Arcane-End
 
             foreach (var (mat, amount) in GetAdjustedAmount(component, recipe))
                 _materialStorage.TryChangeMaterialAmount(uid, mat, -amount * quantity);
 
-            if (component.Queue.Last is { } node && node.ValueRef.Recipe == recipe.ID && node.ValueRef.QueuedBy == queuedBy) // Arcane-Edit: Recipe > Recipe and actor
-                node.ValueRef.ItemsRequested += quantity;
-            else
-                component.Queue.AddLast(new LatheRecipeBatch(recipe.ID, 0, quantity, queuedBy)); // Arcane-Edit: No actor > Queued by actor
+            // Arcane-Edit-Start: Inlined native admission > shared, callback-safe admission.
+            AdmitBatch(component, recipe, quantity, queuedBy);
+            // Arcane-Edit-End
 
             return true;
         }
+
+        // Arcane-Start
+        /// <summary>
+        /// Commit the already-paid native batch without invoking any additional material or UI callback.
+        /// </summary>
+        private static void AdmitBatch(LatheComponent component, LatheRecipePrototype recipe, int quantity, EntityUid? queuedBy)
+        {
+            if (component.Queue.Last is { } node && node.ValueRef.Recipe == recipe.ID && node.ValueRef.QueuedBy == queuedBy)
+                node.ValueRef.ItemsRequested += quantity;
+            else
+                component.Queue.AddLast(new LatheRecipeBatch(recipe.ID, 0, quantity, queuedBy));
+        }
+        // Arcane-End
 
         public bool TryStartProducing(EntityUid uid, LatheComponent? component = null,
             bool wasCancelled = false) // Trauma
@@ -391,6 +406,21 @@ namespace Content.Server.Lathe
         {
             if (!args.Powered)
             {
+                // Arcane-Start: opt-in powered-machine suspension, not a user cancellation.
+                if (component.CurrentRecipe != null)
+                {
+                    var suspend = new BeforeLathePowerSuspendEvent();
+                    RaiseLocalEvent(uid, ref suspend);
+                    if (suspend.RetainPaidCurrent && component.CurrentRecipe is { } paid)
+                    {
+                        // Always restore this exact paid unit. The pending first batch
+                        // may be a newer same-recipe/same-actor batch with zero ItemsPrinted;
+                        // decrementing its printed count cannot restore a unit in that case.
+                        component.Queue.AddFirst(new LatheRecipeBatch(paid, 0, 1, component.CurrentRecipeActor));
+                        component.CurrentRecipe = null;
+                    }
+                }
+                // Arcane-End
                 AbortProduction(uid);
             }
             else
@@ -475,31 +505,55 @@ namespace Content.Server.Lathe
             }
         }
 
+        // Arcane-Edit-Start: machine-specific atomic refund with native removal callback.
         /// <summary>
-        /// Refunds the material cost of the currently running recipe,
-        /// without cancelling production
+        /// Returns the paid cost of the current recipe and commits its removal, or retains it on refusal.
         /// </summary>
-        private void RefundCurrentRecipe(EntityUid uid, LatheComponent lathe)
+        private bool RefundCurrentRecipe(EntityUid uid, LatheComponent lathe, Action remove)
         {
             ProtoMan.Resolve(lathe.CurrentRecipe, out var recipe);
+            var amounts = GetAdjustedAmount(lathe, recipe!).ToDictionary(row => row.mat, row => row.amount);
+            if (TryCustomRefund(uid, amounts, remove) is { } handled)
+                return handled;
 
-            foreach (var (mat, amount) in GetAdjustedAmount(lathe, recipe!))
+            foreach (var (mat, amount) in amounts)
                 _materialStorage.TryChangeMaterialAmount(uid, mat, amount);
+            remove();
+            return true;
         }
+        // Arcane-Edit-End
 
+        // Arcane-Edit-Start: machine-specific atomic refund with native removal callback.
         /// <summary>
-        /// Refunds the material cost of a given batch,
-        /// without deleting it
+        /// Returns the not-yet-produced portion of a paid batch and commits its removal, or retains it on refusal.
         /// </summary>
-        private void RefundBatch(EntityUid uid, LatheComponent lathe, LatheRecipeBatch batch)
+        private bool RefundBatch(EntityUid uid, LatheComponent lathe, LatheRecipeBatch batch, Action remove)
         {
             var delta = batch.ItemsRequested - batch.ItemsPrinted;
-
             ProtoMan.Resolve(batch.Recipe, out var recipe);
+            var amounts = GetAdjustedAmount(lathe, recipe!).ToDictionary(row => row.mat, row => row.amount * delta);
+            if (TryCustomRefund(uid, amounts, remove) is { } handled)
+                return handled;
 
-            foreach (var (mat, amount) in GetAdjustedAmount(lathe, recipe!))
-                _materialStorage.TryChangeMaterialAmount(uid, mat, amount * delta);
+            foreach (var (mat, amount) in amounts)
+                _materialStorage.TryChangeMaterialAmount(uid, mat, amount);
+            remove();
+            return true;
         }
+        // Arcane-Edit-End
+
+        // Arcane-Start
+        /// <summary>
+        /// Opt-in machine refund. Null means use the caller's unchanged native behavior;
+        /// false means the opted-in machine retains its paid queue/current recipe.
+        /// </summary>
+        public bool? TryCustomRefund(EntityUid uid, IReadOnlyDictionary<ProtoId<MaterialPrototype>, int> amounts, Action remove)
+        {
+            var attempt = new BeforeLatheRefundEvent(amounts);
+            RaiseLocalEvent(uid, ref attempt);
+            return attempt.RefundAndRemove?.Invoke(remove);
+        }
+        // Arcane-End
 
         public void AbortProduction(EntityUid uid, LatheComponent? component = null)
         {
@@ -525,7 +579,13 @@ namespace Content.Server.Lathe
                 // <Trauma> - only refund if the queue is empty
                 else
                 {
-                    RefundCurrentRecipe(uid, component);
+                    // Arcane-Edit-Start: refund refused => keep the paid current item in the queue.
+                    if (!RefundCurrentRecipe(uid, component, () => component.CurrentRecipe = null))
+                    {
+                        component.Queue.AddFirst(new LatheRecipeBatch(component.CurrentRecipe!.Value, 0, 1,
+                            component.CurrentRecipeActor));
+                    }
+                    // Arcane-Edit-End
                 }
                 // </Trauma>
                 component.CurrentRecipe = null;
@@ -577,12 +637,17 @@ namespace Content.Server.Lathe
                 return;
 
             var batch = node.Value;
+            // Arcane-Edit-Start: a paid job remains when the custom refund does not fit.
+            if (!RefundBatch(uid, component, batch, () => component.Queue.Remove(node)))
+            {
+                _popup.PopupEntity(Loc.GetString("fishing-workbench-refund-no-space"), uid, args.Actor);
+                return;
+            }
+
             _adminLogger.Add(LogType.Action,
                 LogImpact.Low,
                 $"{ToPrettyString(args.Actor):player} deleted a lathe job for ({batch.ItemsPrinted}/{batch.ItemsRequested}) {GetRecipeName(batch.Recipe)} at {ToPrettyString(uid):lathe}");
-
-            RefundBatch(uid, component, batch);
-            component.Queue.Remove(node);
+            // Arcane-Edit-End
             UpdateUserInterfaceState(uid, component);
         }
 
@@ -633,15 +698,20 @@ namespace Content.Server.Lathe
 
         public void OnLatheAbortFabricationMessage(EntityUid uid, LatheComponent component, ref LatheAbortFabricationMessage args)
         {
-            if (component.CurrentRecipe == null)
+            if (component.CurrentRecipe is not { } recipe)
                 return;
+
+            // Arcane-Edit-Start: refuse an overflowing custom refund without cancelling current production.
+            if (!RefundCurrentRecipe(uid, component, () => component.CurrentRecipe = null))
+            {
+                _popup.PopupEntity(Loc.GetString("fishing-workbench-refund-no-space"), uid, args.Actor);
+                return;
+            }
 
             _adminLogger.Add(LogType.Action,
                 LogImpact.Low,
-                $"{ToPrettyString(args.Actor):player} aborted printing {GetRecipeName(component.CurrentRecipe.Value)} at {ToPrettyString(uid):lathe}");
-
-            RefundCurrentRecipe(uid, component);
-            component.CurrentRecipe = null;
+                $"{ToPrettyString(args.Actor):player} aborted printing {GetRecipeName(recipe)} at {ToPrettyString(uid):lathe}");
+            // Arcane-Edit-End
             FinishProducing(uid, component,
                 wasCancelled: true); // Trauma - don't spam sound when canceling 10 times
         }

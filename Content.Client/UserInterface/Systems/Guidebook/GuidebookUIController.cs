@@ -78,6 +78,7 @@ public sealed partial class GuidebookUIController : UIController, IOnStateEntere
 
     private void HandleStateExited()
     {
+        DismissStationArticle(); // Arcane
         CloseWorkspaceWindows(); // Arcane
         if (_guideWindow == null)
             return;
@@ -124,6 +125,12 @@ public sealed partial class GuidebookUIController : UIController, IOnStateEntere
 
     public void ToggleGuidebook()
     {
+        if (_stationArticle is { IsOpen: true } article && article.IsAtFront()) // Arcane: transient fishing help.
+        {
+            article.Close();
+            return;
+        }
+
         if (_guideWindow == null)
             return;
 
@@ -177,6 +184,7 @@ public sealed partial class GuidebookUIController : UIController, IOnStateEntere
         if (_guideWindow == null)
             return;
 
+        DismissStationArticle(); // Arcane: an ordinary guide request supersedes the contextual reader.
         if (GuidebookButton != null)
             GuidebookButton.SetClickPressed(!_guideWindow.IsOpen);
 
@@ -238,11 +246,17 @@ public sealed partial class GuidebookUIController : UIController, IOnStateEntere
             guides.Add(guideId, guide);
         }
 
+        // Arcane: only help for the single leaf article, never the main catalogue or a forced-root view.
+        if (rootEntries == null && forceRoot == null && TryOpenSmallStationArticle(guides, selected))
+            return;
+
         OpenGuidebook(guides, rootEntries, forceRoot, includeChildren, selected);
     }
 
     public void CloseGuidebook()
     {
+        DismissStationArticle(); // Arcane
+
         if (_guideWindow == null)
             return;
 

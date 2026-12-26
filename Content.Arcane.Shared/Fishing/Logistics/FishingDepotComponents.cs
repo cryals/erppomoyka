@@ -7,6 +7,10 @@ public sealed partial class FishingTackleDepotComponent : Component
     [DataField(required: true)]
     public int Capacity;
 
+    // Private fixture only until persistence and the depot construction graph have been validated.
+    [DataField]
+    public bool OwnerReadyRecovery;
+
     // Server runtime token, not persisted or sent as component state.
     public ulong InventoryGeneration;
 }

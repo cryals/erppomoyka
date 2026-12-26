@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Arcane.Shared.Fishing.Logistics;
 using Content.Client.Guidebook;
 using Content.Goobstation.Shared.Fishing.Components;
 using Content.Shared.EntityTable;
@@ -65,6 +66,17 @@ public sealed class LoneStarBankGuideTest : GameTest
             // Non-catalog Arcane fishing guides must be explicitly classified; a card must be a live fish.
             var allowedEntries = active.Select(id => "ArcaneFishingCard" + id["ArcaneFish".Length..]).ToHashSet();
             allowedEntries.UnionWith(["ArcaneFishingLegacyRod", "ArcaneFishingBitrun", "ArcaneFishingLoneStarBanks"]);
+            // This one extra non-catalog guide may be public only together with the actual station rack.
+            ProtoId<GuideEntryPrototype> rackGuideId = "ArcaneFishingLoadingRack";
+            var rackGuide = prototypes.Index(rackGuideId);
+            ProtoId<GuideEntryPrototype> fishingRoot = "Fishing";
+            Assert.That(prototypes.Index(fishingRoot).Children, Does.Contain(rackGuideId));
+            var rackPrototype = prototypes.Index<EntityPrototype>("ArcaneFishingTackleLoadingRack");
+            Assert.That(rackPrototype.TryComp<FishingStationRackComponent>(out _, CEntMan.ComponentFactory), Is.True);
+            Assert.That(rackPrototype.TryComp<FishingTackleDepotComponent>(out _, CEntMan.ComponentFactory), Is.True);
+            Assert.That(rackPrototype.TryComp<FishingRackDisplayComponent>(out _, CEntMan.ComponentFactory), Is.True);
+            Assert.That(rackGuide.Text.CanonPath, Is.EqualTo("/ServerInfo/_Arcane/Guidebook/Fishing/LoadingRack.xml"));
+            allowedEntries.Add(rackGuideId.Id);
             var publicGuides = prototypes.EnumeratePrototypes<GuideEntryPrototype>().ToArray();
             Assert.That(publicGuides.Where(g => g.ID.StartsWith("ArcaneFishing", StringComparison.Ordinal) ||
                 g.Text.CanonPath.StartsWith("/ServerInfo/_Arcane/Guidebook/Fishing/", StringComparison.Ordinal))
@@ -86,6 +98,20 @@ public sealed class LoneStarBankGuideTest : GameTest
                     var page = Descendants(article).ToArray();
                     Assert.That(page.OfType<GuidebookError>(), Is.Empty);
                     var ru = culture == "ru-RU";
+
+                    // The station help target must be an actual readable localized article, not a catalog card.
+                    using (var rackWindow = new GuidebookWindow())
+                    {
+                        rackWindow.UpdateGuides(entries, [fishingRoot], selected: fishingRoot);
+                        rackWindow.HandleClick(rackGuideId.Id);
+                        Assert.That(rackWindow.Selected, Is.EqualTo(rackGuideId));
+                        var rackArticle = Descendants(rackWindow).Single(c => c.Name == "EntryContainer");
+                        var rackPage = Descendants(rackArticle).ToArray();
+                        Assert.That(rackPage.OfType<GuidebookError>(), Is.Empty);
+                        Assert.That(rackPage.OfType<Label>().Select(label => label.Text),
+                            Does.Contain(ru ? "Хранилище рыболовных снастей" : "Fishing tackle stock"));
+                    }
+
                     var titles = page.OfType<Label>().Select(label => label.Text).ToArray();
                     Assert.That(titles, Does.Contain(ru ? "Лоун Стар: выбор берега" : "Lone Star: choosing a bank"));
                     foreach (var title in ru

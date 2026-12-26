@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Arcane.Shared.Fishing.Logistics;
 using Robust.Shared.Containers;
 
@@ -8,18 +9,54 @@ public sealed partial class FishingDepotSystem
     private readonly record struct Transfer(EntityUid Item, BaseContainer From, BaseContainer To);
 
     /// <summary>Moves existing parts and the existing rig. Produces no replacement entities.</summary>
-    public FishingDepotResult Commit(EntityUid actor, EntityUid bench, ulong id, uint revision)
+    public FishingDepotResult Commit(EntityUid actor, EntityUid bench, ulong id, uint revision, bool requireOwnerReady = false)
     {
         if (!TryGetDraft(actor, bench, id, revision, out var draft, out var rods, out var stock))
             return FishingDepotResult.Stale;
         if (!Compatible(draft.Proposed, requireComplete: true))
             return FishingDepotResult.Incompatible;
-        if (!TryGetOutput(bench, out var output) || !TryComp<FishingDepotBenchComponent>(bench, out var component))
+        if (!TryComp<FishingDepotBenchComponent>(bench, out var component) ||
+            !TryComp<FishingTackleDepotComponent>(draft.Depot, out var device))
+        {
             return FishingDepotResult.Unavailable;
-        if (output.ContainedEntity != null)
-            return FishingDepotResult.OutputOccupied;
-        if (!TryComp<FishingTackleDepotComponent>(draft.Depot, out var device))
+        }
+
+        if (requireOwnerReady && !device.OwnerReadyRecovery)
             return FishingDepotResult.Unavailable;
+
+        ReadyRod? claim = null;
+        BaseContainer output;
+        var owner = draft.Session.UserId.UserId;
+        if (device.OwnerReadyRecovery)
+        {
+            if (_ready.ContainsKey(owner))
+                return FishingDepotResult.OutputOccupied;
+            if (!TryGetReadyBin(draft.Depot, out var readyBin))
+                return FishingDepotResult.Unavailable;
+
+            // An occupied persisted bin with no round-local receipt is quarantined, not
+            // silently assigned to an account. Live claims remain independent per account.
+            foreach (var item in readyBin.ContainedEntities)
+            {
+                if (!_ready.Values.Any(active => active.Depot == draft.Depot && active.Item == item &&
+                        ReferenceEquals(active.Bin, readyBin) && ReadyItemIsPresent(active)))
+                {
+                    return FishingDepotResult.OutputOccupied;
+                }
+            }
+
+            output = readyBin;
+            claim = new ReadyRod(owner, draft.Depot, bench, draft.Rig, readyBin, checked(++_nextReadyTicket));
+        }
+        else
+        {
+            if (!TryGetOutput(bench, out var legacy))
+                return FishingDepotResult.Unavailable;
+            if (legacy.ContainedEntity != null)
+                return FishingDepotResult.OutputOccupied;
+
+            output = legacy;
+        }
 
         var plan = new List<Transfer>();
         var resultingEntries = rods.ContainedEntities.Count + stock.ContainedEntities.Count - 1;
@@ -51,6 +88,7 @@ public sealed partial class FishingDepotSystem
         var completed = new List<Transfer>(plan.Count);
         var released = false;
         _moving = true;
+        _readyTransfer = claim;
         try
         {
             foreach (var move in plan)
@@ -61,7 +99,8 @@ public sealed partial class FishingDepotSystem
                 completed.Add(move);
             }
 
-            if (!CanContinue(draft) || output.ContainedEntity != draft.Rig || !Compatible(draft.Proposed, true))
+            if (!CanContinue(draft) || !CurrentContainer(output) || !output.Contains(draft.Rig) ||
+                !Compatible(draft.Proposed, true) || claim != null && !ReadyItemIsPresent(claim))
                 return FishingDepotResult.TransferFailed;
 
             foreach (var slot in Slots)
@@ -73,17 +112,34 @@ public sealed partial class FishingDepotSystem
                 }
             }
 
-            component.OutputOwner = draft.Session.UserId.UserId;
-            component.OutputItem = draft.Rig;
+            if (claim != null)
+                _ready.Add(owner, claim);
+            else
+            {
+                component.OutputOwner = owner;
+                component.OutputItem = draft.Rig;
+            }
             released = true;
             return FishingDepotResult.Success;
         }
         finally
         {
-            if (!released)
-                ReturnCompletedMoves(completed);
-            CloseDraft(draft);
-            _moving = false;
+            try
+            {
+                if (!released)
+                {
+                    _rollingBackReady = true;
+                    ReturnCompletedMoves(completed);
+                }
+
+                CloseDraft(draft);
+            }
+            finally
+            {
+                _rollingBackReady = false;
+                _readyTransfer = null;
+                _moving = false;
+            }
         }
     }
 
@@ -123,7 +179,8 @@ public sealed partial class FishingDepotSystem
     private bool CanContinue(Draft draft)
         => _drafts.TryGetValue(draft.Actor, out var active) && active == draft &&
            ReferenceEquals(GetSession(draft.Actor), draft.Session) && CanOperate(draft.Actor, draft.Bench) &&
-           ResolveDepot(draft.Bench, out var depot) == FishingDepotResult.Success && depot == draft.Depot;
+           ResolveDepot(draft.Bench, out var depot) == FishingDepotResult.Success && depot == draft.Depot &&
+           StationRackAllowsDraft(draft);
 
     private bool CurrentContainer(BaseContainer container)
         => Alive(container.Owner) && _containers.TryGetContainer(container.Owner, container.ID, out var current) &&
@@ -164,7 +221,7 @@ public sealed partial class FishingDepotSystem
                 continue;
 
             if (Alive(move.Item) && !_containers.TryGetContainingContainer(move.Item, out _) &&
-                CurrentContainer(move.From) &&
+                CurrentContainer(move.From) && StationRackAllowsRestore(move.From, move.Item) &&
                 (move.From is not ContainerSlot slot || slot.ContainedEntity is null))
             {
                 _containers.Insert(move.Item, move.From, force: true);

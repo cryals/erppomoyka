@@ -1,0 +1,112 @@
+fishing-depot-title = Станок для рыболовных снастей
+fishing-depot-linked-stock = Связанный накопитель
+fishing-depot-search = Поиск по накопителю
+fishing-depot-compatible = Только совместимые
+fishing-depot-compatible-row = Подходит · { $stats }
+fishing-depot-stage = Внести в сборку
+fishing-depot-remove = Снять в черновике
+fishing-depot-cancel = Отменить сборку
+fishing-depot-commit = Собрать и выдать
+fishing-depot-collect = Забрать удочку
+fishing-depot-refresh = Обновить
+fishing-depot-pending = Ждём подтверждения станка…
+fishing-depot-empty = Пусто
+fishing-depot-no-rating = Нет справочных характеристик
+fishing-depot-pick-rig = Выбери удочку в связанном накопителе
+fishing-depot-no-rods = В накопителе нет удочек. Положи удочку на подключённую стойку, чтобы начать сборку.
+fishing-depot-no-matching-rods = По этому запросу нет удочек. Измени или очисти поиск.
+fishing-depot-no-matching-parts = Нет деталей по этому фильтру
+fishing-depot-click-attachment = Выбери крепление по иконке
+fishing-depot-select-detail = Выбери деталь на удочке
+fishing-depot-empty-blank = Бланк не установлен
+fishing-depot-profile-unavailable = Для этого бланка нет крупного профиля
+fishing-depot-preview-only = Только примерка: детали не перемещены
+fishing-depot-reel-values =
+    Фрикцион: { $drag } кгс
+    Подмотка: { $pickup } см/оборот
+    Справочные данные
+fishing-depot-reel-values-compact = { $drag } кгс · { $pickup } см/об
+fishing-depot-line-values = Справочно: { $mm } мм · разрыв { $force } кгс
+fishing-depot-body-values = Справочная длина: { $length } м
+fishing-depot-compare-reel =
+    Фрикцион: { $drag } → { $nextDrag } кгс
+    Подмотка: { $pickup } → { $nextPickup } см/об
+    Справочные данные
+fishing-depot-compare-other = { $first } → { $second }
+fishing-depot-sort-name = Название
+fishing-depot-sort-drag = Фрикцион
+fishing-depot-sort-pickup = Подмотка
+fishing-depot-sort-break = Разрыв
+fishing-depot-sort-diameter = Диаметр
+fishing-depot-sort-length = Длина
+fishing-depot-slot-body = Бланк
+fishing-depot-slot-reel = Катушка
+fishing-depot-slot-line = Леска
+fishing-depot-slot-terminal = Крючок или приманка
+fishing-depot-slot-float = Поплавок
+fishing-depot-slot-accessory = Оснастка
+fishing-depot-missing-link = Накопитель не подключён
+fishing-depot-ambiguous-link = Подключено несколько накопителей
+fishing-depot-reserved = Деталь занята другой сборкой
+fishing-depot-incompatible = Не подходит для этой снасти
+fishing-depot-stale = Запас или сборка изменились: проверь текущие детали
+fishing-depot-full = В накопителе нет места
+fishing-depot-output-occupied = Сначала забери готовую удочку
+fishing-depot-no-hand = Освободи руку, чтобы забрать удочку
+fishing-depot-unavailable = Станок не смог выполнить действие
+fishing-depot-loading = Проверяем подключение…
+fishing-depot-draft-updated = Черновик обновлён: детали ещё в запасе
+fishing-depot-draft-cancelled = Сборка отменена
+fishing-depot-output-ready = Собранная удочка в отделении выдачи
+fishing-depot-output-collected = Собранная удочка забрана
+fishing-depot-stock-icon-fallback = Без отдельного рисунка показана штатная иконка
+
+fishing-depot-compact-details = Детали
+fishing-depot-compact-compare = Сравнение
+fishing-depot-compact-filters = Фильтры
+
+fishing-depot-assembly-verb = Собрать удочку
+
+fishing-depot-tab-assembly = Сборка удочки
+fishing-depot-tab-recipes = Рецепты
+fishing-depot-open-recipes = Открыть каталог рецептов
+fishing-depot-recipes-draft = Твоя сборка сохранена в этом окне. Заверши её или отмени перед открытием каталога изготовления.
+fishing-depot-recipes-native = Открой каталог изготовления станка, чтобы посмотреть доступные изученные рецепты и нужные материалы. Действуют обычные требования питания и исследований.
+fishing-depot-recover-origin = Твоя готовая удочка хранится на исходной рыболовной стойке. Восстанови связь со станком или забери её непосредственно со стойки.
+
+fishing-depot-slot-terminal-short = Крючок
+fishing-depot-compact-slot-hint = Выбери крепление или перетащи на него деталь.
+fishing-depot-slot-fallback-hint = Для этой сборки нет полного крупного профиля. Кнопки показывают реальные детали и пустые крепления.
+fishing-depot-compact-installed = Установлено: { $name } { $stats }
+fishing-depot-body-line-rating = Справочный диапазон лески: { $min }–{ $max } кгс
+fishing-depot-body-cast-rating = Справочный тест заброса: { $min }–{ $max } г
+fishing-depot-compare-line =
+    Диаметр: { $oldDiameter } → { $nextDiameter } мм
+    Разрывное усилие: { $oldBreak } → { $nextBreak } кгс
+fishing-depot-compare-values = Было: { $first }; станет: { $second }
+fishing-depot-compare-blank =
+    Длина бланка: { $oldLength } → { $newLength } м
+    Рекомендуемая леска: { $oldMin }–{ $oldMax } → { $newMin }–{ $newMax } кгс
+fishing-depot-break-line = леска
+fishing-depot-break-blank = бланк
+fishing-depot-break-both = бланк и леска
+fishing-depot-break-known = Предел снасти: { $value } кгс ({ $part }).
+fishing-depot-break-unchanged = Предел прежний: { $value } кгс ({ $part }).
+fishing-depot-break-changed = Предел: { $from } → { $to } кгс ({ $part }).
+fishing-depot-break-unknown = Новый предел неизвестен: нужны данные бланка и лески.
+fishing-depot-base-cast = Базовый заброс (тайлы): ≈ { $from } → { $to }.
+fishing-depot-comparison-info = О параметрах
+fishing-depot-comparison-help = Предел — нагрузка, при которой не выдержит бланк или леска, а не вес рыбы. Фрикцион может сдать леску раньше. См/оборот — за один оборот ручки. Дальность — игровой расчёт без бонуса к броску для базовой поплавочной оснастки на совместимой воде, не длина бланка.
+
+fishing-depot-profile-partial = Крупный профиль частичный. Детали без отдельного слоя видны на кнопках креплений.
+fishing-depot-start-entry-hint = 1. Выбери удочку.  2. Нажми на крепление и сравни детали.  3. Собери и забери у станка.
+fishing-depot-ready-entry-hint = Твоя удочка в отделении выдачи. Забери её кнопкой внизу; остальные снасти остаются в накопителе.
+fishing-depot-profile-lowcast-partial = Частичный профиль: мультипликатор и связанные детали показаны отдельными значками, не боковыми слоями.
+fishing-depot-profile-feeder-schematic = Боковой отвод кормушки показан условно; сам узел не моделируется.
+fishing-depot-profile-ultralight-scale = Масштаб схемы условный.
+fishing-depot-profile-slip-schematic = Проход лески через канал показан схематично.
+fishing-depot-profile-fly-scale = Схема нахлыста Arcane; масштаб условный.
+
+fishing-depot-profile-night-eye = Нижнее крепление ночного поплавка показано условно.
+fishing-depot-profile-inline-weight = Сквозное грузило надето на основную леску. Схема условная.
+fishing-depot-profile-pyramid-branch = Грузило висит за ушко на отдельном отводе. Схема условная.

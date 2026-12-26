@@ -11,4 +11,11 @@ namespace Content.Shared.Lathe;
 public record struct BeforeLatheQueueEvent(LatheRecipePrototype Recipe, int RequestedQuantity)
 {
     public bool Cancelled;
+
+    /// <summary>
+    /// Optional machine-specific payment transaction. The function must either debit all
+    /// materials and admit the provided batch exactly once, or return false without either.
+    /// Used only by the guarded fishing workbench; ordinary lathes use their existing path.
+    /// </summary>
+    public Func<Action, bool>? PayAndAdmit;
 }

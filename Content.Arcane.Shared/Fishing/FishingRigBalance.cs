@@ -45,7 +45,12 @@ public readonly record struct FishingDragResponse(double LoadKgf, bool SpoolSlip
 public readonly record struct FishingRigBalance(FishingRodRating Rod, FishingReelRating Reel, FishingLineRating Line,
     double? LoadedLineM)
 {
-    public double FailureLimitKgf => Math.Min(Rod.LineMaxKgf, Line.BreakKgf);
+    /// <summary>First physical break threshold for this blank and line, independent of reel drag.</summary>
+    public static (double Kgf, FishingRodFailure Part) BreakThreshold(FishingRodRating rod, FishingLineRating line)
+        => (Math.Min(rod.LineMaxKgf, line.BreakKgf), rod.LineMaxKgf < line.BreakKgf ? FishingRodFailure.Rod
+            : rod.LineMaxKgf > line.BreakKgf ? FishingRodFailure.Line : FishingRodFailure.RodAndLine);
+
+    public double FailureLimitKgf => BreakThreshold(Rod, Line).Kgf;
 
     public bool LineOutsideRecommendation => Line.BreakKgf < Rod.LineMinKgf || Line.BreakKgf > Rod.LineMaxKgf;
 
@@ -114,11 +119,8 @@ public readonly record struct FishingRigBalance(FishingRodRating Rod, FishingRee
 
         var drag = DragKgf(click, steps);
         var transmitted = Math.Min(demandKgf, drag);
-        var failure = transmitted < FailureLimitKgf
-            ? FishingRodFailure.None
-            : Rod.LineMaxKgf < Line.BreakKgf
-                ? FishingRodFailure.Rod
-                : Rod.LineMaxKgf > Line.BreakKgf ? FishingRodFailure.Line : FishingRodFailure.RodAndLine;
+        var threshold = BreakThreshold(Rod, Line);
+        var failure = transmitted < threshold.Kgf ? FishingRodFailure.None : threshold.Part;
         return new FishingDragResponse(transmitted, demandKgf > drag && failure == FishingRodFailure.None, failure);
     }
 }

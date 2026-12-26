@@ -323,6 +323,216 @@ public abstract partial class SharedMaterialStorageSystem : EntitySystem
         return true;
     }
 
+    // Arcane-Start
+    /// <summary>
+    /// Validates and stages a complete debit across two explicitly resolved physical stores.
+    /// The caller validates the remote connection. No storage callback runs until the paid
+    /// batch has been admitted. A refused batch leaves both stores untouched; an exception
+    /// from the admission action restores the exact original dictionaries.
+    /// </summary>
+    internal bool TryDebitPhysicalStores(EntityUid localUid, EntityUid? remoteUid,
+        IReadOnlyDictionary<ProtoId<MaterialPrototype>, int> costs, Action admit)
+    {
+        if (costs.Count == 0 || !TryComp<MaterialStorageComponent>(localUid, out var local) ||
+            TerminatingOrDeleted(localUid) || EntityManager.IsQueuedForDeletion(localUid))
+        {
+            return false;
+        }
+
+        MaterialStorageComponent? remote = null;
+        if (remoteUid is { } remoteEntity)
+        {
+            if (remoteEntity == localUid || !TryComp<MaterialStorageComponent>(remoteEntity, out remote) ||
+                TerminatingOrDeleted(remoteEntity) || EntityManager.IsQueuedForDeletion(remoteEntity) ||
+                ReferenceEquals(local.Storage, remote.Storage))
+            {
+                return false;
+            }
+        }
+
+        // Stage copies, not live balances. This is intentionally local-only: no MaterialStorage
+        // change event, silo contribution callback or clamping can run between the two debits.
+        var localBefore = local.Storage;
+        var localAfter = new Dictionary<ProtoId<MaterialPrototype>, int>(localBefore, localBefore.Comparer);
+        var remoteBefore = remote?.Storage;
+        var remoteAfter = remoteBefore == null
+            ? null
+            : new Dictionary<ProtoId<MaterialPrototype>, int>(remoteBefore, remoteBefore.Comparer);
+
+        var changedLocal = false;
+        var changedRemote = false;
+        foreach (var (material, cost) in costs)
+        {
+            if (cost <= 0 || !IsMaterialWhitelisted((localUid, local), material))
+                return false;
+
+            var inLocal = localAfter.GetValueOrDefault(material);
+            var inRemote = remoteAfter?.GetValueOrDefault(material) ?? 0;
+            if (inLocal < 0 || inRemote < 0)
+                return false;
+
+            // Prefer silo as the native path does, but consume only its physical contribution.
+            var siloDebit = Math.Min(inRemote, cost);
+            var machineDebit = cost - siloDebit;
+            if (inLocal < machineDebit)
+                return false;
+
+            if (siloDebit > 0)
+            {
+                SetBalance(remoteAfter!, material, inRemote - siloDebit);
+                changedRemote = true;
+            }
+
+            if (machineDebit > 0)
+            {
+                SetBalance(localAfter, material, inLocal - machineDebit);
+                changedLocal = true;
+            }
+        }
+
+        var changes = new List<PhysicalStoreChange>(2);
+        if (changedLocal)
+            changes.Add(new(localUid, local, localBefore, localAfter));
+        if (changedRemote)
+            changes.Add(new(remoteUid!.Value, remote!, remoteBefore!, remoteAfter!));
+        return CommitPhysicalStores(localUid, changes, admit);
+
+        static void SetBalance(Dictionary<ProtoId<MaterialPrototype>, int> store,
+            ProtoId<MaterialPrototype> material, int amount)
+        {
+            if (amount == 0)
+                store.Remove(material);
+            else
+                store[material] = amount;
+        }
+    }
+
+    /// <summary>
+    /// Credits a complete positive refund to the physical connected silo and/or machine.
+    /// The caller validates the remote connection. No free slot means no credit and no
+    /// queue removal; zero-volume entries are allowed for already-printed batch accounting.
+    /// </summary>
+    internal bool TryCreditPhysicalStores(EntityUid localUid, EntityUid? remoteUid,
+        IReadOnlyDictionary<ProtoId<MaterialPrototype>, int> amounts, Action remove)
+    {
+        if (!TryComp<MaterialStorageComponent>(localUid, out var local) ||
+            TerminatingOrDeleted(localUid) || EntityManager.IsQueuedForDeletion(localUid))
+        {
+            return false;
+        }
+
+        MaterialStorageComponent? remote = null;
+        if (remoteUid is { } remoteEntity)
+        {
+            if (remoteEntity == localUid || !TryComp<MaterialStorageComponent>(remoteEntity, out remote) ||
+                TerminatingOrDeleted(remoteEntity) || EntityManager.IsQueuedForDeletion(remoteEntity) ||
+                ReferenceEquals(local.Storage, remote.Storage))
+            {
+                return false;
+            }
+        }
+
+        var localBefore = local.Storage;
+        var remoteBefore = remote?.Storage;
+        if (localBefore.Values.Any(value => value < 0) || remoteBefore?.Values.Any(value => value < 0) == true)
+            return false;
+
+        var localAfter = new Dictionary<ProtoId<MaterialPrototype>, int>(localBefore, localBefore.Comparer);
+        var remoteAfter = remoteBefore == null
+            ? null
+            : new Dictionary<ProtoId<MaterialPrototype>, int>(remoteBefore, remoteBefore.Comparer);
+        var localRoom = Room(local);
+        var remoteRoom = remote == null ? 0L : Room(remote);
+        var changedLocal = false;
+        var changedRemote = false;
+
+        foreach (var (material, amount) in amounts)
+        {
+            if (amount < 0 || !IsMaterialWhitelisted((localUid, local), material))
+                return false;
+            if (amount == 0)
+                continue;
+
+            var inLocal = localAfter.GetValueOrDefault(material);
+            var inRemote = remoteAfter?.GetValueOrDefault(material) ?? 0;
+            var siloRoom = remote != null && IsMaterialWhitelisted((remoteUid!.Value, remote), material)
+                ? Math.Min(remoteRoom, (long) int.MaxValue - inRemote)
+                : 0L;
+            var siloCredit = (int) Math.Min(amount, siloRoom);
+            var localCredit = amount - siloCredit;
+            if (localCredit > Math.Min(localRoom, (long) int.MaxValue - inLocal))
+                return false;
+
+            if (siloCredit > 0)
+            {
+                remoteAfter![material] = inRemote + siloCredit;
+                remoteRoom -= siloCredit;
+                changedRemote = true;
+            }
+
+            if (localCredit > 0)
+            {
+                localAfter[material] = inLocal + localCredit;
+                localRoom -= localCredit;
+                changedLocal = true;
+            }
+        }
+
+        var changes = new List<PhysicalStoreChange>(2);
+        if (changedLocal)
+            changes.Add(new(localUid, local, localBefore, localAfter));
+        if (changedRemote)
+            changes.Add(new(remoteUid!.Value, remote!, remoteBefore!, remoteAfter!));
+        return CommitPhysicalStores(localUid, changes, remove);
+
+        static long Room(MaterialStorageComponent store)
+            => store.StorageLimit is { } limit
+                ? Math.Max(0L, (long) limit - store.Storage.Values.Sum(value => (long) value))
+                : long.MaxValue;
+    }
+
+    private sealed record PhysicalStoreChange(EntityUid Uid, MaterialStorageComponent Component,
+        Dictionary<ProtoId<MaterialPrototype>, int> Before, Dictionary<ProtoId<MaterialPrototype>, int> After);
+
+    private bool CommitPhysicalStores(EntityUid client, List<PhysicalStoreChange> changes, Action commit)
+    {
+        foreach (var change in changes)
+            change.Component.Storage = change.After;
+
+        try
+        {
+            // Only a pure native queue operation is supplied here; no storage or UI event
+            // runs until the physical changes and the corresponding queue mutation agree.
+            commit();
+        }
+        catch
+        {
+            foreach (var change in changes)
+                change.Component.Storage = change.Before;
+            throw;
+        }
+
+        foreach (var change in changes)
+            Dirty(change.Uid, change.Component);
+
+        if (changes.Count > 0)
+        {
+            var changed = new MaterialAmountChangedEvent();
+            RaiseLocalEvent(client, ref changed);
+        }
+
+        foreach (var change in changes)
+        {
+            if (change.Uid == client || TerminatingOrDeleted(change.Uid))
+                continue;
+            var changed = new MaterialAmountChangedEvent();
+            RaiseLocalEvent(change.Uid, ref changed);
+        }
+
+        return true;
+    }
+    // Arcane-End
+
     /// <summary>
     /// Tries to set the amount of material in the storage to a specific value.
     /// Still respects the filters in place.

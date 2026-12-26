@@ -7,6 +7,7 @@ using Content.Goobstation.Shared.Fishing.Components;
 using Content.Server.Power.Components;
 using Content.Server.Power.EntitySystems;
 using Content.Shared.ActionBlocker;
+using Content.Shared.Construction.Components;
 using Content.Shared.DeviceLinking;
 using Content.Shared.DeviceLinking.Events;
 using Content.Shared.Hands.EntitySystems;
@@ -15,6 +16,7 @@ using Content.Shared.Item;
 using Content.Shared.Materials;
 using Content.Shared.Stacks;
 using Content.Shared.Wires;
+using Content.Shared.Verbs;
 using Robust.Shared.Containers;
 using Robust.Shared.Enums;
 using Robust.Shared.Player;
@@ -48,6 +50,11 @@ public sealed partial class FishingDepotSystem : EntitySystem
     public override void Initialize()
     {
         SubscribeLocalEvent<FishingTackleDepotComponent, InteractUsingEvent>(OnIntake);
+        SubscribeLocalEvent<FishingTackleDepotComponent, GetVerbsEvent<InteractionVerb>>(OnReadyRecoveryVerbs);
+        SubscribeLocalEvent<FishingTackleDepotComponent, ContainerIsInsertingAttemptEvent>(OnReadyInsertAttempt);
+        SubscribeLocalEvent<FishingTackleDepotComponent, ContainerIsRemovingAttemptEvent>(OnReadyRemoveAttempt);
+        SubscribeLocalEvent<FishingTackleDepotComponent, UnanchorAttemptEvent>(OnReadyUnanchorAttempt);
+        InitializeReadyGraphBoundary();
         SubscribeLocalEvent<FishingDepotBenchComponent, PortDisconnectedEvent>(OnLinkLost);
         SubscribeLocalEvent<FishingDepotBenchComponent, EntityTerminatingEvent>(OnBenchTerminating);
         SubscribeLocalEvent<FishingTackleDepotComponent, EntityTerminatingEvent>(OnDepotTerminating);
@@ -55,6 +62,9 @@ public sealed partial class FishingDepotSystem : EntitySystem
         SubscribeLocalEvent<FishingTackleDepotComponent, EntInsertedIntoContainerMessage>(OnStockInserted);
         SubscribeLocalEvent<FishingTackleDepotComponent, EntRemovedFromContainerMessage>(OnStockRemoved);
         SubscribeLocalEvent<StackComponent, StackCountChangedEvent>(OnStockCountChanged);
+        InitializeRackStock();
+        InitializeRackDeposit();
+        InitializeStationRack();
     }
 
     private void OnIntake(Entity<FishingTackleDepotComponent> depot, ref InteractUsingEvent args)
@@ -131,6 +141,11 @@ public sealed partial class FishingDepotSystem : EntitySystem
 
         SpillBeforeDeletion(depot.Owner, RodsContainer);
         SpillBeforeDeletion(depot.Owner, StockContainer);
+
+        // Genuine destruction differs from ordinary disassembly. Ready contents remain
+        // in the native graph and are destroyed, never spilled as public stock.
+        foreach (var claim in _ready.Values.Where(x => x.Depot == depot.Owner).ToArray())
+            _ready.Remove(claim.Owner);
     }
 
     // EntityTerminatingEvent runs before its children are recursively flagged. Whole-map
@@ -151,6 +166,12 @@ public sealed partial class FishingDepotSystem : EntitySystem
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
+        if (!_moving && _ready.Count > 0)
+        {
+            foreach (var claim in _ready.Values.Where(x => !ReadyItemIsPresent(x)).ToArray())
+                _ready.Remove(claim.Owner);
+        }
+
         foreach (var draft in _drafts.Values.ToArray())
         {
             if (!ReferenceEquals(GetSession(draft.Actor), draft.Session) || !CanOperate(draft.Actor, draft.Bench) ||
@@ -159,53 +180,6 @@ public sealed partial class FishingDepotSystem : EntitySystem
             {
                 CloseDraft(draft);
             }
-        }
-    }
-
-    /// <summary>Deposits the actual held item. Doesn't digest stacks or accept ordinary silo materials.</summary>
-    public FishingDepotResult TryDeposit(EntityUid actor, EntityUid depot, EntityUid item)
-    {
-        if (_moving || !CanReach(actor, depot) || !Transform(depot).Anchored ||
-            !TryComp<FishingTackleDepotComponent>(depot, out var device) ||
-            !TryGetStock(depot, out var rods, out var stock))
-        {
-            return FishingDepotResult.Unavailable;
-        }
-
-        if (Classify(item) is not { } kind || !Alive(item) || !_hands.IsHolding(actor, item))
-            return FishingDepotResult.InvalidItem;
-
-        if (rods.ContainedEntities.Count + stock.ContainedEntities.Count >= device.Capacity)
-            return FishingDepotResult.Full;
-
-        var target = kind == FishingDepotKind.Rod ? rods : stock;
-        _moving = true;
-        try
-        {
-            if (!_containers.CanInsert(item, target) || !Alive(depot) || !Alive(item) ||
-                !_hands.TryDrop(actor, item, doDropInteraction: false, playSound: false))
-            {
-                return FishingDepotResult.TransferFailed;
-            }
-
-            if (Alive(item) && !_containers.TryGetContainingContainer(item, out _) &&
-                Alive(depot) && CanReach(actor, depot) && Transform(depot).Anchored &&
-                TryGetStock(depot, out var currentRods, out var currentStock) &&
-                ReferenceEquals(target, kind == FishingDepotKind.Rod ? currentRods : currentStock) &&
-                _containers.Insert(item, target))
-            {
-                return FishingDepotResult.Success;
-            }
-
-            // Do not reclaim an entity another system already accepted during a hand callback.
-            if (Alive(actor) && Alive(item) && !_containers.TryGetContainingContainer(item, out _))
-                _hands.TryPickupAnyHand(actor, item, animate: false);
-
-            return FishingDepotResult.TransferFailed;
-        }
-        finally
-        {
-            _moving = false;
         }
     }
 
@@ -229,6 +203,9 @@ public sealed partial class FishingDepotSystem : EntitySystem
 
     private bool Alive(EntityUid entity) => !TerminatingOrDeleted(entity) && !EntityManager.IsQueuedForDeletion(entity);
     private bool BusyRod(EntityUid entity) => TryComp<FishingRodComponent>(entity, out var rod) && rod.FishingLure != null;
+
+    // Rack BUI authorization must compare the exact native session, not only an actor UID.
+    internal ICommonSession? GetRackViewerSession(EntityUid actor) => GetSession(actor);
 
     private ICommonSession? GetSession(EntityUid actor)
         => Alive(actor) && TryComp<ActorComponent>(actor, out var owner) &&
@@ -259,7 +236,8 @@ public sealed partial class FishingDepotSystem : EntitySystem
             return links.Count > 1 ? FishingDepotResult.AmbiguousLink : FishingDepotResult.MissingLink;
 
         depot = links.Single();
-        if (!Alive(depot) || !HasComp<FishingTackleDepotComponent>(depot) || !Transform(depot).Anchored ||
+        if (!Alive(depot) || !HasComp<FishingTackleDepotComponent>(depot) ||
+            !StationRackAllows(depot) || !Transform(depot).Anchored ||
             Transform(bench).GridUid is not { } grid || Transform(depot).GridUid != grid ||
             !float.IsFinite(source.Range) || source.Range <= 0 ||
             !_transform.GetMapCoordinates(bench).InRange(_transform.GetMapCoordinates(depot), source.Range) ||

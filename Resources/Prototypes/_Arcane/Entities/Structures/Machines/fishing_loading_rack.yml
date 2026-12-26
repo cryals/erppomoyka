@@ -1,0 +1,81 @@
+- type: entity
+  parent: BaseMachine
+  id: ArcaneFishingTackleLoadingRack
+  categories: [HideSpawnMenu]
+  name: fishing tackle loading rack
+  description: An open station rack for storing assembled rods, tackle and prepared bait. Links to the fishing workbench.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Structures/Machines/fishing_tackle_loading_rack.rsi
+    snapCardinals: true
+    layers:
+    - state: rack-empty
+    - state: mounted-rod-overlay
+      map: [ enum.FishingRackVisuals.MountedRod ]
+      visible: false
+    - state: stocked-tray-overlay
+      map: [ enum.FishingRackVisuals.StockedTray ]
+      visible: false
+  - type: Transform
+    anchored: true
+  - type: Anchorable
+    flags: [ Anchorable ]
+  - type: Pullable
+  - type: Construction
+    graph: ArcaneFishingTackleLoadingRack
+    node: rack
+  - type: Penetratable
+    penetrateDamage: 5
+    damagePenalty: .5
+  - type: Damageable
+    damageContainer: StructuralInorganic
+  - type: Injurable
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 175
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+          params:
+            volume: -6
+      - !type:SpawnEntitiesBehavior
+        spawn:
+          SheetSteel1:
+            min: 1
+            max: 1
+      - !type:DoActsBehavior
+        acts: [ Destruction ]
+  - type: Appearance
+  - type: FishingRackDisplay
+  - type: FishingStationRack
+  - type: FishingTackleDepot
+    capacity: 24
+    ownerReadyRecovery: true
+  - type: GenericVisualizer
+    visuals:
+      enum.FishingRackVisuals.MountedRod:
+        enum.FishingRackVisuals.MountedRod:
+          True: { visible: true }
+          False: { visible: false }
+      enum.FishingRackVisuals.StockedTray:
+        enum.FishingRackVisuals.StockedTray:
+          True: { visible: true }
+          False: { visible: false }
+  - type: ContainerContainer
+    containers:
+      fishing-depot-rods: !type:Container
+      fishing-depot-stock: !type:Container
+      fishing-depot-ready: !type:Container
+  - type: DeviceLinkSink
+    ports: [ FishingTackleDepotStock ]
+  - type: GuideHelp
+    guides: [ ArcaneFishingLoadingRack ]
+  - type: ActivatableUI
+    key: enum.FishingRackUiKey.Key
+    blockSpectators: true
+  - type: UserInterface
+    interfaces:
+      enum.FishingRackUiKey.Key:
+        type: FishingRackBoundUserInterface
