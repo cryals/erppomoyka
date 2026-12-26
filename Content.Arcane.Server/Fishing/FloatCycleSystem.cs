@@ -184,6 +184,11 @@ public sealed partial class FloatCycleSystem : EntitySystem
         if (loaner != publicTexas)
             return false;
 
+        // Public Mudwater accepts only its own original basic loaners.
+        var mudwaterLoaner = MetaData(rod.Owner).EntityPrototype?.ID == MudwaterLoanerRuntimeComponent.Prototype;
+        if (mudwaterLoaner != MudwaterLoanerRuntimeComponent.IsPublicWater(profile))
+            return false;
+
         plan = new CastPlan(player, GetMind(actor), from.MapId, grid, profile,
             breakDistance, skill, gear);
         return true;
@@ -239,8 +244,42 @@ public sealed partial class FloatCycleSystem : EntitySystem
              !TryComp<ActorComponent>(actor, out var currentOwner) || !ReferenceEquals(owner, currentOwner)))
             return false;
 
+        // The same interaction callback can also invalidate a Missouri loaner or change its held hand.
+        if (MetaData(rod).EntityPrototype?.ID == MudwaterLoanerRuntimeComponent.Prototype &&
+            (!CanUseMudwaterLoaner(actor, rod) ||
+             !_hands.TryGetActiveItem(actor, out var mudwaterActive) || mudwaterActive != rod ||
+             !TryComp<ActorComponent>(actor, out var mudwaterOwner) || !ReferenceEquals(owner, mudwaterOwner)))
+            return false;
+
         player = owner.PlayerSession;
         return true;
+    }
+
+    private bool CanUseMudwaterLoaner(EntityUid actor, EntityUid rod)
+    {
+        if (TerminatingOrDeleted(actor) || TerminatingOrDeleted(rod) ||
+            EntityManager.IsQueuedForDeletion(actor) || EntityManager.IsQueuedForDeletion(rod) ||
+            !TryComp<ActorComponent>(actor, out var owner) || owner.PlayerSession.AttachedEntity != actor ||
+            owner.PlayerSession.Status is not (SessionStatus.Connected or SessionStatus.InGame) ||
+            MetaData(rod).EntityPrototype?.ID != MudwaterLoanerRuntimeComponent.Prototype ||
+            HasComp<FishingRigComponent>(rod) ||
+            !TryComp<MudwaterLoanerRuntimeComponent>(rod, out var issued) ||
+            !TryComp<AvatarConnectionComponent>(actor, out var connection) ||
+            connection.Disconnecting || connection.Server != issued.Server ||
+            TerminatingOrDeleted(issued.Server) || TerminatingOrDeleted(issued.Map) || TerminatingOrDeleted(issued.Grid) ||
+            EntityManager.IsQueuedForDeletion(issued.Server) || EntityManager.IsQueuedForDeletion(issued.Map) ||
+            EntityManager.IsQueuedForDeletion(issued.Grid) ||
+            !TryComp<QuantumServerComponent>(issued.Server, out var run) ||
+            run.State != BitrunningServerState.Running ||
+            run.CurrentDomain != MudwaterLoanerRuntimeComponent.Domain ||
+            run.DomainMapUid != issued.Map || run.DomainGridUid != issued.Grid ||
+            !run.ActiveConnections.Contains(actor))
+            return false;
+
+        var actorTransform = Transform(actor);
+        var rodTransform = Transform(rod);
+        return actorTransform.MapUid == issued.Map && actorTransform.GridUid == issued.Grid &&
+               rodTransform.MapUid == issued.Map && rodTransform.GridUid == issued.Grid;
     }
 
     private EntityUid? GetMind(EntityUid actor)

@@ -248,6 +248,15 @@ public sealed partial class QuantumServerSystem : EntitySystem
             return false;
         }
 
+        // The separate, explicitly registered Mudwater route may issue exactly its two original rods.
+        if (domainId == MudwaterLoanerRuntimeComponent.Domain &&
+            (domain.MapPath.CanonPath != MudwaterLoanerRuntimeComponent.MapPath ||
+             !TryIssueMudwaterLoaners(serverUid, mapEntity, grid.Value.Owner)))
+        {
+            _map.DeleteMap(mapId);
+            return false;
+        }
+
         var objectiveType = PickObjectiveType(domain);
 
         server.DomainMapUid = mapEntity;
@@ -336,6 +345,43 @@ public sealed partial class QuantumServerSystem : EntitySystem
         }
 
         return basic == 6 && fitted == 1;
+    }
+
+    private bool TryIssueMudwaterLoaners(EntityUid server, EntityUid map, EntityUid grid)
+    {
+        var originals = new List<EntityUid>();
+        var expected = new[] { new Vector2(3.6f, 25.55f), new Vector2(4.52f, 25.53f) };
+        var occupied = new HashSet<int>();
+        var loaners = AllEntityQuery<FishingRodComponent, TransformComponent, MetaDataComponent>();
+        while (loaners.MoveNext(out var uid, out var rod, out var xform, out var metadata))
+        {
+            if (xform.MapUid != map || metadata.EntityPrototype?.ID != MudwaterLoanerRuntimeComponent.Prototype)
+                continue;
+            if (xform.GridUid != grid || xform.ParentUid != grid || !rod.ExternalCycle ||
+                TerminatingOrDeleted(uid) || EntityManager.IsQueuedForDeletion(uid) ||
+                HasComp<MudwaterLoanerRuntimeComponent>(uid))
+                return false;
+
+            var position = xform.Coordinates.Position;
+            var index = Array.FindIndex(expected, anchor => Vector2.DistanceSquared(anchor, position) < 0.000001f);
+            if (index < 0 || !occupied.Add(index))
+                return false;
+
+            originals.Add(uid);
+        }
+
+        if (originals.Count != expected.Length)
+            return false;
+
+        foreach (var uid in originals)
+        {
+            var issued = EnsureComp<MudwaterLoanerRuntimeComponent>(uid);
+            issued.Server = server;
+            issued.Map = map;
+            issued.Grid = grid;
+        }
+
+        return true;
     }
 
     private void InitializeFishingMap(EntityUid mapUid, MapId mapId, BitrunningFishingLighting lighting)

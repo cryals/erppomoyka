@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+- type: entity
+  parent: FishingRod
+  id: ArcaneMudwaterLoanerRod
+  name: Mudwater loaner fishing rod
+  description: A basic loaner for Mudwater River. Strike with Activate item in hand when the fish enters the moving sector; reel and release with the mouse wheel.
+  components:
+  - type: FishingRod
+    externalCycle: true
+  - type: GuideHelp
+    guides:
+    - ArcaneFishingBitrun

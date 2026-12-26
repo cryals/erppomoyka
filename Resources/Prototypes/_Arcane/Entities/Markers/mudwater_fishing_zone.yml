@@ -8,6 +8,7 @@
   - type: FishingWaterProfile
     region: fishing-water-region-mudwater
     sector: fishing-water-sector-mudwater-summer-bend
+    externalCycle: true
     rimColor: '#71A8C7'
   - type: FishingSpot
     fishList: !type:NestedSelector
@@ -36,6 +37,7 @@
   - type: FishingWaterProfile
     region: fishing-water-region-mudwater
     sector: fishing-water-sector-mudwater-pike-shoal
+    externalCycle: true
     rimColor: '#71A8C7'
   - type: FishingSpot
     fishList: !type:NestedSelector

@@ -150,7 +150,9 @@ public sealed class MudwaterFishBalanceCandidateTest : InteractionTest
                 Assert.That(water.TryComp<FishingWaterProfileComponent>(out var profile, SEntMan.ComponentFactory), Is.True);
                 Assert.That(profile!.Region.Id, Is.EqualTo("fishing-water-region-mudwater"));
                 Assert.That(profile.Sector.Id, Is.EqualTo(stage.Sector));
-                Assert.That(profile.ExternalCycle, Is.False);
+                // Modern capability on the two staged waters is not domain access:
+                // the production catalogue must still contain no Mudwater route.
+                Assert.That(profile.ExternalCycle, Is.EqualTo(stage.Fish.Length > 0));
                 Assert.That(spot!.ZoneWater, Is.EqualTo(stage.Fish.Length > 0));
                 var selector = spot.FishList as NestedSelector;
                 Assert.That(selector, Is.Not.Null);

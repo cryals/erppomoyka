@@ -91,6 +91,10 @@ public sealed partial class FishingZoneSystem : EntitySystem
         if (!TryGetZone(lure.Owner, out var zone))
             return;
 
+        // Mudwater's explicit loaner pilot may not be bypassed through legacy settlement.
+        if (MudwaterLoanerRuntimeComponent.IsPublicWater(MetaData(zone.Owner).EntityPrototype?.ID))
+            return;
+
         if (_environment.TryGetConditions(Transform(lure).MapID, out var conditions))
             _fishing.TryStartZoneFishing(lure, zone.Comp, (float) conditions.BiteMultiplier, conditions.LinePressure);
         else
