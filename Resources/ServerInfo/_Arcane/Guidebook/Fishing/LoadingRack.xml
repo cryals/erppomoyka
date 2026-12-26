@@ -3,9 +3,15 @@
 
 <GuideEntityEmbed Entity="ArcaneFishingTackleLoadingRack" Caption="Fishing tackle loading rack"/>
 
+## Construct the station devices
+
+Print the fishing tackle bench machine board in a Service TechFab or circuit imprinter connected to a station research server. The starting Cafeteria Equipment technology unlocks it. The board costs 1 steel sheet and 5 glass sheets (100 Steel, 500 Glass). Build an ordinary machine frame, add its wiring, insert the board, 1 matter bin and 1 servo, and finish with a screwdriver while the frame is unanchored. Anchor and power the completed bench.
+
+Build the fishing tackle loading rack from 2 steel sheets in the construction menu.
+
 ## Store and retrieve equipment
 
-The tackle loading rack holds the actual rods, components and prepared bait. Use a held fishing item on the anchored rack to store it. Ordinary food and raw sheet materials do not belong in this stock.
+The tackle loading rack holds modular fishing rigs, rod blanks and tackle, and explicitly supported prepared bait or ingredients. Use an accepted item in hand on the anchored rack to store it. Classic fishing rods, Lone Star loaners, ordinary food and raw materials do not belong in this stock.
 
 Interact with the rack to open its physical inventory. Search or filter by item type; enable the available-only filter to hide items reserved for an assembly. Select an item to inspect it. Choose [bold]Take in hand[/bold], or drag the item from the list to the hand panel. Keep a hand free. To deposit the item in the active hand, use [bold]Store held item[/bold] or drag that item from the hand panel to the list.
 
@@ -15,11 +21,13 @@ Tab and Shift+Tab move keyboard focus; Enter activates a focused action. If stoc
 
 The tackle rack and the material silo are separate devices. On the same station grid, use a multitool to connect the workbench's Fishing depot request port to one rack's Fishing depot stock port. An additional rack link is ambiguous.
 
-In the material silo window, use the Machines list to connect the workbench to the native material supply independently. This link is for raw materials, not rods or tackle. Keep the workbench powered.
+The bench can take raw materials directly. If using a material silo, separately connect the bench through the silo window's Machines list. This link is for raw materials, not rods or tackle. Keep the bench anchored, powered and its maintenance panel closed.
 
 ## Assemble or change a rod
 
-Put the rod and candidate components in the linked rack. At the workbench, open Rod assembly. Select the rod, select an attachment, and inspect its installed part and available replacements. Use the compatibility filter and reference characteristics to compare parts. Add a replacement to the draft; the actual items have not moved yet.
+The starting Fishing Equipment technology unlocks six starter designs in the bench or Service TechFab: modular fishing rig (100 Steel, 100 Plastic); ash rod blank (200 Wood, 100 Steel); open spinning reel (100 Steel, 100 Plastic); monofilament line (100 Plastic); barbed single hook (100 Steel); pear float (100 Plastic). The rig is the empty chassis. The five parts occupy Blank, Reel, Line, Hook or lure, and Float respectively; Accessory is optional for this set.
+
+Put the rig and parts in the linked rack. Right-click the workbench and choose [bold]Assemble fishing rod[/bold], or open Rod assembly from the bench window. Select the rig, select an attachment, and inspect its installed part and available replacements. Use the compatibility filter and reference characteristics to compare parts. Add a replacement to the draft; the actual items have not moved yet.
 
 Use [bold]Assemble and dispense[/bold] to complete the valid assembly, then [bold]Collect rig[/bold] with a free hand. The completed rod is the original physical rod, not a separate copy. A cancelled draft releases its reservations.
 
@@ -29,5 +37,5 @@ Use the Recipes tab to inspect actual unlocked fabrication designs and required 
 
 The workbench's completed output is not public inventory in the rack. Only its authorised owner can collect it. If the original link is unavailable, interact with the original rack and use the Collect the assembled rod interaction. Do not start a second assembly instead. If the output is occupied and collection is unavailable, report the blockage.
 
-The rack is a station stock device, not a route to export virtual-domain equipment.
+The rack is a station stock device, not a route to export virtual-domain equipment. To fish in the current Lone Star domain, use its existing basic loaner; assembling a station rig does not enable that rig in the domain.
 </Document>
