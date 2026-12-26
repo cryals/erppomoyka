@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+- type: entity
+  parent: ClothingBeltStorageWaistbag
+  id: ArcaneFishingBaitBeltBag
+  categories: [DoNotMap]
+  name: fishing bait pouch
+  description: A small waist pouch for prepared fishing bait portions.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Clothing/Belt/bait_pouch_stock_navy_c.rsi
+  - type: Clothing
+    sprite: _Arcane/Clothing/Belt/bait_pouch_stock_navy_c.rsi
+    slots: [belt]
+  - type: Storage
+    maxItemSize: Tiny
+    grid:
+    - 0,0,1,0
+    whitelist:
+      tags:
+      - ArcaneFishingBaitPortion
+  - type: FishingStationBaitPouch
+  - type: PhysicalComposition
+    materialComposition:
+      Cloth: 25
+      Durathread: 25

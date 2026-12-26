@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+- type: latheRecipe
+  id: ArcaneFishingBaitBeltBag
+  result: ArcaneFishingBaitBeltBag
+  description: lathe-recipe-arcane-fishing-bait-pouch-description
+  categories:
+  - Service
+  completetime: 2
+  applyMaterialDiscount: false
+  materials:
+    Cloth: 100
+    Durathread: 50
+
+- type: latheRecipePack
+  id: ArcaneFishingPouchUniformPrinter
+  recipes:
+  - ArcaneFishingBaitBeltBag
