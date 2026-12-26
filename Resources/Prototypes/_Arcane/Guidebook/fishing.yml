@@ -14,3 +14,10 @@
   id: ArcaneFishingLoneStarBanks
   name: guide-entry-arcane-fishing-lone-star-banks
   text: /ServerInfo/_Arcane/Guidebook/Fishing/LoneStarBanks.xml
+  children:
+  - ArcaneFishingCardWhiteCrappie
+
+- type: guideEntry
+  id: ArcaneFishingCardWhiteCrappie
+  name: guide-entry-arcane-fishing-card-white-crappie
+  text: /ServerInfo/_Arcane/Guidebook/Fishing/Species/white_crappie.xml
