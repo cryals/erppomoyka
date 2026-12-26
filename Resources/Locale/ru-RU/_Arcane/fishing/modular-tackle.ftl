@@ -28,6 +28,9 @@ ent-ArcaneFishingBodyBluespace = блюспейс-бланк
 ent-ArcaneFishingTackleReelOpenSpin = безынерционная катушка
     .desc = Безынерционная катушка с открытой шпулей для поплавочной, донной и спиннинговой оснастки.
 
+ent-ArcaneFishingTackleReelFineSpin = точная безынерционная катушка
+    .desc = Компактная катушка с открытой шпулей для продвинутых поплавочных и спиннинговых оснасток.
+
 ent-ArcaneFishingTackleReelLowCast = мультипликатор
     .desc = Компактный мультипликатор для донной и спиннинговой оснастки.
 

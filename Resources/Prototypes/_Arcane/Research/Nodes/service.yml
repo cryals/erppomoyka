@@ -273,6 +273,7 @@
   recipeUnlocks:
   - ArcaneFishingBodyFloatTele
   - ArcaneFishingTackleFloatPencil
+  - ArcaneFishingTackleReelFineSpin
   position: 11,-3
 
 - type: technology

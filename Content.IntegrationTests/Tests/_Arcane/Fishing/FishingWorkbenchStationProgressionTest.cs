@@ -78,7 +78,7 @@ public sealed class FishingWorkbenchStationProgressionTest : GameTest
                 var lathe = Server.System<LatheSystem>();
                 Assert.That(lathe.GetAvailableRecipes(bench, SComp<LatheComponent>(bench)), Is.Empty);
                 Assert.That(lathe.GetAvailableRecipes(bench, SComp<LatheComponent>(bench), getUnavailable: true)
-                    .Select(x => x.Id), Is.EquivalentTo(Starter.Append("ArcaneFishingBodyFloatTele").Append("ArcaneFishingTackleFloatPencil")));
+                    .Select(x => x.Id), Is.EquivalentTo(Starter.Append("ArcaneFishingBodyFloatTele").Append("ArcaneFishingTackleFloatPencil").Append("ArcaneFishingTackleReelFineSpin")));
                 Assert.That(Server.System<ResearchSystem>().TryGetClientServer(bench, out _, out _), Is.False);
                 Assert.That(Server.System<FishingWorkbenchSystem>().GetInstalledTier(bench), Is.GreaterThanOrEqualTo(1));
                 server = SSpawnAtPosition("ResearchAndDevelopmentServer", At(3, 0));
@@ -110,6 +110,8 @@ public sealed class FishingWorkbenchStationProgressionTest : GameTest
                 Assert.That(available.Select(x => x.Id), Does.Not.Contain("ArcaneFishingBodyFloatTele"));
                 Assert.That(available.Select(x => x.Id), Does.Not.Contain("ArcaneFishingTackleFloatPencil"));
                 Assert.That(techFab.Select(x => x.Id), Does.Not.Contain("ArcaneFishingTackleFloatPencil"));
+                Assert.That(available.Select(x => x.Id), Does.Not.Contain("ArcaneFishingTackleReelFineSpin"));
+                Assert.That(techFab.Select(x => x.Id), Does.Not.Contain("ArcaneFishingTackleReelFineSpin"));
                 Assert.That(available.Select(x => x.Id), Does.Not.Contain("ArcaneFishingTackleReelLowCast"));
 
                 Insert(silo, "SheetSteel1", 2);

@@ -193,6 +193,24 @@
 
 - type: entity
   parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleReelFineSpin
+  name: fine spinning reel
+  description: A compact open-spool reel for advanced float and spinning rigs.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/finespin.rsi
+    layers:
+    - state: part_reel_fine_spin
+  - type: FishingTackle
+    slot: Reel
+    techniques: [ Float, Spin ]
+    minimumBodyGrade: 2
+    wikiReelModel: CallistoXs1000
+    mountedSprite: _Arcane/Objects/Specific/Fishing/finespin.rsi
+    mountedState: attach_reel_fine_spin
+
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
   id: ArcaneFishingTackleReelLowCast
   name: low-profile casting reel
   description: A compact baitcaster for bottom and spinning tackle.

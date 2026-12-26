@@ -34,18 +34,20 @@ using Robust.Shared.Player;
 namespace Content.Arcane.Server.Fishing.Preparation;
 
 /// <summary>
-/// An opt-in, server-authoritative conversion of one complete station dough slice
+/// An opt-in, server-authoritative conversion of one complete, explicitly supported station food slice
 /// into a distinct physical bait UID. It does not activate fishing encounters,
 /// grant admission receipts, or change the existing bait-slot approval policy.
 /// </summary>
 public sealed partial class FishingBaitPreparationSystem : EntitySystem
 {
-    private static readonly EntProtoId DoughSlice = "FoodDoughSlice";
-    private static readonly EntProtoId DoughBait = "ArcaneFishingBaitDough";
+    // Exactly two existing station food prototypes, keyed by their direct source food solutions.
+    // These are pre-existing SS14 Nutriment quantities, not Fishing Planet balance numbers.
+    private static readonly BaitRecipe DoughRecipe = new("FoodDoughSlice", "ArcaneFishingBaitDough",
+        FixedPoint2.New(7.5f), "fishing-bait-prepare-dough", "fishing-bait-prepare-refused", "fishing-bait-prepare-complete");
+    private static readonly BaitRecipe BreadRecipe = new("FoodBreadPlainSlice", "ArcaneFishingBaitBread",
+        FixedPoint2.New(10), "fishing-bait-prepare-bread", "fishing-bait-prepare-bread-refused", "fishing-bait-prepare-bread-complete");
     private static readonly EntProtoId Workbench = "ArcaneFishingWorkbench";
     private static readonly ProtoId<TagPrototype> BaitTag = "ArcaneFishingBaitPortion";
-    // Existing FoodDoughSliceBase recipe, not a Fishing Planet weight or a new balance number.
-    private static readonly FixedPoint2 FullSliceNutriment = FixedPoint2.New(7.5f);
     private static readonly ReagentId Nutriment = new("Nutriment", null);
 
     [Dependency] private ActionBlockerSystem _actions = default!;
@@ -87,7 +89,7 @@ public sealed partial class FishingBaitPreparationSystem : EntitySystem
         var user = args.User;
         args.Verbs.Add(new AlternativeVerb
         {
-            Text = Loc.GetString("fishing-bait-prepare-dough"),
+            Text = Loc.GetString(offered.Recipe.Verb),
             // Native ExecuteVerbEvent rebuilds the verb set. CompareTo includes IconEntity,
             // so the actual held slice UID participates in matching the original UI offer.
             IconEntity = GetNetEntity(slice),
@@ -98,7 +100,7 @@ public sealed partial class FishingBaitPreparationSystem : EntitySystem
                     ReferenceEquals(currentActor.PlayerSession, offered.Session) &&
                     currentActor.PlayerSession.AttachedEntity == user)
                 {
-                    _popup.PopupEntity(Loc.GetString("fishing-bait-prepare-refused"), user, user);
+                    _popup.PopupEntity(Loc.GetString(offered.Recipe.Refused), user, user);
                 }
             },
         });
@@ -122,7 +124,7 @@ public sealed partial class FishingBaitPreparationSystem : EntitySystem
         try
         {
             if (!TryCapture(bench, user, slice, out scope) || !SameOfferedActorAndHand(offered, scope) ||
-                !_prototypes.TryIndex(DoughBait, out EntityPrototype? prototype) ||
+                !_prototypes.TryIndex(scope.Recipe.Output, out EntityPrototype? prototype) ||
                 prototype.Abstract)
             {
                 return false;
@@ -130,11 +132,11 @@ public sealed partial class FishingBaitPreparationSystem : EntitySystem
 
             // Prepare exactly one inaccessible UID before modifying the original slice.
             // Every failure path deletes this staging object; no nullspace claim persists.
-            staged = Spawn(DoughBait, MapCoordinates.Nullspace);
-            if (!IsStagedPortion(staged.Value) ||
+            staged = Spawn(scope.Recipe.Output, MapCoordinates.Nullspace);
+            if (!IsStagedPortion(staged.Value, scope.Recipe) ||
                 !TryCapture(bench, user, slice, out var current) ||
                 current != scope || !ReferenceEquals(current.Session, scope.Session) ||
-                !IsStagedPortion(staged.Value))
+                !IsStagedPortion(staged.Value, scope.Recipe))
             {
                 return false;
             }
@@ -149,7 +151,7 @@ public sealed partial class FishingBaitPreparationSystem : EntitySystem
             // Place the *same* staged UID at the original user's station tile, even if an
             // input-removal callback changes power or hand selection after the paid conversion.
             // No admission receipt, source marker, or chemical state is copied to the output.
-            if (IsStagedPortion(staged.Value) && ReleaseSiteStillExists(scope))
+            if (IsStagedPortion(staged.Value, scope.Recipe) && ReleaseSiteStillExists(scope))
                 _transform.SetCoordinates(staged.Value, scope.OutputCoordinates);
 
             // If a server callback already released this exact paid entity on the original
@@ -161,7 +163,7 @@ public sealed partial class FishingBaitPreparationSystem : EntitySystem
             if (Alive(user) && TryComp<ActorComponent>(user, out var actor) &&
                 ReferenceEquals(actor.PlayerSession, scope.Session) && actor.PlayerSession.AttachedEntity == user)
             {
-                _popup.PopupEntity(Loc.GetString("fishing-bait-prepare-complete"), user, user);
+                _popup.PopupEntity(Loc.GetString(scope.Recipe.Complete), user, user);
             }
 
             return true;
@@ -191,7 +193,7 @@ public sealed partial class FishingBaitPreparationSystem : EntitySystem
     private static bool SameOfferedActorAndHand(in Preparation offered, in Preparation current)
         => ReferenceEquals(offered.Session, current.Session) && offered.Mind == current.Mind &&
            offered.Hand == current.Hand && offered.Station == current.Station &&
-           offered.Grid == current.Grid && offered.Map == current.Map;
+           offered.Grid == current.Grid && offered.Map == current.Map && offered.Recipe == current.Recipe;
 
     private bool TryCapture(EntityUid bench, EntityUid user, EntityUid slice, out Preparation scope)
     {
@@ -212,7 +214,7 @@ public sealed partial class FishingBaitPreparationSystem : EntitySystem
 
         // Direct solution re-check after access events. No foreign solution entities,
         // diluted/partially eaten slices or additional reagents can be silently consumed.
-        return IsFullCleanSlice(slice);
+        return IsFullCleanSlice(slice, scope.Recipe);
     }
 
     private bool TryCapturePhysical(EntityUid bench, EntityUid user, EntityUid slice, out Preparation scope)
@@ -240,7 +242,7 @@ public sealed partial class FishingBaitPreparationSystem : EntitySystem
             _containers.TryGetContainingContainer(user, out _) ||
             _containers.TryGetContainingContainer(bench, out _) ||
             !_containers.TryGetContainingContainer(slice, out var held) || held.Owner != user ||
-            !IsFullCleanSlice(slice))
+            !TrySelectRecipe(slice, out var recipe))
         {
             return false;
         }
@@ -270,22 +272,39 @@ public sealed partial class FishingBaitPreparationSystem : EntitySystem
 
         // Require the real registered station's main grid, not a coincident map or tracked tag.
         // This is location at conversion time, not an invented immutable food-origin receipt.
-        scope = new Preparation(actor.PlayerSession, mindId, hand, station, grid, map, userXform.Coordinates);
+        scope = new Preparation(actor.PlayerSession, mindId, hand, station, grid, map, userXform.Coordinates, recipe);
         return true;
     }
 
-    private bool IsFullCleanSlice(EntityUid input)
+    private bool TrySelectRecipe(EntityUid input, out BaitRecipe recipe)
+    {
+        recipe = default;
+        if (!Alive(input))
+            return false;
+
+        var prototype = MetaData(input).EntityPrototype?.ID;
+        if (prototype == DoughRecipe.Input.Id)
+            recipe = DoughRecipe;
+        else if (prototype == BreadRecipe.Input.Id)
+            recipe = BreadRecipe;
+        else
+            return false;
+
+        return IsFullCleanSlice(input, recipe);
+    }
+
+    private bool IsFullCleanSlice(EntityUid input, in BaitRecipe recipe)
         => Alive(input) &&
-           MetaData(input).EntityPrototype?.ID == DoughSlice.Id &&
+           MetaData(input).EntityPrototype?.ID == recipe.Input.Id &&
            HasComp<ItemComponent>(input) && !HasComp<StackComponent>(input) &&
            !HasComp<ContainerManagerComponent>(input) &&
            !HasComp<SolutionManagerComponent>(input) &&
            !HasComp<ContainedSolutionComponent>(input) &&
            HasOnlyTransientAudioChildren(input) &&
            TryComp<SolutionComponent>(input, out var chemical) &&
-           chemical.Solution.Volume == FullSliceNutriment &&
+           chemical.Solution.Volume == recipe.Nutriment &&
            chemical.Solution.Contents.Count == 1 &&
-           chemical.Solution.GetReagentQuantity(Nutriment) == FullSliceNutriment;
+           chemical.Solution.GetReagentQuantity(Nutriment) == recipe.Nutriment;
 
     // Native pickup handling spawns an engine Audio child on the held item. A
     // non-looping, timed, non-persistent audio leaf is not nested tackle or food.
@@ -313,12 +332,12 @@ public sealed partial class FishingBaitPreparationSystem : EntitySystem
         return true;
     }
 
-    private bool IsStagedPortion(EntityUid output)
-        => IsBaitPortion(output) && Transform(output).MapID == MapId.Nullspace &&
+    private bool IsStagedPortion(EntityUid output, in BaitRecipe recipe)
+        => IsBaitPortion(output, recipe) && Transform(output).MapID == MapId.Nullspace &&
            !_containers.TryGetContainingContainer(output, out _);
 
-    private bool IsBaitPortion(EntityUid output)
-        => Alive(output) && MetaData(output).EntityPrototype?.ID == DoughBait.Id &&
+    private bool IsBaitPortion(EntityUid output, in BaitRecipe recipe)
+        => Alive(output) && MetaData(output).EntityPrototype?.ID == recipe.Output.Id &&
            HasComp<ItemComponent>(output) && !HasComp<StackComponent>(output) &&
            !HasComp<ContainerManagerComponent>(output) && Transform(output).ChildCount == 0 &&
            !IsDomainMarked(output) && !HasComp<AvatarConnectionComponent>(output) &&
@@ -334,7 +353,7 @@ public sealed partial class FishingBaitPreparationSystem : EntitySystem
            scope.OutputCoordinates.EntityId == scope.Grid;
 
     private bool IsReleasedPortion(EntityUid output, in Preparation scope)
-        => IsBaitPortion(output) && ReleaseSiteStillExists(scope) &&
+        => IsBaitPortion(output, scope.Recipe) && ReleaseSiteStillExists(scope) &&
            Transform(output).GridUid == scope.Grid && Transform(output).MapUid == scope.Map;
 
     private bool IsDomainMarked(EntityUid entity)
@@ -343,6 +362,9 @@ public sealed partial class FishingBaitPreparationSystem : EntitySystem
     private bool Alive(EntityUid entity)
         => !TerminatingOrDeleted(entity) && !EntityManager.IsQueuedForDeletion(entity);
 
+    private readonly record struct BaitRecipe(EntProtoId Input, EntProtoId Output,
+        FixedPoint2 Nutriment, string Verb, string Refused, string Complete);
+
     private readonly record struct Preparation(ICommonSession Session, EntityUid Mind, string Hand,
-        EntityUid Station, EntityUid Grid, EntityUid Map, EntityCoordinates OutputCoordinates);
+        EntityUid Station, EntityUid Grid, EntityUid Map, EntityCoordinates OutputCoordinates, BaitRecipe Recipe);
 }

@@ -197,6 +197,8 @@ internal sealed class FishingDepotBoard : Control
     };
     private Texture? _lowCastPortrait;
     private bool _triedLowCastPortrait;
+    private Texture? _fineSpinPortrait;
+    private bool _triedFineSpinPortrait;
     private readonly Dictionary<FishingRigSlot, Vector2> _positions = new();
     private readonly RichTextLabel _message = new() { MouseFilter = MouseFilterMode.Ignore };
     private FishingRigSlot? _focused;
@@ -314,6 +316,13 @@ internal sealed class FishingDepotBoard : Control
                 portrait.Texture.Size == new Vector2i(128, 128) ? portrait.Texture : null;
             _triedLowCastPortrait = true;
         }
+        if (reel == "ArcaneFishingTackleReelFineSpin" && !_triedFineSpinPortrait)
+        {
+            const string path = "/Textures/_Arcane/Interface/Fishing/GearPreviews/reel/ArcaneFishingTackleReelFineSpin.png";
+            _fineSpinPortrait = _resources.TryGetResource<TextureResource>(path, out var portrait) &&
+                portrait.Texture.Size == new Vector2i(128, 128) ? portrait.Texture : null;
+            _triedFineSpinPortrait = true;
+        }
         _blank = Resource(profile == null ? "empty-placement-ash" : "blank-" + profile);
         _reel = Resource(reel switch
         {
@@ -335,9 +344,14 @@ internal sealed class FishingDepotBoard : Control
             _reel = null;
         // A missing/unusable matching mounted layer falls back to the exact original
         // standalone 128px reel card, not the archived orange side layer.
-        var lowCastPortrait = reel == "ArcaneFishingTackleReelLowCast" && _reel == null
-            ? _lowCastPortrait
-            : null;
+        // FineSpin has real mounted game art, but no aligned 384px workbench layer yet.
+        // Show its actual portrait at the reel callout instead of borrowing another reel.
+        var lowCastPortrait = _reel == null ? reel switch
+        {
+            "ArcaneFishingTackleReelLowCast" => _lowCastPortrait,
+            "ArcaneFishingTackleReelFineSpin" => _fineSpinPortrait,
+            _ => null,
+        } : null;
         _lowCastCalloutPortrait.Texture = lowCastPortrait;
         var showPortrait = lowCastPortrait != null;
         if (_lowCastCalloutPortrait.Visible != showPortrait)

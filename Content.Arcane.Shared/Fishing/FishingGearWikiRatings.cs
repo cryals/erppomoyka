@@ -34,6 +34,7 @@ public static class FishingGearWikiRatings
     {
         "ArcaneFishingTackleReelOpenSpin" => FishingWikiReelModel.MiniSpin800,
         "ArcaneFishingTackleReelLowCast" => FishingWikiReelModel.LowDex1000S,
+        "ArcaneFishingTackleReelFineSpin" => FishingWikiReelModel.CallistoXs1000,
         _ => null,
     };
 

@@ -84,3 +84,16 @@
   applyMaterialDiscount: false
   materials:
     Plastic: 100
+
+# SS14 station economy adaptation, same materials and duration as OpenSpin.
+# FishingEquipAdv is the research gate; wiki model ratings do not set prices.
+- type: latheRecipe
+  id: ArcaneFishingTackleReelFineSpin
+  result: ArcaneFishingTackleReelFineSpin
+  categories:
+  - Service
+  completetime: 4
+  applyMaterialDiscount: false
+  materials:
+    Steel: 100
+    Plastic: 100

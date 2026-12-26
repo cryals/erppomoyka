@@ -23,6 +23,8 @@ using Content.Arcane.Server.Fishing.Workbench;
 using Content.Arcane.Shared.Bitrunning.Components;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server.Power.Components;
+using Content.Server.Kitchen.Components;
+using Content.Shared.Kitchen.Components;
 using Content.Server.Station.Systems;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.FixedPoint;
@@ -46,6 +48,8 @@ public sealed class FishingBaitPreparationTest : InteractionTest
 
     private const string VerbKey = "fishing-bait-prepare-dough";
     private const string Bait = "ArcaneFishingBaitDough";
+    private const string BreadBait = "ArcaneFishingBaitBread";
+    private const string BreadVerbKey = "fishing-bait-prepare-bread";
     private EntityUid _bench;
     private EntityUid _station;
     private EntityUid _rack;
@@ -137,6 +141,7 @@ public sealed class FishingBaitPreparationTest : InteractionTest
             Assert.That(hands.TryPickup(SPlayer, ingredient), Is.True);
             var beforeBait = BaitUids();
             AssertEligibleSlice(ingredient);
+            Assert.That(GetVerb(BreadVerbKey), Is.Null, "A real dough slice cannot be prepared as bread bait.");
             var prepare = GetVerb();
             Assert.That(prepare, Is.Not.Null);
             verbs.ExecuteVerb(prepare!, SPlayer, _bench);
@@ -182,8 +187,9 @@ public sealed class FishingBaitPreparationTest : InteractionTest
             Assert.That(hands.TryPickup(SPlayer, dirty), Is.True);
             Assert.That(GetVerb(), Is.Null);
             Assert.That(hands.TryDrop(SPlayer, dirty), Is.True);
-            var ordinaryFood = Hold("FoodBreadPlainSlice");
+            var ordinaryFood = Hold("FoodBreadBun");
             Assert.That(GetVerb(), Is.Null);
+            Assert.That(GetVerb(BreadVerbKey), Is.Null);
             Assert.That(SEntMan.Deleted(ordinaryFood), Is.False);
             Assert.That(SEntMan.Deleted(partial) || SEntMan.Deleted(dirty), Is.False);
             Assert.That(BaitUids().Except(beforeBait), Is.EquivalentTo(new[] { result }));
@@ -202,6 +208,231 @@ public sealed class FishingBaitPreparationTest : InteractionTest
                 result.Add(uid);
         }
         return result;
+    }
+
+    [Test]
+    public async Task ProductionStationBakesPlainBreadSlicesAndPreparesExactlyOneBreadBait()
+    {
+        await SetupStation();
+        var solutions = SEntMan.System<SharedSolutionContainerSystem>();
+        var hands = SEntMan.System<SharedHandsSystem>();
+        var interaction = SEntMan.System<SharedInteractionSystem>();
+        var verbs = SEntMan.System<SharedVerbSystem>();
+        var depot = SEntMan.System<FishingDepotSystem>();
+        var containers = SEntMan.System<SharedContainerSystem>();
+        EntityUid microwave = default, dough = default, loaf = default, knife = default;
+        NetEntity netMicrowave = default;
+        HashSet<EntityUid> breadBefore = [], slicesBefore = [];
+
+        await Server.WaitAssertion(() =>
+        {
+            // The real microwave is on the same live APC network, adjacent to the actor.
+            var coords = MapData.GridCoords.Offset(new Vector2(-1, -1));
+            SSpawnAtPosition("CableApcExtension", coords);
+            microwave = SSpawnAtPosition("KitchenMicrowave", coords);
+            netMicrowave = SEntMan.GetNetEntity(microwave);
+            Assert.That(interaction.InRangeUnobstructed(SPlayer, microwave), Is.True);
+
+            var point = SComp<TransformComponent>(SPlayer).Coordinates;
+            var flour = SSpawnAtPosition("ReagentContainerFlour", point);
+            var water = SSpawnAtPosition("DrinkWaterBottleFull", point);
+            var mixer = SSpawnAtPosition("LargeBeaker", point);
+            Assert.That(solutions.TryGetSolution(flour, "food", out var flourHolder, out var flourSol), Is.True);
+            Assert.That(solutions.TryGetSolution(water, "drink", out var waterHolder, out var waterSol), Is.True);
+            Assert.That(solutions.TryGetSolution(mixer, "beaker", out var mixerHolder, out var mixerSol), Is.True);
+            Assert.That(flourSol!.Volume, Is.EqualTo((FixedPoint2) 120));
+            Assert.That(waterSol!.Volume, Is.EqualTo((FixedPoint2) 60));
+            Assert.That(mixerSol!.Volume, Is.EqualTo(FixedPoint2.Zero));
+            Assert.That(mixerSol!.AvailableVolume, Is.GreaterThanOrEqualTo((FixedPoint2) 25));
+            var doughBefore = Uids("FoodDough");
+            breadBefore = Uids("FoodBreadPlain");
+            slicesBefore = Uids("FoodBreadPlainSlice");
+
+            // Active Trauma partial CreateDough 15 Flour + 10 Water, with source material debit.
+            var flourTaken = solutions.SplitSolution(flourHolder!.Value, (FixedPoint2) 15);
+            var waterTaken = solutions.SplitSolution(waterHolder!.Value, (FixedPoint2) 10);
+            Assert.That(flourTaken.GetTotalPrototypeQuantity("Flour"), Is.EqualTo((FixedPoint2) 15));
+            Assert.That(waterTaken.GetTotalPrototypeQuantity("Water"), Is.EqualTo((FixedPoint2) 10));
+            Assert.That(solutions.TryAddSolution(mixerHolder!.Value, flourTaken), Is.True);
+            Assert.That(solutions.TryAddSolution(mixerHolder!.Value, waterTaken), Is.True);
+            Assert.That(flourSol!.Volume, Is.EqualTo((FixedPoint2) 105));
+            Assert.That(waterSol!.Volume, Is.EqualTo((FixedPoint2) 50));
+            Assert.That(mixerSol!.Volume, Is.EqualTo(FixedPoint2.Zero));
+            var newDough = Uids("FoodDough").Except(doughBefore).ToArray();
+            Assert.That(newDough, Has.Length.EqualTo(1));
+            dough = newDough[0];
+            Assert.That(solutions.TryGetSolution(dough, "food", out _, out var doughSol), Is.True);
+            Assert.That(doughSol!.Volume, Is.EqualTo((FixedPoint2) 60));
+            Assert.That(doughSol!.GetTotalPrototypeQuantity("Nutriment"), Is.EqualTo((FixedPoint2) 60));
+        });
+
+        var powered = false;
+        for (var i = 0; i < 40 && !powered; i++)
+        {
+            await Pair.RunTicksSync(8);
+            await Server.WaitAssertion(() =>
+            {
+                var receiver = SComp<ApcPowerReceiverComponent>(microwave);
+                Assert.That(receiver.NeedsPower, Is.True);
+                powered = receiver.Powered;
+            });
+        }
+        Assert.That(powered, Is.True, "Actual charged APC powers the native kitchen microwave.");
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(hands.TryPickup(SPlayer, dough), Is.True);
+            interaction.UserInteraction(SPlayer, SComp<TransformComponent>(microwave).Coordinates, microwave);
+            var cooking = SComp<MicrowaveComponent>(microwave);
+            Assert.That(cooking.Storage.ContainedEntities, Is.EquivalentTo(new[] { dough }));
+            Assert.That(hands.IsHolding(SPlayer, dough), Is.False);
+        });
+        Target = netMicrowave;
+        await Activate(netMicrowave);
+        Assert.That(IsUiOpen(MicrowaveUiKey.Key));
+        // Real UI message preset 2 is 10 seconds (5 seconds per preset).
+        await SendBui(MicrowaveUiKey.Key, new MicrowaveSelectCookTimeMessage(2, 10), netMicrowave);
+        await SendBui(MicrowaveUiKey.Key, new MicrowaveStartCookMessage(), netMicrowave);
+        await Server.WaitAssertion(() =>
+        {
+            var active = SComp<ActiveMicrowaveComponent>(microwave);
+            var (recipe, portions) = active.PortionedRecipe;
+            Assert.That(recipe?.ID, Is.EqualTo("RecipeBread"));
+            Assert.That(portions, Is.EqualTo(1));
+            Assert.That(SComp<MicrowaveComponent>(microwave).CurrentCookTimerTime, Is.EqualTo(10u));
+        });
+
+        var baked = false;
+        for (var tick = 0; tick < Pair.SecondsToTicks(18) && !baked; tick += 8)
+        {
+            await Pair.RunTicksSync(8);
+            await Server.WaitAssertion(() => baked = SEntMan.Deleted(dough));
+        }
+        Assert.That(baked, Is.True, "Real timed RecipeBread consumes the original cooked dough.");
+        await CloseBui(MicrowaveUiKey.Key, netMicrowave);
+        await Server.WaitAssertion(() =>
+        {
+            var loaves = Uids("FoodBreadPlain").Except(breadBefore).ToArray();
+            Assert.That(loaves, Has.Length.EqualTo(1));
+            loaf = loaves[0];
+            Assert.That(SComp<MicrowaveComponent>(microwave).Storage.ContainedEntities, Is.Empty);
+            Assert.That(solutions.TryGetSolution(loaf, "food", out _, out var breadSol), Is.True);
+            Assert.That(breadSol!.Volume, Is.EqualTo((FixedPoint2) 80));
+            Assert.That(breadSol!.GetTotalPrototypeQuantity("Nutriment"), Is.EqualTo((FixedPoint2) 80));
+            Assert.That(interaction.InRangeUnobstructed(SPlayer, loaf), Is.True);
+            knife = Hold("KitchenKnife");
+            var cut = verbs.GetLocalVerbs(loaf, SPlayer, typeof(InteractionVerb))
+                .Single(x => x.Text == Loc.GetString("refined-slice-verb-name"));
+            Assert.That(cut.Disabled, Is.False);
+            verbs.ExecuteVerb(cut, SPlayer, loaf);
+        });
+
+        var sliced = false;
+        for (var i = 0; i < Pair.SecondsToTicks(5); i++)
+        {
+            await Pair.RunTicksSync(1);
+            await Server.WaitAssertion(() => sliced = SEntMan.Deleted(loaf));
+            if (sliced)
+                break;
+        }
+        Assert.That(sliced, Is.True, "Native kitchen knife completed actual loaf slicing.");
+
+        await Server.WaitAssertion(() =>
+        {
+            var slices = Uids("FoodBreadPlainSlice").Except(slicesBefore).ToArray();
+            Assert.That(slices, Has.Length.EqualTo(8));
+            Assert.That(slices.Distinct().Count(), Is.EqualTo(8));
+            foreach (var slice in slices)
+            {
+                Assert.That(solutions.TryGetSolution(slice, "food", out var food, out var sol), Is.True);
+                Assert.That(food!.Value.Owner, Is.EqualTo(slice));
+                Assert.That(sol!.Volume, Is.EqualTo((FixedPoint2) 10));
+                Assert.That(sol!.Contents.Count, Is.EqualTo(1));
+                Assert.That(sol!.GetReagentQuantity(new ReagentId("Nutriment", null)), Is.EqualTo((FixedPoint2) 10));
+            }
+
+            Assert.That(hands.TryDrop(SPlayer, knife), Is.True);
+            var ingredient = slices.First(x => interaction.InRangeUnobstructed(SPlayer, x));
+            Assert.That(hands.TryPickup(SPlayer, ingredient), Is.True);
+            AssertEligibleSlice(ingredient, 10f);
+            var before = BaitUids(BreadBait);
+            var doughBaitBefore = BaitUids();
+            Assert.That(GetVerb(), Is.Null, "Plain bread must not use the dough conversion.");
+            var prepare = GetVerb(BreadVerbKey);
+            Assert.That(prepare, Is.Not.Null);
+
+            // Same physical anti-smuggling guard for real bakery bread, not only raw dough.
+            var foreign = SEntMan.SpawnAttachedTo("FoodDoughSlice", new EntityCoordinates(ingredient, Vector2.Zero));
+            Assert.That(SComp<TransformComponent>(foreign).ParentUid, Is.EqualTo(ingredient));
+            Assert.That(GetVerb(BreadVerbKey), Is.Null);
+            Assert.That(GetVerb(), Is.Null);
+            verbs.ExecuteVerb(prepare!, SPlayer, _bench);
+            Assert.That(SEntMan.Deleted(ingredient), Is.False);
+            Assert.That(SEntMan.Deleted(foreign), Is.False);
+            Assert.That(BaitUids(BreadBait), Is.EquivalentTo(before));
+            Assert.That(BaitUids(), Is.EquivalentTo(doughBaitBefore));
+            SEntMan.DeleteEntity(foreign);
+            AssertEligibleSlice(ingredient, 10f);
+            prepare = GetVerb(BreadVerbKey);
+            Assert.That(prepare, Is.Not.Null);
+            verbs.ExecuteVerb(prepare!, SPlayer, _bench);
+            verbs.ExecuteVerb(prepare!, SPlayer, _bench);
+            Assert.That(SEntMan.Deleted(ingredient), Is.True);
+            Assert.That(slices.Where(x => x != ingredient).All(x => !SEntMan.Deleted(x)), Is.True);
+            var added = BaitUids(BreadBait).Except(before).ToArray();
+            Assert.That(added, Has.Length.EqualTo(1));
+            var result = added[0];
+            Assert.That(BaitUids(), Is.EquivalentTo(doughBaitBefore));
+            Assert.That(result, Is.Not.EqualTo(ingredient));
+            Assert.That(SComp<TransformComponent>(result).GridUid, Is.EqualTo(MapData.Grid.Owner));
+            Assert.That(SComp<FishingDepotIngredientComponent>(result).Kind, Is.EqualTo(FishingDepotKind.Bait));
+            Assert.That(SEntMan.HasComponent<BitrunningDomainRuntimeComponent>(result), Is.False);
+            Assert.That(containers.TryGetContainingContainer(result, out _), Is.False);
+            Assert.That(hands.TryPickup(SPlayer, result), Is.True);
+            Assert.That(interaction.InRangeUnobstructed(SPlayer, _rack), Is.True);
+            interaction.UserInteraction(SPlayer, SComp<TransformComponent>(_rack).Coordinates, _rack);
+            Assert.That(hands.IsHolding(SPlayer, result), Is.False);
+            var rows = depot.GetRackStock(SPlayer, _rack);
+            Assert.That(rows.Status, Is.EqualTo(FishingDepotResult.Success));
+            var row = rows.Rows.Single(x => x.Item == result);
+            Assert.That(row.Kind, Is.EqualTo(FishingDepotKind.Bait));
+            Assert.That(row.Count, Is.EqualTo(1));
+            Assert.That(SComp<TransformComponent>(result).ParentUid, Is.EqualTo(_rack));
+            Assert.That(depot.TakeRackStock(SPlayer, _rack, result, rows.Generation), Is.EqualTo(FishingDepotResult.Success));
+            Assert.That(hands.IsHolding(SPlayer, result), Is.True);
+            Assert.That(hands.TryDrop(SPlayer, result), Is.True);
+
+            // Reject other bread variants, ordinary food, a partly eaten slice and a mixed slice.
+            var remaining = slices.Where(x => x != ingredient && interaction.InRangeUnobstructed(SPlayer, x)).ToArray();
+            Assert.That(remaining.Length, Is.GreaterThanOrEqualTo(2));
+            var partial = remaining[0];
+            Assert.That(solutions.TryGetSolution(partial, "food", out var partialHolder, out _), Is.True);
+            Assert.That(solutions.RemoveReagent(partialHolder!.Value, "Nutriment", 1), Is.EqualTo((FixedPoint2) 1));
+            Assert.That(hands.TryPickup(SPlayer, partial), Is.True);
+            Assert.That(GetVerb(BreadVerbKey), Is.Null);
+            Assert.That(GetVerb(), Is.Null);
+            Assert.That(hands.TryDrop(SPlayer, partial), Is.True);
+
+            var dirty = remaining[1];
+            Assert.That(solutions.TryGetSolution(dirty, "food", out var dirtyHolder, out _), Is.True);
+            Assert.That(solutions.TryAddReagent(dirtyHolder!.Value, "Water", 1), Is.True);
+            Assert.That(hands.TryPickup(SPlayer, dirty), Is.True);
+            Assert.That(GetVerb(BreadVerbKey), Is.Null);
+            Assert.That(GetVerb(), Is.Null);
+            Assert.That(hands.TryDrop(SPlayer, dirty), Is.True);
+
+            foreach (var other in new[] { "FoodBreadBun", "FoodBreadCottonSlice", "FoodBreadMoldySlice" })
+            {
+                var actual = Hold(other);
+                Assert.That(GetVerb(BreadVerbKey), Is.Null, other);
+                Assert.That(GetVerb(), Is.Null, other);
+                Assert.That(SEntMan.Deleted(actual), Is.False);
+                Assert.That(hands.TryDrop(SPlayer, actual), Is.True);
+            }
+            Assert.That(SEntMan.Deleted(partial) || SEntMan.Deleted(dirty), Is.False);
+            Assert.That(BaitUids(BreadBait).Except(before), Is.EquivalentTo(new[] { result }));
+            Assert.That(BaitUids(), Is.EquivalentTo(doughBaitBefore));
+        });
     }
 
     [Test]
@@ -427,7 +658,7 @@ public sealed class FishingBaitPreparationTest : InteractionTest
         return item;
     }
 
-    private void AssertEligibleSlice(EntityUid slice)
+    private void AssertEligibleSlice(EntityUid slice, float expectedNutriment = 7.5f)
     {
         var stations = SEntMan.System<ServerStationSystem>();
         var hands = SEntMan.System<SharedHandsSystem>();
@@ -479,9 +710,9 @@ public sealed class FishingBaitPreparationTest : InteractionTest
         Assert.That(SEntMan.HasComponent<SolutionComponent>(slice), Is.True);
         Assert.That(solutions.TryGetSolution(slice, "food", out var owner, out var sol), Is.True);
         Assert.That(owner!.Value.Owner, Is.EqualTo(slice));
-        Assert.That(sol!.Volume, Is.EqualTo(FixedPoint2.New(7.5f)));
+        Assert.That(sol!.Volume, Is.EqualTo(FixedPoint2.New(expectedNutriment)));
         Assert.That(sol.Contents.Count, Is.EqualTo(1));
-        Assert.That(sol.GetReagentQuantity(new ReagentId("Nutriment", null)), Is.EqualTo(FixedPoint2.New(7.5f)));
+        Assert.That(sol.GetReagentQuantity(new ReagentId("Nutriment", null)), Is.EqualTo(FixedPoint2.New(expectedNutriment)));
         Assert.That(u.ParentUid, Is.EqualTo(MapData.Grid.Owner));
         Assert.That(b.ParentUid, Is.EqualTo(MapData.Grid.Owner));
         Assert.That(x.ParentUid, Is.EqualTo(SPlayer));
@@ -505,17 +736,17 @@ public sealed class FishingBaitPreparationTest : InteractionTest
         Assert.That(used, Is.EqualTo(slice));
     }
 
-    private Verb? GetVerb()
+    private Verb? GetVerb(string key = VerbKey)
         => SEntMan.System<SharedVerbSystem>().GetLocalVerbs(_bench, SPlayer, typeof(AlternativeVerb))
-            .SingleOrDefault(v => v.Text == Loc.GetString(VerbKey));
+            .SingleOrDefault(v => v.Text == Loc.GetString(key));
 
-    private HashSet<EntityUid> BaitUids()
+    private HashSet<EntityUid> BaitUids(string prototype = Bait)
     {
         HashSet<EntityUid> result = [];
         var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent>();
         while (query.MoveNext(out var uid, out var metadata))
         {
-            if (metadata.EntityPrototype?.ID == Bait)
+            if (metadata.EntityPrototype?.ID == prototype)
                 result.Add(uid);
         }
 
