@@ -10,6 +10,14 @@ The Fishing list in the quantum console shows peaceful fishing destinations. It 
 - Choose [bold]Mudwater River — Missouri[/bold] for the next destination. Deployment costs [bold]1 §[/bold] from the shared quantum server, not personal Bitrunning points. If the balance is empty, completing the free Lone Star trip is one way to earn server points. See its bank guide; the eastern bank is closed.
 - Once the server is ready, use [bold]Deploy[/bold]. Enter the domain through your avatar using a connected pod.
 
+## Check the fishing forecast
+
+Before deploying, select [bold]Fishing[/bold] in the quantum console, then click the name of the lake or river to open its forecast. Click a time on the graph to inspect it. The forecast shows the in-game local time and weather, sunrise and sunset, six upcoming weather windows, and the next modeled activity peak if one is identified. The selected time has a written activity level, so you do not have to read the graph visually.
+
+For keyboard navigation, follow the console's displayed bindings: choose location with the left/right controls while the forecast is closed; use the open forecast action to expand it. With the forecast open, left/right inspect a time, up/down scroll, and the close forecast action collapses the panel. The on-screen hint reflects your current bindings. Opening a forecast never deploys the domain.
+
+The forecast is available only for disclosed, supported fishing locations. It does not reveal a hidden location or bypass a deployment requirement. The curve shows relative activity, not catch probability; actual weather may differ and a modeled peak does not guarantee a catch.
+
 ## Lone Star Lake
 
 Six basic loaner rods are available around the lake; the cabin also has one fitted loaner fishing rod. All are owned by this domain. Take one and cast into the brushy cove by the wooden dock or the deeper water by the earthen dam. Aim at the water, not the boards of the pier.
@@ -18,7 +26,7 @@ The basic loaners use the basic rig model. The fitted loaner uses its original p
 
 ## Bait for the fitted loaner
 
-The cabin crate has a shared finite stock: six bread bait portions and six dough bait portions. It does not refill during the run. Ordinary food is not the prepared bait.
+The cabin crate has a shared finite stock: six bread bait portions and six dough bait portions. It does not refill during the run. Ordinary food is not the prepared bait. At the start of the run the same crate also contains two fishing caps, two pairs of fishing boots, two water bottles and two slices of ordinary bread: 20 items in total. These are shared domain-owned supplies, not station equipment; they cannot be taken back to the station.
 
 Hold the fitted loaner in one hand and one of these issued bait portions in the other. Right-click the fitted loaner and select [bold]Put bait on hook[/bold]. Keep the rod in your active hand for casting. When not fishing, you can select [bold]Remove bait from hook[/bold] with a free hand.
 
@@ -29,6 +37,8 @@ Recalling the line before a bite keeps the loaded portion. Each valid bite consu
 Catch [bold]five fish in total[/bold] during this domain run. Fish caught by the participating avatars count toward the same objective. Picking up a fish already lying on the ground does not count.
 
 Use the loaner's cast action. Wait for the circular indicator to show a bite, then press [keybind="ActivateItemInHand"/] when the fish enters the moving sector. During the fight, scroll up to reel in and down to release line (or use the fishing control bindings). Keep the tension away from both extremes. When the fish is at the bank, use [keybind="ActivateItemInHand"/] again to land it.
+
+If the mouse wheel is disabled, use the fishing key bindings in Controls: “Fishing: reel in” (default Ctrl+PageUp) and “Fishing: pay out line” (default Ctrl+PageDown). You can change both bindings and the “Use scroll wheel for fishing” option.
 
 On water bodies with an active environment, each location has its own in-game local clock. It keeps advancing during the shift even when nobody is fishing or the domain is closed. Bites are slightly more frequent in the morning than at midday, and slightly less frequent at night. Rain raises activity by 10% at the same local time; wind increases line tension. Neither changes the species in the catch table.
 

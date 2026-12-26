@@ -27,7 +27,7 @@ The bench can take raw materials directly. If using a material silo, separately 
 
 Mix 15 units of flour and 10 units of water in a suitable solution container to make ordinary dough. Slice the dough with a kitchen knife into eight full slices.
 
-Hold one full, clean dough slice in your active hand. Right-click the anchored, powered fishing workbench on the registered station's main grid and select [bold]Prepare dough bait[/bold]. One slice is consumed; one prepared bait portion appears at your feet. Ordinary food, a partly eaten slice or a slice containing other reagents is refused.
+Hold one full, clean dough slice in your active hand. Right-click the anchored, powered fishing workbench on the registered station's main grid, with its maintenance panel closed, and select [bold]Prepare dough bait[/bold]. One slice is consumed; one prepared bait portion appears at your feet. Ordinary food, a partly eaten slice or a slice containing other reagents is refused.
 
 Pick up the portion and use it on the loading rack to store it. This is a physical station item; preparation does not grant a Bitrun admission receipt or enable fishing with a station rig in a virtual domain.
 
@@ -35,7 +35,7 @@ Pick up the portion and use it on the loading rack to store it. This is a physic
 
 Use the ordinary dough recipe above, then cook the dough in a powered kitchen microwave for 10 seconds, with no other ingredients. Cut the plain loaf into eight full slices with a kitchen knife.
 
-Hold one full, clean plain bread slice in your active hand. At the anchored, powered station fishing workbench, right-click and select [bold]Prepare bread bait[/bold]. One slice is consumed; one prepared bread bait portion appears at your feet. Other foods, partly eaten bread or bread containing additional reagents are refused.
+Hold one full, clean plain bread slice in your active hand. At the anchored, powered fishing workbench on the registered station's main grid, with its maintenance panel closed, right-click and select [bold]Prepare bread bait[/bold]. One slice is consumed; one prepared bread bait portion appears at your feet. Other foods, partly eaten bread or bread containing additional reagents are refused.
 
 Pick it up and store it on the linked tackle rack. This station recipe does not grant personal bait admission to Bitrun.
 

@@ -20,6 +20,15 @@ namespace Content.IntegrationTests.Tests._Arcane.Fishing;
 
 public sealed class LoneStarBankGuideTest : GameTest
 {
+    private static void AssertFishingControls(string text, ILocalizationManager loc)
+    {
+        Assert.That(text, Does.Contain("Ctrl+PageUp"));
+        Assert.That(text, Does.Contain("Ctrl+PageDown"));
+        Assert.That(text, Does.Contain(loc.GetString("ui-options-function-fishing-pull")));
+        Assert.That(text, Does.Contain(loc.GetString("ui-options-function-fishing-release")));
+        Assert.That(text, Does.Contain(loc.GetString("ui-options-fishing-mouse-wheel")));
+    }
+
     [Test]
     public async Task SwitchLanguageAndFollowBankPage()
     {
@@ -136,6 +145,28 @@ public sealed class LoneStarBankGuideTest : GameTest
                         ? "шесть порций хлебной наживки и шесть порций наживки из теста"
                         : "six bread bait portions and six dough bait portions"));
                     Assert.That(bitrunText, Does.Contain(bitrunRu ? "он не пополняется" : "does not refill during the run"));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu ? "две пары рыболовных ботинок" : "two pairs of fishing boots"));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu ? "всего 20 предметов" : "20 items in total"));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu ? "выносить его на станцию нельзя" : "they cannot be taken back to the station"));
+                    AssertFishingControls(bitrunText, loc);
+                    Assert.That(bitrunPage.OfType<Label>().Select(label => label.Text),
+                        Does.Contain(bitrunRu ? "Посмотреть прогноз рыбалки" : "Check the fishing forecast"));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu
+                        ? "шесть ближайших погодных интервалов" : "six upcoming weather windows"));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu
+                        ? "текстовая оценка активности" : "written activity level"));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu
+                        ? "текущие назначения клавиш" : "current bindings"));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu
+                        ? "Открытие прогноза не запускает домен" : "Opening a forecast never deploys the domain"));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu
+                        ? "не раскрывает скрытый водоём и не отменяет условия запуска"
+                        : "does not reveal a hidden location or bypass a deployment requirement"));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu
+                        ? "относительную активность, а не вероятность улова"
+                        : "relative activity, not catch probability"));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu
+                        ? "пик по модели не гарантирует улов" : "a modeled peak does not guarantee a catch"));
                     Assert.That(bitrunText, Does.Contain(bitrunRu
                         ? "своё игровое местное время" : "its own in-game local clock"));
                     Assert.That(bitrunText, Does.Contain(bitrunRu
@@ -190,6 +221,8 @@ public sealed class LoneStarBankGuideTest : GameTest
                         Assert.That(mudwaterText, Does.Contain(ru ? "Работают смена дня и ночи, штиль, ветер и дождь" : "The regional day and night, calm, wind and rain are active"));
                         Assert.That(mudwaterText, Does.Contain(ru ? "Состав улова не меняется" : "without changing which species can be caught"));
                         Assert.That(mudwaterText, Does.Not.Contain(ru ? "шесть порций хлебной наживки" : "six bread bait portions"));
+                        Assert.That(mudwaterText, Does.Not.Contain(ru ? "две пары рыболовных ботинок" : "two pairs of fishing boots"));
+                        AssertFishingControls(mudwaterText, loc);
                         using var mudFile = resources.ContentFileReadText(docs.ResolveDocumentPath(prototypes.Index(mudwaterGuideId).Text));
                         var regionalLists = mudFile.ReadToEnd().Split('\n').Select(raw => raw.Trim())
                             .Where(line => line.StartsWith("- [bold]", StringComparison.Ordinal)).ToArray();
@@ -260,6 +293,11 @@ public sealed class LoneStarBankGuideTest : GameTest
                             Does.Contain(ru ? "Приготовить наживку из теста" : "Prepare dough bait"));
                         var rackText = string.Concat(rackPage.OfType<RichTextLabel>().SelectMany(label => label.Nodes)
                             .Where(node => node.IsPlainText).Select(node => node.Value.StringValue));
+                        var prepScope = ru
+                            ? "на основной сетке зарегистрированной станции, с закрытой сервисной панелью"
+                            : "on the registered station's main grid, with its maintenance panel closed";
+                        Assert.That(rackText.Split(prepScope, StringSplitOptions.None).Length - 1, Is.EqualTo(2),
+                            "Both bait recipes require the same registered main grid and closed panel.");
                         Assert.That(rackText, Does.Contain(ru
                             ? "15 единиц муки и 10 единиц воды" : "15 units of flour and 10 units of water"));
                         Assert.That(rackText, Does.Contain(ru
