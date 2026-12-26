@@ -1,0 +1,35 @@
+<Document>
+# Channel catfish
+
+Ictalurus punctatus
+
+Long barbels frame a broad mouth, and its tail is sharply forked.
+
+<GuideEntityEmbed Entity="ArcaneFishChannelCatfish" Caption="In-game sprite" Scale="3" Interactive="false"/>
+
+## Where to fish in Bitrunning
+
+Lone Star Lake, Texas. The water at Earthen Dam only. The mapped basic loaner at this lake needs no separate bait; use the circular fishing indicator.
+
+[textlink="Back to the banks" link="ArcaneFishingLoneStarBanks"]
+
+## In-game values
+
+- Classic rod (old progress bar) only: base resistance coefficient 0.034. A higher coefficient means greater base resistance. Weather can increase resistance. The Lone Star loaner’s circular cycle uses normalized tension rather than this coefficient; it is not the measured modular tackle setup. The coefficient is not a catch probability.
+- Base appraisal value of the whole fish: 200 spesos. This is an item's appraisal, not a Bitrunning payout or permission to export the catch.
+- Successful slicing with a kitchen knife produces 2 items named “raw carp fillet”, the common fish-meat ingredient.
+
+## Fishing Planet field notes
+
+Common in larger streams with a gentle or moderate current.
+
+Typical weight in the source is 4.5–9 kg. The source describes lengths up to 132 cm and weights up to 26 kg.
+
+## Reference tackle in Fishing Planet
+
+Examples of bait in the source game: Pet Food, Leeches. Recommended hook size: #2–#7/0.
+
+Examples of lures: Soft crawfish lures.
+
+These are Fishing Planet references, not active bait filters, size classes, or catch odds in Bitrunning.
+</Document>

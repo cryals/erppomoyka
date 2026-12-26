@@ -1,0 +1,35 @@
+<Document>
+# Bluegill
+
+Lepomis macrochirus
+
+A deep-bodied sunfish with blue cheeks and a dark flap on the gill cover.
+
+<GuideEntityEmbed Entity="ArcaneFishBluegill" Caption="In-game sprite" Scale="3" Interactive="false"/>
+
+## Where to fish in Bitrunning
+
+Lone Star Lake, Texas. Brushy Cove by the wooden dock or the water at Earthen Dam. The mapped basic loaner at this lake needs no separate bait; use the circular fishing indicator.
+
+[textlink="Back to the banks" link="ArcaneFishingLoneStarBanks"]
+
+## In-game values
+
+- Classic rod (old progress bar) only: base resistance coefficient 0.023. A higher coefficient means greater base resistance. Weather can increase resistance. The Lone Star loaner’s circular cycle uses normalized tension rather than this coefficient; it is not the measured modular tackle setup. The coefficient is not a catch probability.
+- Base appraisal value of the whole fish: 110 spesos. This is an item's appraisal, not a Bitrunning payout or permission to export the catch.
+- Successful slicing with a kitchen knife produces 1 item named “raw carp fillet”, the common fish-meat ingredient.
+
+## Fishing Planet field notes
+
+Often shelters among aquatic plants and submerged structures.
+
+Typical length is 10–30 cm and weight is 0.1–0.3 kg. The source also mentions specimens of 1.5 kg.
+
+## Reference tackle in Fishing Planet
+
+Examples of bait in the source game: Dough Balls, Crickets. Recommended hook size: #8–#2/0.
+
+Examples of lures: Nano spoons, nano spinners, soft grubs and tubes.
+
+These are Fishing Planet references, not active bait filters, size classes, or catch odds in Bitrunning.
+</Document>

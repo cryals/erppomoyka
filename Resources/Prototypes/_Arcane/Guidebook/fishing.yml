@@ -16,8 +16,62 @@
   text: /ServerInfo/_Arcane/Guidebook/Fishing/LoneStarBanks.xml
   children:
   - ArcaneFishingCardWhiteCrappie
+  - ArcaneFishingCardBlacktailShiner
+  - ArcaneFishingCardBluegill
+  - ArcaneFishingCardChannelCatfish
+  - ArcaneFishingCardGoldenShiner
+  - ArcaneFishingCardGrassPickerel
+  - ArcaneFishingCardGreenSunfish
+  - ArcaneFishingCardRedearSunfish
+  - ArcaneFishingCardSmallmouthBuffalo
+  - ArcaneFishingCardSpottedBass
 
 - type: guideEntry
   id: ArcaneFishingCardWhiteCrappie
   name: guide-entry-arcane-fishing-card-white-crappie
   text: /ServerInfo/_Arcane/Guidebook/Fishing/Species/white_crappie.xml
+
+- type: guideEntry
+  id: ArcaneFishingCardBlacktailShiner
+  name: guide-entry-arcane-fishing-card-blacktail-shiner
+  text: /ServerInfo/_Arcane/Guidebook/Fishing/Species/blacktail_shiner.xml
+
+- type: guideEntry
+  id: ArcaneFishingCardBluegill
+  name: guide-entry-arcane-fishing-card-bluegill
+  text: /ServerInfo/_Arcane/Guidebook/Fishing/Species/bluegill.xml
+
+- type: guideEntry
+  id: ArcaneFishingCardChannelCatfish
+  name: guide-entry-arcane-fishing-card-channel-catfish
+  text: /ServerInfo/_Arcane/Guidebook/Fishing/Species/channel_catfish.xml
+
+- type: guideEntry
+  id: ArcaneFishingCardGoldenShiner
+  name: guide-entry-arcane-fishing-card-golden-shiner
+  text: /ServerInfo/_Arcane/Guidebook/Fishing/Species/golden_shiner.xml
+
+- type: guideEntry
+  id: ArcaneFishingCardGrassPickerel
+  name: guide-entry-arcane-fishing-card-grass-pickerel
+  text: /ServerInfo/_Arcane/Guidebook/Fishing/Species/grass_pickerel.xml
+
+- type: guideEntry
+  id: ArcaneFishingCardGreenSunfish
+  name: guide-entry-arcane-fishing-card-green-sunfish
+  text: /ServerInfo/_Arcane/Guidebook/Fishing/Species/green_sunfish.xml
+
+- type: guideEntry
+  id: ArcaneFishingCardRedearSunfish
+  name: guide-entry-arcane-fishing-card-redear-sunfish
+  text: /ServerInfo/_Arcane/Guidebook/Fishing/Species/redear_sunfish.xml
+
+- type: guideEntry
+  id: ArcaneFishingCardSmallmouthBuffalo
+  name: guide-entry-arcane-fishing-card-smallmouth-buffalo
+  text: /ServerInfo/_Arcane/Guidebook/Fishing/Species/smallmouth_buffalo.xml
+
+- type: guideEntry
+  id: ArcaneFishingCardSpottedBass
+  name: guide-entry-arcane-fishing-card-spotted-bass
+  text: /ServerInfo/_Arcane/Guidebook/Fishing/Species/spotted_bass.xml

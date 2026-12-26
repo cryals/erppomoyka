@@ -1,0 +1,35 @@
+<Document>
+# Grass pickerel
+
+Esox americanus vermiculatus
+
+A slender olive pike with a flat snout and a dorsal fin set close to the tail.
+
+<GuideEntityEmbed Entity="ArcaneFishGrassPickerel" Caption="In-game sprite" Scale="3" Interactive="false"/>
+
+## Where to fish in Bitrunning
+
+Lone Star Lake, Texas. Brushy Cove by the wooden dock only. The mapped basic loaner at this lake needs no separate bait; use the circular fishing indicator.
+
+[textlink="Back to the banks" link="ArcaneFishingLoneStarBanks"]
+
+## In-game values
+
+- Classic rod (old progress bar) only: base resistance coefficient 0.031. A higher coefficient means greater base resistance. Weather can increase resistance. The Lone Star loaner’s circular cycle uses normalized tension rather than this coefficient; it is not the measured modular tackle setup. The coefficient is not a catch probability.
+- Base appraisal value of the whole fish: 175 spesos. This is an item's appraisal, not a Bitrunning payout or permission to export the catch.
+- Successful slicing with a kitchen knife produces 2 items named “raw carp fillet”, the common fish-meat ingredient.
+
+## Fishing Planet field notes
+
+Favors slow, plant-filled waters; hunts smaller fish.
+
+The source reports a maximum length of 36.7 cm and weight of 0.7 kg. It gives no typical size.
+
+## Reference tackle in Fishing Planet
+
+Examples of bait in the source game: Small Minnows, Large Minnows. Recommended hook size: #1–#2/0.
+
+Examples of lures: Casting spoons, soft shads, poppers, walkers and frogs.
+
+These are Fishing Planet references, not active bait filters, size classes, or catch odds in Bitrunning.
+</Document>

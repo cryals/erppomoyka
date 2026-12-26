@@ -9,10 +9,17 @@
 - Пятнистый басс
 - Травяная щука
 
+[textlink="Золотистый шайнер: справочник" link="ArcaneFishingCardGoldenShiner"]
+[textlink="Пятнистый басс: справочник" link="ArcaneFishingCardSpottedBass"]
+[textlink="Травяная щука: справочник" link="ArcaneFishingCardGrassPickerel"]
+
 ## Только у дамбы
 
 - Канальный сом
 - Малоротый буффало
+
+[textlink="Канальный сом: справочник" link="ArcaneFishingCardChannelCatfish"]
+[textlink="Малоротый буффало: справочник" link="ArcaneFishingCardSmallmouthBuffalo"]
 
 ## У обоих берегов
 
@@ -21,6 +28,11 @@
 - Красноухий солнечник
 - Синежаберный солнечник
 - Чернохвостый шайнер
+
+[textlink="Зелёный солнечник: справочник" link="ArcaneFishingCardGreenSunfish"]
+[textlink="Красноухий солнечник: справочник" link="ArcaneFishingCardRedearSunfish"]
+[textlink="Синежаберный солнечник: справочник" link="ArcaneFishingCardBluegill"]
+[textlink="Чернохвостый шайнер: справочник" link="ArcaneFishingCardBlacktailShiner"]
 
 [textlink="Белый краппи: справочник" link="ArcaneFishingCardWhiteCrappie"]
 </Document>
