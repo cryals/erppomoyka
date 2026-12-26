@@ -20,6 +20,8 @@ using Robust.Client.UserInterface.Controllers;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared;
 using Robust.Shared.Audio;
+using Robust.Shared.Audio.Systems;
+using Robust.Shared.GameObjects;
 using Robust.Shared.Configuration;
 using Robust.Shared.Localization;
 using Robust.Shared.Maths;
@@ -46,6 +48,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
 
     private const double MetersPerTile = 2.0;
 
+    private static readonly SoundPathSpecifier TargetEntrySound = new("/Audio/UserInterface/click.ogg");
     private static readonly SoundPathSpecifier BiteSound = new("/Audio/Effects/pop_high.ogg");
     private static readonly SoundPathSpecifier HighTensionSound = new("/Audio/Machines/twobeep.ogg");
     private static readonly SoundPathSpecifier StrikeSound = new("/Audio/Machines/high_tech_confirm.ogg");
@@ -70,6 +73,9 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     private FloatReelDial _dial = default!;
     private string _phaseKey = "float-fishing-casting";
     private uint? _playedStrikeNonce;
+    private (NetEntity Actor, uint Nonce)? _entryOwner;
+    private bool _wasInside;
+    private byte _entryLegs;
     private FloatCycleViewEvent? _shown;
     private FloatOutcome? _previousOutcome;
     private TimeSpan _outcomeUntil;
@@ -182,6 +188,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         _shown = null;
         _previousOutcome = null;
         _playedStrikeNonce = null;
+        ResetTargetEntry();
         _warnedHigh = false;
     }
 
@@ -206,6 +213,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
 
         _shown = null;
         _playedStrikeNonce = null;
+        ResetTargetEntry();
         _dial.ShowIdle();
         _centerKeycap.Modulate = Color.Transparent;
         _footerKeycap.Modulate = Color.Transparent;
@@ -404,8 +412,11 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             PlayCue(StrikeSound);
         }
 
+        var inside = false;
+        var movingRight = false;
         var strike = view.Phase == FloatPhase.Nibble && acceptedAt == null &&
-            _dial.ShowStrike(_timing.CurTime, view);
+            _dial.ShowStrike(_timing.CurTime, view, out inside, out movingRight);
+        UpdateTargetEntry(view, strike, inside, movingRight);
         var tension = view.Phase is FloatPhase.Strike or FloatPhase.Fight or FloatPhase.Ready;
         var passive = IsPassive(view);
         if (tension && (!passive || HasPassiveLoad(view)))
@@ -422,6 +433,53 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         _strikeCue.Modulate = cue ? Color.White : Color.Transparent;
         _percent.Modulate = tension && !passive && !cue && !useBinding ? Color.White : Color.Transparent;
         _reading.Modulate = tension && !(useBinding && wideBinding) ? Color.White : Color.Transparent;
+    }
+
+    private void ResetTargetEntry()
+    {
+        _entryOwner = null;
+        _wasInside = false;
+        _entryLegs = 0;
+    }
+
+    private void UpdateTargetEntry(FloatCycleViewEvent view, bool valid, bool inside, bool movingRight)
+    {
+        if (view.Phase != FloatPhase.Nibble || _fishing?.StrikeAcceptedAt != null)
+        {
+            ResetTargetEntry();
+            return;
+        }
+
+        var owner = (view.Actor, view.Nonce);
+        if (_entryOwner != owner)
+        {
+            ResetTargetEntry();
+            _entryOwner = owner;
+        }
+
+        if (!valid)
+        {
+            _wasInside = false;
+            return;
+        }
+
+        var entered = inside && !_wasInside;
+        _wasInside = inside;
+        // The shared marker overtakes the moving target once on each leg. Keep
+        // one pulse per leg even if a prediction correction revisits a boundary.
+        var leg = (byte) (movingRight ? 1 : 2);
+        if (!entered || (_entryLegs & leg) != 0)
+            return;
+
+        _entryLegs |= leg;
+        // The interface slider controls only this new UI cue, not other existing
+        // fishing sounds. Muted transitions are consumed, never replayed later.
+        var gain = _configuration.GetCVar(Content.Shared.CCVar.CCVars.InterfaceVolume);
+        if (!float.IsFinite(gain) || gain <= 0f)
+            return;
+
+        _audio?.PlayGlobal(TargetEntrySound, Filter.Local(), false,
+            AudioParams.Default.AddVolume(-8f + SharedAudioSystem.GainToVolume(gain)));
     }
 
     // One concise caption, only while waiting. Weather here is the authoritative

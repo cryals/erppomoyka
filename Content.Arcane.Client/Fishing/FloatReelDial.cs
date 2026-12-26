@@ -101,8 +101,10 @@ internal sealed class FloatReelDial : Control
         _tensionValue = Math.Clamp(percent, 0, 100) / 100f;
     }
 
-    public bool ShowStrike(TimeSpan now, FloatCycleViewEvent view)
+    public bool ShowStrike(TimeSpan now, FloatCycleViewEvent view, out bool inside, out bool movingRight)
     {
+        inside = false;
+        movingRight = false;
         if (now >= view.NibbleEndsAt || view.NibbleEndsAt <= view.NibbleStartedAt ||
             !float.IsFinite(view.StrikeZoneMin) || !float.IsFinite(view.StrikeZoneMax))
         {
@@ -113,7 +115,7 @@ internal sealed class FloatReelDial : Control
         // These are the same two simulation samples used in the authoritative strike check.
         var (zoneMin, zoneMax) = FloatStrikeTiming.SampleZone(now, view.NibbleStartedAt,
             view.StrikeZoneMin, view.StrikeZoneMax);
-        var (position, movingRight) = FloatStrikeTiming.Sample(now, view.NibbleStartedAt, view.NibbleEndsAt);
+        var (position, sampledMovingRight) = FloatStrikeTiming.Sample(now, view.NibbleStartedAt, view.NibbleEndsAt);
         if (!float.IsFinite(zoneMin) || !float.IsFinite(zoneMax) ||
             zoneMin < 0f || zoneMax > 1f || zoneMax <= zoneMin)
         {
@@ -123,10 +125,12 @@ internal sealed class FloatReelDial : Control
 
         _mode = DialMode.Strike;
         _fishPosition = Math.Clamp(position, 0f, 1f);
-        _movingRight = movingRight;
+        _movingRight = sampledMovingRight;
         _neutralContact = view.Presentation == FloatLinePresentation.NeutralContact;
         _zoneMin = zoneMin;
         _zoneMax = zoneMax;
+        inside = FloatStrikeTiming.IsInside(_fishPosition, _zoneMin, _zoneMax);
+        movingRight = _movingRight;
         // Count is derived only from the fixed base width, so translation cannot add/remove a pip.
         _zonePips = Math.Max(2, (int) MathF.Ceiling((view.StrikeZoneMax - view.StrikeZoneMin) * SweepDegrees / 8f) + 1);
         return true;

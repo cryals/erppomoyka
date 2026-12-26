@@ -27,6 +27,8 @@ using Robust.Client.State;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared;
+using Robust.Shared.Audio.Components;
+using Robust.Shared.Input;
 using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
@@ -56,9 +58,16 @@ public sealed class LoneStarLoanerCircularTest : GameTest
     public Task ReadyKeycapUsesCurrentBindingThemeAndNativeKeyInput()
         => RunOriginalLoaner("ArcaneLoneStarCoveFishingWater", 7.5f, 11.5f, 11.5f, true);
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public Task TargetEntryAudioAndReboundKeyboardLandActualPublicFish(bool muteOutbound)
+        => RunOriginalLoaner("ArcaneLoneStarCoveFishingWater", 7.5f, 11.5f, 11.5f, false, muteOutbound);
+
     private async Task RunOriginalLoaner(
-        string expectedWater, float originX, float originY, float aimX, bool verifyReadyKeycap)
+        string expectedWater, float originX, float originY, float aimX, bool verifyReadyKeycap,
+        bool? keyboardCueMuteOutbound = null)
     {
+        var verifyKeyboardCue = keyboardCueMuteOutbound.HasValue;
         await Pair.CreateTestMap();
         var quantum = SEntMan.System<QuantumServerSystem>();
         var cycle = SEntMan.System<FloatCycleSystem>();
@@ -85,6 +94,12 @@ public sealed class LoneStarLoanerCircularTest : GameTest
         KeyBindingRegistration[]? originalUseBindings = null;
         bool originalUseModified = false;
         string? originalTheme = null;
+        Dictionary<BoundKeyFunction, (bool Modified, KeyBindingRegistration[] Bindings)>? originalCueBindings = null;
+        bool originalWheel = false;
+        float originalInterfaceVolume = 0f;
+        const string TargetEntryPath = "/Audio/UserInterface/click.ogg";
+        var cueUids = new HashSet<EntityUid>();
+        var expectedCueCount = keyboardCueMuteOutbound == true ? 1 : 2;
 
         try
         {
@@ -147,7 +162,7 @@ public sealed class LoneStarLoanerCircularTest : GameTest
 
             // Allow the real client attachment and held item to replicate.
             await Pair.RunTicksSync(16);
-            if (verifyReadyKeycap)
+            if (verifyReadyKeycap || verifyKeyboardCue)
             {
                 // Same actual gameplay-state setup as InteractionTest; instantiate real HUD controllers.
                 var state = Client.ResolveDependency<IStateManager>();
@@ -158,6 +173,38 @@ public sealed class LoneStarLoanerCircularTest : GameTest
                 });
                 await Pair.ReallyBeIdle(5);
                 await Client.WaitAssertion(() => Assert.That(state.CurrentState, Is.InstanceOf<GameplayState>()));
+            }
+            if (verifyKeyboardCue)
+            {
+                await Client.WaitAssertion(() =>
+                {
+                    var input = Client.ResolveDependency<IInputManager>();
+                    var ui = Client.ResolveDependency<IUserInterfaceManager>();
+                    var cfg = Client.ResolveDependency<IConfigurationManager>();
+                    Assert.That(input.Enabled, Is.True);
+                    Assert.That(ui.KeyboardFocused, Is.Null);
+                    Assert.That(ui.ControlFocused, Is.Null);
+                    Assert.That(input.AllBindings.Any(b => b.BaseKey is Keyboard.Key.F13 or Keyboard.Key.F14 or Keyboard.Key.F15), Is.False);
+                    var functions = new[] { ContentKeyFunctions.UseItemInHand, ArcaneKeyFunctions.FishingPull, ArcaneKeyFunctions.FishingRelease };
+                    Assert.That(functions.All(f => input.Contexts.ActiveContext.FunctionExistsHierarchy(f)), Is.True);
+                    originalCueBindings = functions.ToDictionary(f => f, f => (Modified: input.IsKeyFunctionModified(f),
+                        Bindings: input.GetKeyBindings(f).Select(SnapshotBinding).ToArray()));
+                    originalWheel = cfg.GetCVar(ArcaneCVars.FishingMouseWheel);
+                    originalInterfaceVolume = cfg.GetCVar(Content.Shared.CCVar.CCVars.InterfaceVolume);
+                    cfg.SetCVar(ArcaneCVars.FishingMouseWheel, false);
+                    cfg.SetCVar(Content.Shared.CCVar.CCVars.InterfaceVolume, keyboardCueMuteOutbound == true ? 0f : 1f);
+                    for (var k = 0; k < functions.Length; k++)
+                    {
+                        foreach (var b in input.GetKeyBindings(functions[k]).ToArray())
+                            input.RemoveBinding(b);
+                        input.RegisterBinding(new KeyBindingRegistration
+                        {
+                            Function = functions[k], BaseKey = new[] { Keyboard.Key.F13, Keyboard.Key.F14, Keyboard.Key.F15 }[k],
+                            Type = KeyBindingType.State,
+                        });
+                    }
+                    Assert.That(CEntMan.EntityQuery<AudioComponent>().Any(a => a.FileName == TargetEntryPath), Is.False);
+                });
             }
             await Server.WaitAssertion(() =>
             {
@@ -170,7 +217,7 @@ public sealed class LoneStarLoanerCircularTest : GameTest
             });
 
             var nibble = false;
-            var poll = Pair.SecondsToTicks(0.25f);
+            var poll = verifyKeyboardCue ? 1 : Pair.SecondsToTicks(0.25f);
             for (var elapsed = 0; elapsed < Pair.SecondsToTicks(45) && !nibble; elapsed += poll)
             {
                 await Pair.RunTicksSync(poll);
@@ -256,6 +303,105 @@ public sealed class LoneStarLoanerCircularTest : GameTest
 
             // Real use-in-hand, not a server shortcut accepting a strike packet.
             var accepted = false;
+            if (verifyKeyboardCue)
+            {
+                FloatCycleSnapshot initial = default;
+                await Server.WaitAssertion(() =>
+                {
+                    initial = cycle.GetState(actor)!.Value;
+                    Assert.That(initial.NibbleEndsAt - initial.NibbleStartedAt, Is.EqualTo(FloatStrikeTiming.NibbleDuration));
+                    var marker = FloatStrikeTiming.Sample(timing.CurTime, initial.NibbleStartedAt, initial.NibbleEndsAt);
+                    var zone = FloatStrikeTiming.SampleZone(timing.CurTime, initial.NibbleStartedAt, initial.StrikeZoneMin, initial.StrikeZoneMax);
+                    Assert.That(marker.MovingRight, Is.True);
+                    Assert.That(marker.Position, Is.LessThan(zone.Min - 0.06f), "An early native press must be well outside the sector.");
+                });
+                await PressNative(Keyboard.Key.F13);
+                await Server.WaitAssertion(() =>
+                {
+                    var current = cycle.GetState(actor)!.Value;
+                    Assert.That(current.Phase, Is.EqualTo(FloatPhase.Nibble));
+                    Assert.That(current.Nonce, Is.EqualTo(nonce));
+                    Assert.That(current.NibbleStartedAt, Is.EqualTo(initial.NibbleStartedAt));
+                    Assert.That(current.NibbleEndsAt, Is.EqualTo(initial.NibbleEndsAt));
+                    Assert.That(current.StrikeZoneMin, Is.EqualTo(initial.StrikeZoneMin));
+                    Assert.That(current.StrikeZoneMax, Is.EqualTo(initial.StrikeZoneMax));
+                });
+
+                var outbound = false;
+                var leftOutbound = false;
+                var returning = false;
+                for (var i = 0; i < Pair.SecondsToTicks(5.55f) && !returning; i++)
+                {
+                    await Client.WaitAssertion(() =>
+                    {
+                        var client = CEntMan.System<FloatCycleClientSystem>();
+                        var view = client.CurrentView!;
+                        Assert.That(view.Nonce, Is.EqualTo(nonce));
+                        Assert.That(view.Phase, Is.EqualTo(FloatPhase.Nibble));
+                        Assert.That(client.StrikeAcceptedAt, Is.Null);
+                        Assert.That(view.NibbleStartedAt, Is.EqualTo(initial.NibbleStartedAt));
+                        Assert.That(view.NibbleEndsAt, Is.EqualTo(initial.NibbleEndsAt));
+                        Assert.That(view.StrikeZoneMin, Is.EqualTo(initial.StrikeZoneMin));
+                        Assert.That(view.StrikeZoneMax, Is.EqualTo(initial.StrikeZoneMax));
+
+                        var t = Client.Timing.CurTime;
+                        var marker = FloatStrikeTiming.Sample(t, view.NibbleStartedAt, view.NibbleEndsAt);
+                        var zone = FloatStrikeTiming.SampleZone(t, view.NibbleStartedAt, view.StrikeZoneMin, view.StrikeZoneMax);
+                        var inside = FloatStrikeTiming.IsInside(marker.Position, zone.Min, zone.Max);
+                        var hud = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<FloatCycleHudController>();
+                        hud.FrameUpdate(new FrameEventArgs(0));
+                        ObserveTargetCues();
+                        var count = cueUids.Count;
+                        for (var repeated = 0; repeated < 4; repeated++)
+                        {
+                            hud.FrameUpdate(new FrameEventArgs(0));
+                            ObserveTargetCues();
+                            Assert.That(cueUids, Has.Count.EqualTo(count), "Repeated frames at the same actual time cannot replay the cue.");
+                        }
+
+                        if (inside && marker.MovingRight)
+                        {
+                            var firstCount = keyboardCueMuteOutbound == true ? 0 : 1;
+                            Assert.That(cueUids, Has.Count.EqualTo(firstCount));
+                            if (!outbound && keyboardCueMuteOutbound == true)
+                            {
+                                // Turning the slider up while already inside must not replay the muted edge.
+                                Client.ResolveDependency<IConfigurationManager>().SetCVar(Content.Shared.CCVar.CCVars.InterfaceVolume, 1f);
+                                hud.FrameUpdate(new FrameEventArgs(0));
+                                ObserveTargetCues();
+                                Assert.That(cueUids, Is.Empty);
+                            }
+                            outbound = true;
+                        }
+                        else if (outbound && !inside)
+                        {
+                            leftOutbound = true;
+                            Assert.That(cueUids, Has.Count.EqualTo(keyboardCueMuteOutbound == true ? 0 : 1));
+                        }
+
+                        if (inside && !marker.MovingRight)
+                        {
+                            Assert.That(outbound && leftOutbound, Is.True);
+                            Assert.That(cueUids, Has.Count.EqualTo(expectedCueCount));
+                            returning = true;
+                        }
+                        if (!outbound && !inside)
+                            Assert.That(cueUids, Is.Empty);
+                    });
+                    if (!returning)
+                        await Pair.RunTicksSync(1);
+                }
+
+                Assert.That(returning, Is.True, "Both real passes through the moving sector must be sampled.");
+                // The physical key, not the sampled overlap or sound, is still the only strike.
+                await PressNative(Keyboard.Key.F13);
+                await Server.WaitAssertion(() =>
+                {
+                    Assert.That(cycle.GetState(actor)?.Phase, Is.EqualTo(FloatPhase.Strike).Or.EqualTo(FloatPhase.Fight));
+                    Assert.That(SEntMan.EntityQuery<AudioComponent>().Any(a => a.FileName == TargetEntryPath), Is.False);
+                    accepted = true;
+                });
+            }
             for (var i = 0; i < Pair.SecondsToTicks(5.55f) && !accepted; i++)
             {
                 await Server.WaitAssertion(() =>
@@ -351,15 +497,26 @@ public sealed class LoneStarLoanerCircularTest : GameTest
             // Their source/UI mapping is verified separately in actual GUI.
             var ready = false;
             var cadence = Pair.SecondsToTicks(0.25f);
+            if (verifyKeyboardCue)
+                Assert.That(cadence, Is.GreaterThan(1), "Native directional witness needs a post-transit simulation tick.");
             var pulls = 0;
             var releases = 0;
+            Keyboard.Key? heldDirection = null;
+            var observedPull = false;
+            var observedRelease = false;
+            var pullTicks = 0;
+            var releaseTicks = 0;
+            var greatestPull = 0f;
+            var greatestRelease = 0f;
             for (var i = 0; i < 100 && !ready; i++)
             {
                 var intent = FloatIntent.Neutral;
+                var beforeReel = 0f;
                 await Server.WaitAssertion(() =>
                 {
                     Assert.That(cycle.GetState(actor), Is.Not.Null);
                     var state = cycle.GetState(actor)!.Value;
+                    beforeReel = state.ReelRemaining;
                     ready = state.Phase == FloatPhase.Ready;
                     if (!ready)
                     {
@@ -373,10 +530,102 @@ public sealed class LoneStarLoanerCircularTest : GameTest
                 });
                 if (ready)
                     break;
-                await Client.WaitPost(() => CEntMan.EntityNetManager.SendSystemNetworkMessage(new FloatCycleInputEvent(nonce, intent)));
-                await Pair.RunTicksSync(cadence);
+                if (verifyKeyboardCue)
+                {
+                    // Client directional renewal uses real wall time, not simulation
+                    // ticks. Let its existing 250ms limiter elapse without mocking it.
+                    await Task.Delay(270);
+                    var next = intent == FloatIntent.Pull ? Keyboard.Key.F14 : Keyboard.Key.F15;
+                    await Client.WaitPost(() =>
+                    {
+                        var input = Client.ResolveDependency<IInputManager>();
+                        if (heldDirection != next)
+                        {
+                            if (heldDirection is { } held)
+                                input.KeyUp(NativeKey(held));
+                            input.KeyDown(NativeKey(next));
+                            heldDirection = next;
+                        }
+                    });
+                    await Client.WaitAssertion(() =>
+                    {
+                        var input = Client.ResolveDependency<IInputManager>();
+                        var pull = input.GetKeyBindings(ArcaneKeyFunctions.FishingPull).Single();
+                        var release = input.GetKeyBindings(ArcaneKeyFunctions.FishingRelease).Single();
+                        var command = CEntMan.System<Robust.Client.GameObjects.InputSystem>().CmdStates;
+                        Assert.That(pull.State, Is.EqualTo(next == Keyboard.Key.F14 ? BoundKeyState.Down : BoundKeyState.Up));
+                        Assert.That(release.State, Is.EqualTo(next == Keyboard.Key.F15 ? BoundKeyState.Down : BoundKeyState.Up));
+                        Assert.That(command.GetState(ArcaneKeyFunctions.FishingPull), Is.EqualTo(pull.State));
+                        Assert.That(command.GetState(ArcaneKeyFunctions.FishingRelease), Is.EqualTo(release.State));
+                    });
+                }
+                else
+                    await Client.WaitPost(() => CEntMan.EntityNetManager.SendSystemNetworkMessage(new FloatCycleInputEvent(nonce, intent)));
+                if (verifyKeyboardCue)
+                {
+                    // Read physical deltas on consecutive real synchronized ticks, not the net
+                    // across a reversal. One old Pull tick at 1.7 tiles/s can outweigh several
+                    // accepted Release ticks at 0.15 tiles/s. The first server-before-client
+                    // transit tick cannot establish the new direction, so only observe it.
+                    var previousReel = beforeReel;
+                    for (var tick = 0; tick < cadence; tick++)
+                    {
+                        await Pair.RunTicksSync(1);
+                        await Server.WaitAssertion(() =>
+                        {
+                            var state = cycle.GetState(actor)!.Value;
+                            var delta = state.ReelRemaining - previousReel;
+                            previousReel = state.ReelRemaining;
+                            if (tick == 0)
+                                return;
+                            if (intent == FloatIntent.Pull)
+                            {
+                                greatestPull = Math.Max(greatestPull, -delta);
+                                if (delta < -0.001f)
+                                {
+                                    observedPull = true;
+                                    pullTicks++;
+                                }
+                            }
+                            else if (intent == FloatIntent.Release)
+                            {
+                                greatestRelease = Math.Max(greatestRelease, delta);
+                                if (delta > 0.001f)
+                                {
+                                    observedRelease = true;
+                                    releaseTicks++;
+                                }
+                            }
+                        });
+                    }
+                    await Client.WaitAssertion(() =>
+                    {
+                        ObserveTargetCues();
+                        Assert.That(cueUids, Has.Count.EqualTo(expectedCueCount));
+                    });
+                }
+                else
+                    await Pair.RunTicksSync(cadence);
             }
 
+            if (verifyKeyboardCue)
+            {
+                TestContext.WriteLine(FormattableString.Invariant(
+                    $"Native direction witness: requested pull/release={pulls}/{releases}; physical ticks={pullTicks}/{releaseTicks}; largest pull/release delta={greatestPull:F6}/{greatestRelease:F6}; cadence={cadence}; ready={ready}"));
+                Assert.Multiple(() =>
+                {
+                    Assert.That(observedPull, Is.True,
+                        "The real F14 command must decrease actual server ReelRemaining after transit.");
+                    Assert.That(observedRelease, Is.True,
+                        "The real F15 command must increase actual server ReelRemaining after transit.");
+                });
+                await Client.WaitPost(() =>
+                {
+                    if (heldDirection is { } held)
+                        Client.ResolveDependency<IInputManager>().KeyUp(NativeKey(held));
+                    heldDirection = null;
+                });
+            }
             Assert.That(ready, Is.True, "The real public water must permit a completed fight.");
             Assert.That(pulls, Is.Positive);
             Assert.That(releases, Is.Positive);
@@ -393,7 +642,7 @@ public sealed class LoneStarLoanerCircularTest : GameTest
                 Assert.That(run!.ObjectivePoints, Is.Zero);
                 Assert.That(Vector2.Distance(settledActor, transform.GetWorldPosition(actor)), Is.LessThan(0.1f));
                 Assert.That(Vector2.Distance(settledActor, transform.GetWorldPosition(lure)), Is.LessThanOrEqualTo(3f));
-                if (!verifyReadyKeycap)
+                if (!verifyReadyKeycap && !verifyKeyboardCue)
                     Assert.That(hands.TryUseItemInHand(actor), Is.True);
             });
             if (verifyReadyKeycap)
@@ -665,6 +914,8 @@ public sealed class LoneStarLoanerCircularTest : GameTest
                 await Client.WaitPost(() => Client.ResolveDependency<IInputManager>().KeyUp(ReadyKey()));
                 await Pair.RunTicksSync(8);
             }
+            if (verifyKeyboardCue)
+                await PressNative(Keyboard.Key.F13, afterReleaseTicks: 8);
             await Server.WaitAssertion(() =>
             {
                 Assert.That(cycle.GetState(actor), Is.Null);
@@ -686,6 +937,11 @@ public sealed class LoneStarLoanerCircularTest : GameTest
                 var presentation = CEntMan.System<FloatCycleClientSystem>();
                 Assert.That(presentation.CurrentView, Is.Null);
                 Assert.That(presentation.LastOutcome, Is.EqualTo(FloatOutcome.Landed));
+                if (verifyKeyboardCue)
+                {
+                    ObserveTargetCues();
+                    Assert.That(cueUids, Has.Count.EqualTo(expectedCueCount));
+                }
             });
             await Server.WaitAssertion(() =>
             {
@@ -699,6 +955,29 @@ public sealed class LoneStarLoanerCircularTest : GameTest
         }
         finally
         {
+            if (originalCueBindings != null)
+            {
+                await Client.WaitPost(() =>
+                {
+                    var input = Client.ResolveDependency<IInputManager>();
+                    var cfg = Client.ResolveDependency<IConfigurationManager>();
+                    input.ReleaseAllKeys();
+                    foreach (var (function, saved) in originalCueBindings)
+                    {
+                        if (!saved.Modified)
+                            input.ResetBindingsFor(function);
+                        else
+                        {
+                            foreach (var bind in input.GetKeyBindings(function).ToArray())
+                                input.RemoveBinding(bind);
+                            foreach (var bind in saved.Bindings)
+                                input.RegisterBinding(bind);
+                        }
+                    }
+                    cfg.SetCVar(ArcaneCVars.FishingMouseWheel, originalWheel);
+                    cfg.SetCVar(Content.Shared.CCVar.CCVars.InterfaceVolume, originalInterfaceVolume);
+                });
+            }
             if (originalUseBindings != null || originalTheme != null)
             {
                 await Client.WaitPost(() =>
@@ -735,6 +1014,27 @@ public sealed class LoneStarLoanerCircularTest : GameTest
             });
         }
 
+        void ObserveTargetCues()
+        {
+            var query = CEntMan.AllEntityQueryEnumerator<AudioComponent>();
+            while (query.MoveNext(out var uid, out var audio))
+            {
+                if (audio.FileName != TargetEntryPath)
+                    continue;
+                Assert.That(audio.Global, Is.True);
+                Assert.That(audio.Params.Volume, Is.EqualTo(-8f).Within(0.001f));
+                cueUids.Add(uid);
+            }
+        }
+
+        async Task PressNative(Keyboard.Key key, int afterReleaseTicks = 2)
+        {
+            await Client.WaitPost(() => Client.ResolveDependency<IInputManager>().KeyDown(NativeKey(key)));
+            await Pair.RunTicksSync(1);
+            await Client.WaitPost(() => Client.ResolveDependency<IInputManager>().KeyUp(NativeKey(key)));
+            await Pair.RunTicksSync(afterReleaseTicks);
+        }
+
         void Cast(EntityUid held, EntityCoordinates coordinates)
         {
             var action = new ThrowFishingLureActionEvent { Performer = actor, Target = coordinates };
@@ -757,8 +1057,10 @@ public sealed class LoneStarLoanerCircularTest : GameTest
         }));
     }
 
-    private static KeyEventArgs ReadyKey()
-        => new(Keyboard.Key.F13, false, false, false, false, false, 0);
+    private static KeyEventArgs ReadyKey() => NativeKey(Keyboard.Key.F13);
+
+    private static KeyEventArgs NativeKey(Keyboard.Key key)
+        => new(key, false, false, false, false, false, 0);
 
     private static KeyBindingRegistration SnapshotBinding(IKeyBinding binding)
         => new()
