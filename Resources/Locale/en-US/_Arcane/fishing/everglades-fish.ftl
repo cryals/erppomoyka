@@ -1,0 +1,12 @@
+ent-ArcaneFishBrownBullheadCatfish = Brown bullhead catfish
+    .desc = A small brown catfish with a squared tail and mouth barbels.
+ent-ArcaneFishButterflyPeacockBass = Butterfly peacock bass
+    .desc = A golden cichlid with three dark vertical stripes.
+ent-ArcaneFishCommonSnook = Common snook
+    .desc = A long-snouted silvery fish with a distinctive black lateral line.
+ent-ArcaneFishGafftopsailCatfish = Gafftopsail catfish
+    .desc = A marine catfish with a tall, sail-like dorsal fin and long barbels.
+ent-ArcaneFishOscar = Oscar
+    .desc = A dark cichlid with yellow-ringed spots.
+ent-ArcaneFishRedDrum = Red drum
+    .desc = A reddish-backed fish with a pale belly and a large black spot near its tail.

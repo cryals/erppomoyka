@@ -17,7 +17,7 @@ using Robust.Shared.Serialization.Markdown.Value;
 
 namespace Content.IntegrationTests.Tests._Arcane.Fishing;
 
-/// <summary>Tests for the four Lesni species kept out of all catch pools; do not mount private map fixtures.</summary>
+/// <summary>Tests for the ten isolated Lesni-root species kept out of all catch pools; do not mount private map fixtures.</summary>
 public sealed class LesniFishBalanceCandidateTest : InteractionTest
 {
     private const string LesniRoot = "ArcaneBaseLesniFish";
@@ -29,12 +29,24 @@ public sealed class LesniFishBalanceCandidateTest : InteractionTest
         "ArcaneFishMirrorCarp",
         "ArcaneFishPrussianCarp",
         "ArcaneFishTench",
+        "ArcaneFishEuropeanWeatherfish",
+        "ArcaneFishSilverBream",
+        "ArcaneFishCommonBleak",
+        "ArcaneFishCommonRudd",
+        "ArcaneFishGudgeon",
+        "ArcaneFishRoundGoby",
     ];
 
     [TestCase("ArcaneFishEuropeanPerch", 0.025f, 125, 2)]
     [TestCase("ArcaneFishMirrorCarp", 0.036f, 245, 2)]
     [TestCase("ArcaneFishPrussianCarp", 0.026f, 135, 2)]
     [TestCase("ArcaneFishTench", 0.031f, 175, 2)]
+    [TestCase("ArcaneFishEuropeanWeatherfish", 0.022f, 100, 1)]
+    [TestCase("ArcaneFishSilverBream", 0.022f, 100, 1)]
+    [TestCase("ArcaneFishCommonBleak", 0.022f, 100, 1)]
+    [TestCase("ArcaneFishCommonRudd", 0.022f, 100, 1)]
+    [TestCase("ArcaneFishGudgeon", 0.022f, 100, 1)]
+    [TestCase("ArcaneFishRoundGoby", 0.022f, 100, 1)]
     public async Task ResolvedFishAppraisesAndSlicesAsProposed(string species, float difficulty, int price, int quantity)
     {
         var whole = await SpawnTarget(species);

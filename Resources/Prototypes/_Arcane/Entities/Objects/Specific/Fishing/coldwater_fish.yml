@@ -96,3 +96,47 @@
     refineResult:
     - id: FoodMeatFish
       amount: 2
+
+# Isolated second tranche using existing public resident art. Appraisal,
+# slicing and legacy difficulty are local stock-comparator adaptations,
+# not source weight, per-kg prices, measured stats or probabilities.
+
+- type: entity
+  parent: ArcaneBaseColdwaterFish
+  id: ArcaneFishLakeChub
+  name: Lake chub
+  description: A tiny elongated minnow with a dark back, silver sides and small mouth barbels.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/white_moose_resident_fish.rsi
+    state: lake_chub
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/white_moose_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseColdwaterFish
+  id: ArcaneFishLakeWhitefish
+  name: Lake whitefish
+  description: A silver-white fish with a small head, overhanging snout and forked tail.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/white_moose_resident_fish.rsi
+    state: lake_whitefish
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/white_moose_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2

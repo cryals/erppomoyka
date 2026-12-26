@@ -113,3 +113,58 @@
     refineResult:
     - id: FoodMeatFish
       amount: 2
+
+# Isolated second tranche using existing public art. Appraisal, slicing and
+# legacy difficulty are local stock-comparator adaptations; not source
+# weight, per-kg prices, measured stats, or probabilities.
+
+- type: entity
+  parent: ArcaneBaseTiberFish
+  id: ArcaneFishAsp
+  name: Asp
+  description: A blue-grey river fish with silvery sides and a pale belly.
+  components:
+  - type: Sprite
+    state: asp
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTiberFish
+  id: ArcaneFishEuropeanBitterling
+  name: European bitterling
+  description: A tiny deep-bodied silver fish with a violet sheen and large reddish eyes.
+  components:
+  - type: Sprite
+    state: european_bitterling
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseTiberFish
+  id: ArcaneFishEuropeanGrayling
+  name: European grayling
+  description: A greenish-grey fish with a pointed head and a tall violet-red dorsal fin.
+  components:
+  - type: Sprite
+    state: european_grayling
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2

@@ -8,3 +8,7 @@ ent-ArcaneFishSplake = Splake
     .desc = A hybrid of brook and lake trout with light spots and a moderately forked tail.
 ent-ArcaneFishTigerTrout = Tiger trout
     .desc = A trout hybrid with winding dark markings on its flanks.
+ent-ArcaneFishLakeChub = Lake chub
+    .desc = A tiny elongated minnow with a dark back, silver sides and small mouth barbels.
+ent-ArcaneFishLakeWhitefish = Lake whitefish
+    .desc = A silver-white fish with a small head, overhanging snout and forked tail.

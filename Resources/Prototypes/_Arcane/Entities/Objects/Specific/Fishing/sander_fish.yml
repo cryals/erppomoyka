@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Stock-comparator appraisal, slicing and legacy fight adaptations, not measured wiki data.
+# Exact original resident art identifies distinct game species only.
+# No locations, catch availability, forms, domains or odds are registered here.
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseSanderFish
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/northern_european_resident_fish.rsi
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/northern_european_resident_fish.rsi
+
+- type: entity
+  parent: ArcaneBaseSanderFish
+  id: ArcaneFishBigheadCarp
+  name: Bighead carp
+  description: A large grey carp with a broad scaleless head and low-set eyes.
+  components:
+  - type: Sprite
+    state: bighead_carp
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseSanderFish
+  id: ArcaneFishGrassCarp
+  name: Grass carp
+  description: An elongated olive carp with yellow-brown flanks and a pale belly.
+  components:
+  - type: Sprite
+    state: grass_carp
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseSanderFish
+  id: ArcaneFishSilverCarp
+  name: Silver carp
+  description: An elongated silver carp with a grey-green back and low-set eyes.
+  components:
+  - type: Sprite
+    state: silver_carp
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseSanderFish
+  id: ArcaneFishLeatherCarp
+  name: Leather carp
+  description: A cultivated carp with very few scales and leather-like skin.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: leather_carp
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseSanderFish
+  id: ArcaneFishEurasianRuffe
+  name: Eurasian ruffe
+  description: A small golden-brown fish with pale sides and a spiny dorsal fin.
+  components:
+  - type: Sprite
+    state: eurasian_ruffe
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1

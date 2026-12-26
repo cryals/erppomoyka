@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Stock-comparator appraisal, slicing and legacy fight adaptations, not measured wiki data.
+# Exact original resident art identifies distinct game species only.
+# No locations, catch availability, forms, domains or odds are registered here.
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseDniproFish
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/dnipro_selenge_resident_fish.rsi
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/dnipro_selenge_resident_fish.rsi
+
+- type: entity
+  parent: ArcaneBaseDniproFish
+  id: ArcaneFishAzovShad
+  name: Azov shad
+  description: A small shad of the herring family.
+  components:
+  - type: Sprite
+    state: azov_shad
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseDniproFish
+  id: ArcaneFishBlackSeaRoach
+  name: Black Sea roach
+  description: A silvery-grey fish with a blue sheen along its flanks.
+  components:
+  - type: Sprite
+    state: black_sea_roach
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseDniproFish
+  id: ArcaneFishBlueBream
+  name: Blue bream
+  description: A flat, bluish-grey bream with pale sides and a long anal fin.
+  components:
+  - type: Sprite
+    state: blue_bream
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseDniproFish
+  id: ArcaneFishChineseSleeper
+  name: Chinese sleeper
+  description: A stocky freshwater fish with brown-green mottling.
+  components:
+  - type: Sprite
+    state: chinese_sleeper
+  - type: Fish
+    difficulty: 0.023
+  - type: StaticPrice
+    price: 110
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseDniproFish
+  id: ArcaneFishCommonNase
+  name: Common nase
+  description: An elongated silver-grey fish with an orange tail.
+  components:
+  - type: Sprite
+    state: common_nase
+  - type: Fish
+    difficulty: 0.026
+  - type: StaticPrice
+    price: 135
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseDniproFish
+  id: ArcaneFishMonkeyGoby
+  name: Monkey goby
+  description: A small brownish-grey goby with dark spots.
+  components:
+  - type: Sprite
+    state: monkey_goby
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseDniproFish
+  id: ArcaneFishWhiteEyeBream
+  name: White-eye bream
+  description: An elongated, laterally flattened silver-grey bream with dark fins.
+  components:
+  - type: Sprite
+    state: white_eye_bream
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseDniproFish
+  id: ArcaneFishZiege
+  name: Ziege
+  description: A greenish-silver fish with a straight back and a keeled belly.
+  components:
+  - type: Sprite
+    state: ziege
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1

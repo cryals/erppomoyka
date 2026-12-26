@@ -17,7 +17,7 @@ using Robust.Shared.Serialization.Markdown.Value;
 
 namespace Content.IntegrationTests.Tests._Arcane.Fishing;
 
-/// <summary>Tests for the six Tiber species kept out of all catch pools; do not mount private map fixtures.</summary>
+/// <summary>Tests for the nine isolated Tiber-root species kept out of all catch pools; do not mount private map fixtures.</summary>
 public sealed class TiberFishBalanceCandidateTest : InteractionTest
 {
     private const string TiberRoot = "ArcaneBaseTiberFish";
@@ -31,6 +31,9 @@ public sealed class TiberFishBalanceCandidateTest : InteractionTest
         "ArcaneFishCreekBrownTrout",
         "ArcaneFishEuropeanBrownTrout",
         "ArcaneFishMarbleTrout",
+        "ArcaneFishAsp",
+        "ArcaneFishEuropeanBitterling",
+        "ArcaneFishEuropeanGrayling",
     ];
 
     [TestCase("ArcaneFishChub", 0.026f, 135, 2)]
@@ -39,6 +42,9 @@ public sealed class TiberFishBalanceCandidateTest : InteractionTest
     [TestCase("ArcaneFishCreekBrownTrout", 0.026f, 135, 2)]
     [TestCase("ArcaneFishEuropeanBrownTrout", 0.033f, 220, 2)]
     [TestCase("ArcaneFishMarbleTrout", 0.034f, 200, 2)]
+    [TestCase("ArcaneFishAsp", 0.034f, 200, 2)]
+    [TestCase("ArcaneFishEuropeanBitterling", 0.022f, 100, 1)]
+    [TestCase("ArcaneFishEuropeanGrayling", 0.031f, 175, 2)]
     public async Task ResolvedFishAppraisesAndSlicesAsProposed(string species, float difficulty, int price, int quantity)
     {
         var whole = await SpawnTarget(species);
@@ -143,7 +149,7 @@ public sealed class TiberFishBalanceCandidateTest : InteractionTest
             foreach (var id in new[]
             {
                 "ArcaneFishBrownTrout", "ArcaneFishCommonCarp", "ArcaneFishRainbowTrout",
-                "ArcaneFishEuropeanGrayling", "ArcaneFishBarbelGhost", "FishBass", "MobCarp",
+                "ArcaneFishBarbelGhost", "FishBass", "MobCarp",
             })
                 Assert.That(IsTiberDescendant(id), Is.False, $"unexpected Tiber alias: {id}");
         });

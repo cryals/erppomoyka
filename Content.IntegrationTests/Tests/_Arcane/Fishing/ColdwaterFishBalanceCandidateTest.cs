@@ -17,7 +17,7 @@ using Robust.Shared.Serialization.Markdown.Value;
 
 namespace Content.IntegrationTests.Tests._Arcane.Fishing;
 
-/// <summary>Tests for the five Coldwater species kept out of all catch pools; do not mount private map fixtures.</summary>
+/// <summary>Tests for the seven isolated Coldwater-root species kept out of all catch pools; do not mount private map fixtures.</summary>
 public sealed class ColdwaterFishBalanceCandidateTest : InteractionTest
 {
     private const string ColdwaterRoot = "ArcaneBaseColdwaterFish";
@@ -30,6 +30,8 @@ public sealed class ColdwaterFishBalanceCandidateTest : InteractionTest
         "ArcaneFishLakeTrout",
         "ArcaneFishSplake",
         "ArcaneFishTigerTrout",
+        "ArcaneFishLakeChub",
+        "ArcaneFishLakeWhitefish",
     ];
 
     [TestCase("ArcaneFishAtlanticSalmon", 0.036f, 245, 2)]
@@ -37,6 +39,8 @@ public sealed class ColdwaterFishBalanceCandidateTest : InteractionTest
     [TestCase("ArcaneFishLakeTrout", 0.036f, 245, 2)]
     [TestCase("ArcaneFishSplake", 0.034f, 200, 2)]
     [TestCase("ArcaneFishTigerTrout", 0.031f, 175, 2)]
+    [TestCase("ArcaneFishLakeChub", 0.022f, 100, 1)]
+    [TestCase("ArcaneFishLakeWhitefish", 0.031f, 175, 2)]
     public async Task ResolvedFishAppraisesAndSlicesAsProposed(string species, float difficulty, int price, int quantity)
     {
         var whole = await SpawnTarget(species);
@@ -146,9 +150,12 @@ public sealed class ColdwaterFishBalanceCandidateTest : InteractionTest
             foreach (var id in new[]
             {
                 "ArcaneFishBrownTrout", "ArcaneFishCreekBrownTrout", "ArcaneFishEuropeanBrownTrout",
-                "ArcaneFishRainbowTrout", "ArcaneFishTigerMuskie", "ArcaneFishLakeWhitefish", "FishBass",
+                "ArcaneFishRainbowTrout", "ArcaneFishTigerMuskie", "ArcaneFishChub", "ArcaneFishWhiteSucker", "FishBass",
             })
                 Assert.That(IsColdwaterDescendant(id), Is.False, $"unexpected Coldwater alias: {id}");
+
+            Assert.That(SProtoMan.Index<EntityPrototype>("ArcaneFishChub").Parents, Does.Contain("ArcaneBaseTiberFish"));
+            Assert.That(SProtoMan.Index<EntityPrototype>("ArcaneFishWhiteSucker").Parents, Does.Contain("ArcaneBaseRockyFish"));
         });
     }
 

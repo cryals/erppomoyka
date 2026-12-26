@@ -79,3 +79,134 @@
     refineResult:
     - id: FoodMeatFish
       amount: 2
+
+# Phase 2 isolated identities: 100/.022/1 are Arcane adaptations from small-fish
+# comparators (CommonShiner/Pumpkinseed and CommonRoach/GoldenShiner), not FP
+# per-kg prices, specimen weights, probabilities, or measured fishing stats.
+# Existing Lesni resident art; no catch source or guide registration.
+
+- type: entity
+  parent: ArcaneBaseLesniFish
+  id: ArcaneFishEuropeanWeatherfish
+  name: European weatherfish
+  description: A small elongated loach with brown stripes along its yellowish body.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/lesni_resident_fish.rsi
+    state: european_weatherfish
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/lesni_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseLesniFish
+  id: ArcaneFishSilverBream
+  name: Silver bream
+  description: A deep-bodied fish with silvery sides, pale fins and large round eyes.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/lesni_resident_fish.rsi
+    state: silver_bream
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/lesni_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+# Phase 3 isolated identities only. The pinned EN Lesni resident list names
+# these four species, but its linked legacy cards and the EN/RU species cards
+# omit Lesni. Their species identities and existing sprites are supported;
+# Lesni catch availability, forms, and probabilities remain unregistered.
+# 100/.022/1 are explicitly local Arcane small-fish adaptations.
+
+- type: entity
+  parent: ArcaneBaseLesniFish
+  id: ArcaneFishCommonBleak
+  name: Common bleak
+  description: A slender silver fish with a flattened body and pointed, nearly colourless fins.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/lesni_resident_fish.rsi
+    state: common_bleak
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/lesni_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseLesniFish
+  id: ArcaneFishCommonRudd
+  name: Common rudd
+  description: A golden-sided fish with dark red fins and bright yellow eyes.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/lesni_resident_fish.rsi
+    state: common_rudd
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/lesni_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseLesniFish
+  id: ArcaneFishGudgeon
+  name: Gudgeon
+  description: A small grey-gold fish with a flattened head and a pair of mouth barbels.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/lesni_resident_fish.rsi
+    state: gudgeon
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/lesni_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseLesniFish
+  id: ArcaneFishRoundGoby
+  name: Round goby
+  description: A small tawny-brown fish with a black spot on its dorsal fin.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/lesni_resident_fish.rsi
+    state: round_goby
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/lesni_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1

@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Stock-comparator appraisal, slicing and legacy fight adaptations, not measured wiki data.
+# Existing public Saint-Croix/Quanchkin art identifies distinct game species only.
+# No locations, catch availability, forms, domains or odds are registered here.
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseSaintCroixFish
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/saint_croix_resident_fish.rsi
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/saint_croix_resident_fish.rsi
+
+- type: entity
+  parent: ArcaneBaseSaintCroixFish
+  id: ArcaneFishBlueCatfish
+  name: Blue catfish
+  description: A slate-blue catfish with a white belly.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/quanchkin_resident_fish.rsi
+    state: blue_catfish
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/quanchkin_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseSaintCroixFish
+  id: ArcaneFishClearMuskie
+  name: Clear muskie
+  description: An elongated pike with silver to dark green colouring and very faint markings.
+  components:
+  - type: Sprite
+    state: clear_muskie
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseSaintCroixFish
+  id: ArcaneFishMuskellunge
+  name: Muskellunge
+  description: An elongated silver-green pike with dark vertical markings.
+  components:
+  - type: Sprite
+    state: muskellunge
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseSaintCroixFish
+  id: ArcaneFishTigerMuskie
+  name: Tiger muskie
+  description: A pike hybrid with dark tiger-like vertical stripes on a light body.
+  components:
+  - type: Sprite
+    state: tiger_muskie
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2

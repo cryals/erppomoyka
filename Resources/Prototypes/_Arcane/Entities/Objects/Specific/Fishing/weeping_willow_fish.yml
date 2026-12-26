@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Stock-comparator appraisal, slicing and legacy fight adaptations, not measured wiki data.
+# Exact original resident art identifies distinct game species only.
+# No locations, catch availability, forms, domains or odds are registered here.
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseWeepingWillowFish
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+
+- type: entity
+  parent: ArcaneBaseWeepingWillowFish
+  id: ArcaneFishGhostCarp
+  name: Ghost carp
+  description: A cultivated variety of carp with pale white to yellow-grey colouring.
+  components:
+  - type: Sprite
+    state: ghost_carp
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseWeepingWillowFish
+  id: ArcaneFishGoldenTench
+  name: Golden tench
+  description: A cultivated variety of tench with gold to reddish colouring.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/northern_european_resident_fish.rsi
+    state: golden_tench
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/northern_european_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseWeepingWillowFish
+  id: ArcaneFishHybridF1Carp
+  name: Hybrid F1 carp
+  description: A golden carp hybrid with large scales and no mouth barbels.
+  components:
+  - type: Sprite
+    state: hybrid_f1_carp
+  - type: Fish
+    difficulty: 0.025
+  - type: StaticPrice
+    price: 125
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2

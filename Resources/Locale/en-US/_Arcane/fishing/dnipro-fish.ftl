@@ -1,0 +1,16 @@
+ent-ArcaneFishAzovShad = Azov shad
+    .desc = A small shad of the herring family.
+ent-ArcaneFishBlackSeaRoach = Black Sea roach
+    .desc = A silvery-grey fish with a blue sheen along its flanks.
+ent-ArcaneFishBlueBream = Blue bream
+    .desc = A flat, bluish-grey bream with pale sides and a long anal fin.
+ent-ArcaneFishChineseSleeper = Chinese sleeper
+    .desc = A stocky freshwater fish with brown-green mottling.
+ent-ArcaneFishCommonNase = Common nase
+    .desc = An elongated silver-grey fish with an orange tail.
+ent-ArcaneFishMonkeyGoby = Monkey goby
+    .desc = A small brownish-grey goby with dark spots.
+ent-ArcaneFishWhiteEyeBream = White-eye bream
+    .desc = An elongated, laterally flattened silver-grey bream with dark fins.
+ent-ArcaneFishZiege = Ziege
+    .desc = A greenish-silver fish with a straight back and a keeled belly.

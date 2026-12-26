@@ -1,0 +1,10 @@
+ent-ArcaneFishBigheadCarp = Bighead carp
+    .desc = A large grey carp with a broad scaleless head and low-set eyes.
+ent-ArcaneFishGrassCarp = Grass carp
+    .desc = An elongated olive carp with yellow-brown flanks and a pale belly.
+ent-ArcaneFishSilverCarp = Silver carp
+    .desc = An elongated silver carp with a grey-green back and low-set eyes.
+ent-ArcaneFishLeatherCarp = Leather carp
+    .desc = A cultivated carp with very few scales and leather-like skin.
+ent-ArcaneFishEurasianRuffe = Eurasian ruffe
+    .desc = A small golden-brown fish with pale sides and a spiny dorsal fin.

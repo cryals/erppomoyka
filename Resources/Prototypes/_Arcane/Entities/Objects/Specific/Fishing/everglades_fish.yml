@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Stock-comparator appraisal, slicing and legacy fight adaptations, not measured wiki data.
+# Existing public Everglades art identifies these distinct game species only.
+# No locations, catch availability, forms, domains or odds are registered here.
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseEvergladesFish
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/everglades_resident_fish.rsi
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/everglades_resident_fish.rsi
+
+- type: entity
+  parent: ArcaneBaseEvergladesFish
+  id: ArcaneFishBrownBullheadCatfish
+  name: Brown bullhead catfish
+  description: A small brown catfish with a squared tail and mouth barbels.
+  components:
+  - type: Sprite
+    state: brown_bullhead_catfish
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseEvergladesFish
+  id: ArcaneFishButterflyPeacockBass
+  name: Butterfly peacock bass
+  description: A golden cichlid with three dark vertical stripes.
+  components:
+  - type: Sprite
+    state: butterfly_peacock_bass
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseEvergladesFish
+  id: ArcaneFishCommonSnook
+  name: Common snook
+  description: A long-snouted silvery fish with a distinctive black lateral line.
+  components:
+  - type: Sprite
+    state: common_snook
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseEvergladesFish
+  id: ArcaneFishGafftopsailCatfish
+  name: Gafftopsail catfish
+  description: A marine catfish with a tall, sail-like dorsal fin and long barbels.
+  components:
+  - type: Sprite
+    state: gafftopsail_catfish
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseEvergladesFish
+  id: ArcaneFishOscar
+  name: Oscar
+  description: A dark cichlid with yellow-ringed spots.
+  components:
+  - type: Sprite
+    state: oscar
+  - type: Fish
+    difficulty: 0.025
+  - type: StaticPrice
+    price: 125
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseEvergladesFish
+  id: ArcaneFishRedDrum
+  name: Red drum
+  description: A reddish-backed fish with a pale belly and a large black spot near its tail.
+  components:
+  - type: Sprite
+    state: red_drum
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2

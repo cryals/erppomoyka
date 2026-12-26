@@ -1,0 +1,16 @@
+ent-ArcaneFishAlaskaBlackfish = Alaska blackfish
+    .desc = A small elongated fish with olive-brown colouring.
+ent-ArcaneFishBullTrout = Bull trout
+    .desc = A silver-grey char with light spots and a long jaw.
+ent-ArcaneFishChumSalmon = Chum salmon
+    .desc = A Pacific salmon with olive colouring and purple streaks near the tail in spawning condition.
+ent-ArcaneFishCohoSalmon = Coho salmon
+    .desc = A Pacific salmon with reddish flanks, a blue-green head and a hooked snout in spawning condition.
+ent-ArcaneFishDollyVarden = Dolly Varden
+    .desc = An olive-green char with a pale belly and scattered reddish-yellow spots.
+ent-ArcaneFishLongnoseSucker = Longnose sucker
+    .desc = A long-bodied sucker with fine scales, dark olive-grey sides and a pale belly.
+ent-ArcaneFishPinkSalmon = Pink salmon
+    .desc = A Pacific salmon with a humped back and silvery-grey colouring.
+ent-ArcaneFishSockeyeSalmon = Sockeye salmon
+    .desc = A Pacific salmon that develops a red body in spawning condition.

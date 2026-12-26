@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Stock-comparator appraisal, slicing and legacy fight adaptations, not measured wiki data.
+# Exact original resident art identifies distinct game species only.
+# No locations, catch availability, forms, domains or odds are registered here.
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseKaniqFish
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/northern_european_resident_fish.rsi
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/northern_european_resident_fish.rsi
+
+- type: entity
+  parent: ArcaneBaseKaniqFish
+  id: ArcaneFishAlaskaBlackfish
+  name: Alaska blackfish
+  description: A small elongated fish with olive-brown colouring.
+  components:
+  - type: Sprite
+    state: alaska_blackfish
+  - type: Fish
+    difficulty: 0.025
+  - type: StaticPrice
+    price: 125
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseKaniqFish
+  id: ArcaneFishBullTrout
+  name: Bull trout
+  description: A silver-grey char with light spots and a long jaw.
+  components:
+  - type: Sprite
+    state: bull_trout
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseKaniqFish
+  id: ArcaneFishChumSalmon
+  name: Chum salmon
+  description: A Pacific salmon with olive colouring and purple streaks near the tail in spawning condition.
+  components:
+  - type: Sprite
+    state: chum_salmon
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseKaniqFish
+  id: ArcaneFishCohoSalmon
+  name: Coho salmon
+  description: A Pacific salmon with reddish flanks, a blue-green head and a hooked snout in spawning condition.
+  components:
+  - type: Sprite
+    state: coho_salmon
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseKaniqFish
+  id: ArcaneFishDollyVarden
+  name: Dolly Varden
+  description: An olive-green char with a pale belly and scattered reddish-yellow spots.
+  components:
+  - type: Sprite
+    state: dolly_varden
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseKaniqFish
+  id: ArcaneFishLongnoseSucker
+  name: Longnose sucker
+  description: A long-bodied sucker with fine scales, dark olive-grey sides and a pale belly.
+  components:
+  - type: Sprite
+    state: longnose_sucker
+  - type: Fish
+    difficulty: 0.026
+  - type: StaticPrice
+    price: 135
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseKaniqFish
+  id: ArcaneFishPinkSalmon
+  name: Pink salmon
+  description: A Pacific salmon with a humped back and silvery-grey colouring.
+  components:
+  - type: Sprite
+    state: pink_salmon
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseKaniqFish
+  id: ArcaneFishSockeyeSalmon
+  name: Sockeye salmon
+  description: A Pacific salmon that develops a red body in spawning condition.
+  components:
+  - type: Sprite
+    state: sockeye_salmon
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2

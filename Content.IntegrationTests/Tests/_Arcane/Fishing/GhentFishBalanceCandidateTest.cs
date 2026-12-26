@@ -17,7 +17,7 @@ using Robust.Shared.Serialization.Markdown.Value;
 
 namespace Content.IntegrationTests.Tests._Arcane.Fishing;
 
-/// <summary>Tests for the two Ghent species kept out of all catch pools; do not mount private map fixtures.</summary>
+/// <summary>Tests for the six isolated Ghent-root species kept out of all catch pools; do not mount private map fixtures.</summary>
 public sealed class GhentFishBalanceCandidateTest : InteractionTest
 {
     private const string GhentRoot = "ArcaneBaseGhentFish";
@@ -27,10 +27,18 @@ public sealed class GhentFishBalanceCandidateTest : InteractionTest
     [
         "ArcaneFishEuropeanEel",
         "ArcaneFishIde",
+        "ArcaneFishCommonBream",
+        "ArcaneFishEuropeanFlounder",
+        "ArcaneFishThicklipGreyMullet",
+        "ArcaneFishZander",
     ];
 
     [TestCase("ArcaneFishEuropeanEel", 0.034f, 200, 2)]
     [TestCase("ArcaneFishIde", 0.026f, 135, 2)]
+    [TestCase("ArcaneFishCommonBream", 0.031f, 175, 2)]
+    [TestCase("ArcaneFishEuropeanFlounder", 0.026f, 135, 2)]
+    [TestCase("ArcaneFishThicklipGreyMullet", 0.026f, 135, 2)]
+    [TestCase("ArcaneFishZander", 0.033f, 220, 2)]
     public async Task ResolvedFishAppraisesAndSlicesAsProposed(string species, float difficulty, int price, int quantity)
     {
         var whole = await SpawnTarget(species);
@@ -137,6 +145,9 @@ public sealed class GhentFishBalanceCandidateTest : InteractionTest
             foreach (var (id, parent) in new[]
             {
                 ("ArcaneFishCommonRoach", "ArcaneBaseTiberFish"),
+                ("ArcaneFishEuropeanPerch", "ArcaneBaseLesniFish"),
+                ("ArcaneFishNorthernPike", "ArcaneBaseEmeraldFish"),
+                ("ArcaneFishWalleye", "ArcaneBaseEmeraldFish"),
             })
             {
                 var fish = SProtoMan.Index<EntityPrototype>(id);
@@ -144,6 +155,11 @@ public sealed class GhentFishBalanceCandidateTest : InteractionTest
                 Assert.That(IsGhentDescendant(id), Is.False);
             }
 
+            // Round goby belongs to the independently staged global Lesni-root identity, if present.
+            // No second Ghent identity is introduced by this tranche.
+            if (SProtoMan.TryIndex<EntityPrototype>("ArcaneFishRoundGoby", out var goby))
+                Assert.That(goby.Parents, Does.Contain("ArcaneBaseLesniFish"));
+            Assert.That(IsGhentDescendant("ArcaneFishRoundGoby"), Is.False);
             Assert.That(IsGhentDescendant("FishBass"), Is.False);
         });
     }

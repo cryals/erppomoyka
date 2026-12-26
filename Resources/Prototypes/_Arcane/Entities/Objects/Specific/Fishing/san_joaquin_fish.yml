@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Stock-comparator appraisal, slicing and legacy fight adaptations, not measured wiki data.
+# Existing public San Joaquin art identifies distinct game species only.
+# No locations, catch availability, forms, domains or odds are registered here.
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseSanJoaquinFish
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/san_joaquin_resident_fish.rsi
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/san_joaquin_resident_fish.rsi
+
+- type: entity
+  parent: ArcaneBaseSanJoaquinFish
+  id: ArcaneFishCaliforniaRoach
+  name: California roach
+  description: A small dark-grey fish with a large head and a downturned mouth.
+  components:
+  - type: Sprite
+    state: california_roach
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseSanJoaquinFish
+  id: ArcaneFishStripedBass
+  name: Striped bass
+  description: A silvery bass with long dark stripes running from the gills towards the tail.
+  components:
+  - type: Sprite
+    state: striped_bass
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseSanJoaquinFish
+  id: ArcaneFishWhiteCatfish
+  name: White catfish
+  description: A broad-headed catfish with pale chin barbels.
+  components:
+  - type: Sprite
+    state: white_catfish
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2

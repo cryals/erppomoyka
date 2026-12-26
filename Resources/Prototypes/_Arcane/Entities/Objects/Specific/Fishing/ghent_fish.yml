@@ -45,3 +45,87 @@
     refineResult:
     - id: FoodMeatFish
       amount: 2
+
+# Isolated second tranche using existing public resident art. Appraisal,
+# slicing and legacy difficulty are local stock-comparator adaptations,
+# not source weight, per-kg prices, measured stats or probabilities.
+
+- type: entity
+  parent: ArcaneBaseGhentFish
+  id: ArcaneFishCommonBream
+  name: Common bream
+  description: A high-backed silvery-grey or bronze fish with dark fins.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/ghent_resident_fish.rsi
+    state: common_bream
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/ghent_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseGhentFish
+  id: ArcaneFishEuropeanFlounder
+  name: European flounder
+  description: A flat oval fish with both eyes on one side and brown or olive colouring.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/ghent_resident_fish.rsi
+    state: european_flounder
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/ghent_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.026
+  - type: StaticPrice
+    price: 135
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseGhentFish
+  id: ArcaneFishThicklipGreyMullet
+  name: Thicklip grey mullet
+  description: An elongated fish with two short dorsal fins and a thick upper lip.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/ghent_resident_fish.rsi
+    state: thicklip_grey_mullet
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/ghent_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.026
+  - type: StaticPrice
+    price: 135
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseGhentFish
+  id: ArcaneFishZander
+  name: Zander
+  description: An elongated predatory fish with a spiny dorsal fin.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/ghent_resident_fish.rsi
+    state: zander
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/ghent_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.033
+  - type: StaticPrice
+    price: 220
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
