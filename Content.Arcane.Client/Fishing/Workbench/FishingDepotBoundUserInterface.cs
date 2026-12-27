@@ -30,6 +30,12 @@ public sealed class FishingDepotBoundUserInterface(EntityUid owner, Enum uiKey) 
     protected override void ReceiveMessage(BoundUserInterfaceMessage message)
     {
         base.ReceiveMessage(message);
+        if (message is FishingDepotRecipeClosedMessage closed)
+        {
+            if (_menu != null && _binding != 0 && closed.Binding == _binding)
+                _menu.ConfirmRecipeClosed(closed.Sequence, closed.Tick);
+            return;
+        }
         if (message is not FishingDepotViewMessage view || _menu == null || view.Binding == 0)
             return;
         // The server assigns a new monotonically increasing binding on every accepted
@@ -39,6 +45,7 @@ public sealed class FishingDepotBoundUserInterface(EntityUid owner, Enum uiKey) 
             return;
         if (view.Binding != _binding)
         {
+            _menu.CancelRecipeReturn();
             _binding = view.Binding;
             _sent = 0;
             _acknowledged = 0;
@@ -82,6 +89,8 @@ public sealed class FishingDepotBoundUserInterface(EntityUid owner, Enum uiKey) 
             _completed = null;
         }
         _menu.UpdateState(_snapshot, _awaiting != null, _lastResult, _completed, completed, resetCatalogue);
+        if (completed && _completed == FishingDepotCommand.OpenRecipes)
+            _menu.ConfirmRecipeReturn(_acknowledged, _lastResult == FishingDepotResult.Success);
     }
 
     private void Send(FishingDepotCommand kind, NetEntity? item, FishingRigSlot? slot)
@@ -108,6 +117,8 @@ public sealed class FishingDepotBoundUserInterface(EntityUid owner, Enum uiKey) 
         };
         _sent = send;
         _awaiting = kind;
+        if (kind == FishingDepotCommand.OpenRecipes)
+            _menu.BeginRecipeReturn(Owner, send);
         _menu.UpdateState(state, true, null, null);
         SendMessage(command);
     }

@@ -111,8 +111,27 @@ public sealed partial class FishingDepotUiSystem : EntitySystem
 
     private void OnClosed(Entity<FishingDepotBenchComponent> bench, ref BoundUIClosedEvent args)
     {
-        if (Equals(args.UiKey, Key) && _viewers.TryGetValue(args.Actor, out var view) && view.Bench == bench.Owner)
+        if (!_viewers.TryGetValue(args.Actor, out var view) || view.Bench != bench.Owner)
+            return;
+
+        if (Equals(args.UiKey, Key))
+        {
             Retire(args.Actor, view, closeUi: false);
+            return;
+        }
+
+        if (!Equals(args.UiKey, LatheUiKey.Key) || view.RecipePortalSequence == 0)
+            return;
+
+        // The normal server close path has already removed this actor from the
+        // native Lathe UI. Publish only one acknowledgment for our accepted portal.
+        var sequence = view.RecipePortalSequence;
+        view.RecipePortalSequence = 0;
+        if (IsCurrentAndValid(args.Actor, view) && !_ui.IsUiOpen(bench.Owner, LatheUiKey.Key, args.Actor))
+        {
+            _ui.ServerSendUiMessage(view.Bench, Key,
+                new FishingDepotRecipeClosedMessage(view.Binding, sequence, _timing.CurTick), args.Actor);
+        }
     }
 
     private void OnDetached(PlayerDetachedEvent args)
@@ -154,7 +173,16 @@ public sealed partial class FishingDepotUiSystem : EntitySystem
 
         // Physical relocation can raise callbacks (including close, invalidating the UI).
         if (IsCurrentAndValid(actor, view))
+        {
+            if (message.Kind == FishingDepotCommand.OpenRecipes)
+            {
+                // Only a successful explicit portal with a real native UI open
+                // can establish the next owner-specific closure acknowledgment.
+                view.RecipePortalSequence = result == FishingDepotResult.Success &&
+                    _ui.IsUiOpen(view.Bench, LatheUiKey.Key, actor) ? message.Sequence : 0;
+            }
             Publish(actor, view, result, force: true);
+        }
     }
 
     private FishingDepotResult? Apply(EntityUid actor, View view, FishingDepotCommandMessage message)
@@ -278,6 +306,7 @@ public sealed partial class FishingDepotUiSystem : EntitySystem
         public readonly ICommonSession Session = session;
         public readonly ulong Binding = binding;
         public uint LastSequence;
+        public uint RecipePortalSequence;
         public TimeSpan NextBootstrap;
         public FishingDepotSnapshot? LastSnapshot;
     }

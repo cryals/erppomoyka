@@ -1,4 +1,5 @@
 using Robust.Shared.Serialization;
+using Robust.Shared.Timing;
 
 namespace Content.Arcane.Shared.Fishing.Logistics;
 
@@ -47,4 +48,14 @@ public sealed class FishingDepotViewMessage(
     public readonly uint Acknowledged = acknowledged;
     public readonly FishingDepotSnapshot Snapshot = snapshot;
     public readonly FishingDepotResult? OperationResult = operationResult;
+}
+
+/// <summary>Server-confirmed native recipe closure for one accepted assembly portal.</summary>
+[Serializable, NetSerializable]
+public sealed class FishingDepotRecipeClosedMessage(ulong binding, uint sequence, GameTick tick)
+    : BoundUserInterfaceMessage
+{
+    public readonly ulong Binding = binding;
+    public readonly uint Sequence = sequence;
+    public readonly GameTick Tick = tick;
 }

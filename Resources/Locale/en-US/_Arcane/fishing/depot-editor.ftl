@@ -71,7 +71,7 @@ fishing-depot-tab-assembly = Rod assembly
 fishing-depot-tab-recipes = Recipes
 fishing-depot-open-recipes = Open recipe catalogue
 fishing-depot-recipes-draft = Your assembly is saved in this window. Finish or cancel the draft before opening the fabrication catalogue.
-fishing-depot-recipes-native = Open the workshop's fabrication catalogue to inspect actual unlocked designs and materials. The catalogue uses the workshop's normal power and research requirements.
+fishing-depot-recipes-native = Open the workshop's fabrication catalogue to inspect actual unlocked designs and materials. The catalogue uses the workshop's normal power and research requirements. Close the catalogue to return to the still-open rod assembly.
 fishing-depot-recover-origin = Your completed rod is held securely at the original tackle rack. Restore the original live link or collect it directly at that rack.
 
 fishing-depot-slot-terminal-short = Hook/lure

@@ -13,7 +13,7 @@ namespace Content.Arcane.Client.Fishing.Workbench;
 /// Per-opener depot editor. The right-hand inspector is scoped by clicking a real rig attachment.
 /// Nothing here changes an item until the server confirms the exact draft command.
 /// </summary>
-public sealed class FishingDepotWindow : FancyWindow
+public sealed partial class FishingDepotWindow : FancyWindow
 {
     private static readonly Color Ink = Color.FromHex("#EBEFEC");
     private static readonly Color Light = Color.FromHex("#CDD8D5");
@@ -327,6 +327,8 @@ public sealed class FishingDepotWindow : FancyWindow
         if (CatalogueHasPointerGesture())
             return;
 
+        if (!recipes)
+            CancelRecipeReturn();
         _showRecipes = recipes;
         Render();
         (recipes ? _recipesTab : _assemblyTab).GrabKeyboardFocus();
@@ -355,6 +357,7 @@ public sealed class FishingDepotWindow : FancyWindow
 
     protected override void ExitedTree()
     {
+        CancelRecipeReturn();
         if (_resizeParent is { } parent)
             parent.OnResized -= FitAfterParentResize;
         _fitAfterLayout = false;
@@ -378,6 +381,7 @@ public sealed class FishingDepotWindow : FancyWindow
         }
 
         UpdateCatalogueLayout();
+        ObserveRecipeReturn(args.DeltaSeconds);
         if (_revealComparisonInfoAfterLayout)
         {
             if (!_comparisonExplanation.VisibleInTree)
@@ -751,6 +755,8 @@ public sealed class FishingDepotWindow : FancyWindow
             HighlightDrop(null);
         _snapshot = snapshot;
         _pending = pending;
+        if (snapshot.Status == FishingDepotResult.Unavailable || snapshot.DraftId != 0)
+            CancelRecipeReturn();
         _result = result;
         _completed = completed;
         Render();
