@@ -137,6 +137,11 @@
   name: Smallmouth buffalo
   description: A broad freshwater fish with a high back and a small mouth under the snout.
   components:
+  # Arcane measured-tackle adaptation: the source describes a larger bottom feeder
+  # inhabiting moderate/fast current. Reuse the existing sustained comparator,
+  # not a measured fish force or a Fishing Planet waveform.
+  - type: MeasuredFloatFishBehavior
+    fightPattern: Sustained
   - type: Sprite
     state: smallmouth_buffalo
   - type: Fish
