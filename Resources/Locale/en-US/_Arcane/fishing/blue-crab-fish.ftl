@@ -1,0 +1,16 @@
+ent-ArcaneFishAmericanGizzardShad = American gizzard shad
+    .desc = A laterally compressed schooling fish of the herring family.
+ent-ArcaneFishBigmouthBuffalo = Bigmouth buffalo
+    .desc = A tall-bodied fish with large scales and a long dorsal fin.
+ent-ArcaneFishBlackDrum = Black drum
+    .desc = A broad-bodied drum with small barbels beneath its jaw.
+ent-ArcaneFishBonefish = Bonefish
+    .desc = A slender silvery coastal fish with a large dorsal fin.
+ent-ArcaneFishPermit = Permit
+    .desc = A deep-bodied coastal fish with a curved dorsal fin.
+ent-ArcaneFishShoalBass = Shoal bass
+    .desc = An olive bass with distinct dark tiger stripes.
+ent-ArcaneFishSouthernFlounder = Southern flounder
+    .desc = A flat, brownish coastal fish with small mottled markings.
+ent-ArcaneFishSpeckledPeacockBass = Speckled peacock bass
+    .desc = A slender-bodied peacock bass with pale speckles and dark bars.
