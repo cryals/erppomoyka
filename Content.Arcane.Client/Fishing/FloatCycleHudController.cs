@@ -9,7 +9,6 @@ using Content.Client.Localizations;
 using Content.Client.UserInterface.Controls;
 using Content.Client.UserInterface.Screens;
 using Content.Client.UserInterface.Systems.Hotbar.Widgets;
-using Content.Shared.HUD;
 using Content.Shared.Input;
 using Robust.Client.Audio;
 using Robust.Client.Graphics;
@@ -18,7 +17,6 @@ using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controllers;
 using Robust.Client.UserInterface.Controls;
-using Robust.Shared;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.GameObjects;
@@ -26,7 +24,6 @@ using Robust.Shared.Configuration;
 using Robust.Shared.Localization;
 using Robust.Shared.Maths;
 using Robust.Shared.Player;
-using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Arcane.Client.Fishing;
@@ -38,7 +35,6 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IConfigurationManager _configuration = default!;
-    [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private IInputManager _input = default!;
     [Dependency] private DynamicLocalizationManager _localization = default!;
     [Dependency] private ILocalizationManager _loc = default!;
@@ -72,6 +68,10 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     private TextureRect _strikeCue = default!;
     private FloatReelDial _dial = default!;
     private string _phaseKey = "float-fishing-casting";
+    private readonly CaptionCache _caption = new();
+    private CultureInfo? _readingCulture;
+    private byte? _lastTension;
+    private ushort? _lastDistance;
     private uint? _playedStrikeNonce;
     private (NetEntity Actor, uint Nonce)? _entryOwner;
     private bool _wasInside;
@@ -85,13 +85,14 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
 
     public void OnStateEntered(GameplayState state)
     {
+        _caption.Clear();
+        InvalidateReadings();
         _phase = MakeLabel("float-fishing-casting", contrast: true);
         _reading = MakeLabel(contrast: true);
         _reading.Name = "FloatCycleDistance";
-        _reading.Text = FormatDistance(0);
         _percent = MakeLabel();
         _percent.Name = "FloatCycleTension";
-        _percent.Text = Loc.GetString("float-fishing-tension-short", ("tension", 0));
+        UpdateReadings(0, 0);
         _percent.HorizontalAlignment = Control.HAlignment.Center;
         _percent.VerticalAlignment = Control.VAlignment.Center;
         _percent.ClipText = false;
@@ -99,13 +100,14 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         _fallbackKeycap = FloatReelDial.Load(_resources, "strike_keycap.png");
         _keycapArt = new StyleBoxTexture
         {
-            Texture = _fallbackKeycap,
+            Texture = _dial.Keycap ?? _fallbackKeycap,
             ContentMarginLeftOverride = 4,
             ContentMarginRightOverride = 4,
             ContentMarginTopOverride = 0,
             ContentMarginBottomOverride = 0,
         };
         _keycapArt.SetPatchMargin(StyleBox.Margin.All, 4f);
+        _dial.ThemeArtChanged += UpdateKeycapArt;
         _centerBind = new FloatKeycapLabel();
         _footerBind = new FloatKeycapLabel();
         _centerKeycap = MakeKeycap(_centerBind);
@@ -158,7 +160,6 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             Children = { _phase, dialArea, footer, _fightControls },
         };
         UIManager.PopupRoot.AddChild(_panel);
-        _configuration.OnValueChanged(CVars.InterfaceTheme, OnThemeChanged, true);
         _configuration.OnValueChanged(ArcaneCVars.FishingMouseWheel, OnFishingWheelChanged);
         _input.OnKeyBindingAdded += OnKeyBindingChanged;
         _input.OnKeyBindingRemoved += OnKeyBindingChanged;
@@ -177,7 +178,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
 
     public void OnStateExited(GameplayState state)
     {
-        _configuration.UnsubValueChanged(CVars.InterfaceTheme, OnThemeChanged);
+        _dial.ThemeArtChanged -= UpdateKeycapArt;
         _configuration.UnsubValueChanged(ArcaneCVars.FishingMouseWheel, OnFishingWheelChanged);
         _input.OnKeyBindingAdded -= OnKeyBindingChanged;
         _input.OnKeyBindingRemoved -= OnKeyBindingChanged;
@@ -185,6 +186,8 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         _localization.CultureChanged -= OnCultureChanged;
         _panel?.Dispose();
         _panel = null;
+        _caption.Clear();
+        InvalidateReadings();
         _shown = null;
         _previousOutcome = null;
         _playedStrikeNonce = null;
@@ -206,11 +209,17 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             _panel.Visible = true;
             if (!ReferenceEquals(_shown, view))
                 Display(view);
+            UpdateReadings(view.TensionPercent, view.DistanceTenths);
             UpdateStrikeFeedback(view, _fishing.StrikeAcceptedAt);
             UpdateFightControls(view.Phase is FloatPhase.Strike or FloatPhase.Fight);
             return;
         }
 
+        if (_shown != null)
+        {
+            _caption.Clear();
+            InvalidateReadings();
+        }
         _shown = null;
         _playedStrikeNonce = null;
         ResetTargetEntry();
@@ -226,7 +235,14 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         {
             _previousOutcome = outcome;
             _outcomeUntil = _timing.RealTime + TimeSpan.FromSeconds(2);
-            _phase.Text = Loc.GetString(outcome.Value switch
+            if (outcome is FloatOutcome.Escaped or FloatOutcome.MissedBite or FloatOutcome.RetrieveFailed)
+                PlayCue(LostSound);
+        }
+
+        _panel.Visible = outcome != null && _timing.RealTime < _outcomeUntil;
+        if (_panel.Visible && outcome is { } result)
+        {
+            var key = result switch
             {
                 FloatOutcome.Landed => "float-fishing-caught",
                 FloatOutcome.JunkLanded => "float-fishing-junk-retrieved",
@@ -234,18 +250,20 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
                 FloatOutcome.MissedBite => "float-fishing-missed",
                 FloatOutcome.Escaped => "float-fishing-escaped",
                 _ => "float-fishing-cancelled",
-            });
-            if (outcome is FloatOutcome.Escaped or FloatOutcome.MissedBite or FloatOutcome.RetrieveFailed)
-                PlayCue(LostSound);
+            };
+            SetIfChanged(_phase, _caption.Resolve(key, null, _loc.DefaultCulture));
         }
-
-        _panel.Visible = outcome != null && _timing.RealTime < _outcomeUntil;
+        else
+        {
+            _caption.Clear();
+        }
     }
 
     private void Display(FloatCycleViewEvent view)
     {
         if (_shown?.Phase != view.Phase || _shown?.Nonce != view.Nonce)
         {
+            _caption.Clear();
             if (view.Phase == FloatPhase.Nibble)
                 PlayCue(BiteSound);
             else if (view.Phase == FloatPhase.Ready)
@@ -280,8 +298,40 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             _ when low => "float-fishing-low-tension",
             _ => "float-fishing-playing",
         };
-        _percent.Text = Loc.GetString("float-fishing-tension-short", ("tension", (int) view.TensionPercent));
-        _reading.Text = FormatDistance(view.DistanceTenths);
+    }
+
+    private void InvalidateReadings()
+    {
+        _readingCulture = null;
+        _lastTension = null;
+        _lastDistance = null;
+    }
+
+    private void UpdateReadings(byte tension, ushort distance)
+    {
+        var culture = _loc.DefaultCulture;
+        if (!Equals(_readingCulture, culture))
+        {
+            InvalidateReadings();
+            _readingCulture = culture;
+        }
+
+        if (_lastTension != tension)
+        {
+            _lastTension = tension;
+            SetIfChanged(_percent, Loc.GetString("float-fishing-tension-short", ("tension", (int) tension)));
+        }
+        if (_lastDistance != distance)
+        {
+            _lastDistance = distance;
+            SetIfChanged(_reading, FormatDistance(distance));
+        }
+    }
+
+    private static void SetIfChanged(Label label, string value)
+    {
+        if (label.Text != value)
+            label.Text = value;
     }
 
     private static bool IsPassive(FloatCycleViewEvent view)
@@ -298,14 +348,8 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         return Loc.GetString("float-fishing-distance", ("distance", formatted));
     }
 
-    private void OnThemeChanged(string selected)
-    {
-        var theme = string.IsNullOrWhiteSpace(selected)
-            ? FloatReelDial.DefaultTheme
-            : _prototypes.TryIndex<HudThemePrototype>(selected, out var known) ? known.ID : null;
-        _dial.SetTheme(theme);
-        _keycapArt.Texture = _dial.Keycap ?? _fallbackKeycap;
-    }
+    private void UpdateKeycapArt()
+        => _keycapArt.Texture = _dial.Keycap ?? _fallbackKeycap;
 
     private void OnKeyBindingChanged(IKeyBinding binding)
     {
@@ -318,8 +362,10 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
 
     private void OnCultureChanged(CultureInfo before, CultureInfo after)
     {
+        _caption.Clear();
+        InvalidateReadings();
         UpdateBinding();
-        _reading.Text = FormatDistance(_shown?.DistanceTenths ?? 0);
+        UpdateReadings(_shown?.TensionPercent ?? (byte) 0, _shown?.DistanceTenths ?? (ushort) 0);
     }
 
     private void UpdateBinding()
@@ -397,15 +443,15 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
                   acceptedAt is { } time && _timing.RealTime - time < StrikeCueDuration;
         // Replace the waiting caption, not the action, binding, tension, or timing sector.
         var key = cue ? "float-fishing-strike-accepted" : _phaseKey;
-        var header = Loc.GetString(key);
+        (FishingWeather Weather, ushort Minute)? sample = null;
+        // Sample actual map authority every frame, including loss of ownership or pause.
+        // Cache only presentation text, never the source of weather or the strike clock.
         if (!cue && view.Phase == FloatPhase.Settled && _fishing != null &&
-            _fishing.TryGetLocalFishingTime(out var weather, out var localMinute) &&
-            FormatWaitingConditions(weather, localMinute) is { } conditions)
+            _fishing.TryGetLocalFishingTime(out var weather, out var localMinute))
         {
-            header = conditions;
+            sample = (weather, localMinute);
         }
-        if (_phase.Text != header)
-            _phase.Text = header;
+        SetIfChanged(_phase, _caption.Resolve(key, sample, _loc.DefaultCulture));
         if (cue && _playedStrikeNonce != view.Nonce)
         {
             _playedStrikeNonce = view.Nonce;
@@ -480,6 +526,34 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
 
         _audio?.PlayGlobal(TargetEntrySound, Filter.Local(), false,
             AudioParams.Default.AddVolume(-8f + SharedAudioSystem.GainToVolume(gain)));
+    }
+
+    // One-entry cache, bounded regardless of time/location/session changes. Only
+    // localized strings are retained. The caller still samples the real map each frame.
+    internal sealed class CaptionCache
+    {
+        private (string Key, (FishingWeather Weather, ushort Minute)? Sample, CultureInfo? Culture)? _key;
+        private string? _value;
+
+        public void Clear()
+        {
+            _key = null;
+            _value = null;
+        }
+
+        public string Resolve(string key, (FishingWeather Weather, ushort Minute)? sample, CultureInfo? culture)
+        {
+            var current = (Key: key, Sample: sample, Culture: culture);
+            if (_key == current && _value is { } cached)
+                return cached;
+
+            var value = sample is { } conditions
+                ? FormatWaitingConditions(conditions.Weather, conditions.Minute) ?? Loc.GetString(key)
+                : Loc.GetString(key);
+            _key = current;
+            _value = value;
+            return value;
+        }
     }
 
     // One concise caption, only while waiting. Weather here is the authoritative

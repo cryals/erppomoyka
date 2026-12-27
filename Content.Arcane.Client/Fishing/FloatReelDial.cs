@@ -50,7 +50,7 @@ internal sealed class FloatReelDial : Control
 
         _resources = resources;
         _defaultZone = _zone = Load(resources, "strike_reel_zone_pip.png");
-        SetTheme(DefaultTheme);
+        SetTheme(Theme.ID);
         _tension = Load(resources, "strike_reel_tension_pip.png");
         _warning = Load(resources, "strike_reel_warning_pip.png");
         _tip = Load(resources, "strike_reel_tension_tip.png");
@@ -65,13 +65,25 @@ internal sealed class FloatReelDial : Control
     }
 
     public Texture? Keycap { get; private set; }
+    internal Texture? DialTexture => _dial;
+    internal Texture ZoneTexture => _zone;
+    public event Action? ThemeArtChanged;
 
-    public void SetTheme(string? theme)
+    protected override void OnThemeUpdated()
     {
-        var art = theme == null ? default : FindThemeArt(theme);
-        _dial = art.Dial ?? FindThemeArt(DefaultTheme).Dial;
-        _zone = art.Zone ?? _defaultZone;
-        Keycap = art.Keycap ?? FindThemeArt(DefaultTheme).Keycap;
+        base.OnThemeUpdated();
+        SetTheme(Theme.ID);
+        ThemeArtChanged?.Invoke();
+    }
+
+    private void SetTheme(string theme)
+    {
+        // Follow the effective inherited UI theme, not a possibly stale/invalid CVar.
+        var art = FindThemeArt(theme);
+        var fallback = FindThemeArt(DefaultTheme);
+        _dial = art.Dial ?? fallback.Dial;
+        _zone = art.Zone ?? fallback.Zone ?? _defaultZone;
+        Keycap = art.Keycap ?? fallback.Keycap;
     }
 
     private ThemeArt FindThemeArt(string theme)

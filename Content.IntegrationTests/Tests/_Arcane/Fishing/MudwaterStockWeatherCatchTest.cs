@@ -2,6 +2,8 @@
 
 #nullable enable
 using System.Linq;
+using System.Globalization;
+using Robust.Shared.Localization;
 using System.Numerics;
 using Content.Arcane.Client.Fishing;
 using Content.Client.Gameplay;
@@ -263,6 +265,9 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
 
             var nibble = false;
             var waitingCaption = false;
+            ushort? previousWaitingMinute = null;
+            string? previousWaitingText = null;
+            var waitingMinuteChanged = false;
             var poll = Pair.SecondsToTicks(0.25f);
             for (var elapsed = 0; elapsed < Pair.SecondsToTicks(45) && !nibble; elapsed += poll)
             {
@@ -275,7 +280,7 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
                 });
                 // Observe the actual live circular HUD during a naturally settled cast.
                 // The exact time must be the current physical map's replicated sample.
-                if (!waitingCaption && !nibble)
+                if (!nibble)
                 {
                     await Client.WaitAssertion(() =>
                     {
@@ -284,18 +289,67 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
                             !fishing.TryGetLocalFishingTime(out var localWeather, out var localMinute))
                             return;
                         var ui = Client.ResolveDependency<IUserInterfaceManager>();
-                        ui.GetUIController<FloatCycleHudController>().FrameUpdate(new FrameEventArgs(0));
+                        var controller = ui.GetUIController<FloatCycleHudController>();
+                        controller.FrameUpdate(new FrameEventArgs(0));
                         var panel = ui.PopupRoot.Children.Single(c => c.Name == "FloatCycleHud");
+                        var label = panel.Children.OfType<Label>().Single();
                         var caption = FloatCycleHudController.FormatWaitingConditions(localWeather, localMinute);
                         Assert.That(panel.Visible, Is.True);
                         Assert.That(caption, Is.Not.Null);
-                        Assert.That(panel.Children.OfType<Label>().Single().Text, Is.EqualTo(caption));
+                        Assert.That(label.Text, Is.EqualTo(caption));
+                        if (!waitingCaption)
+                        {
+                            // Real loaded locale bundles; no fabricated view or time. Restore before
+                            // ticking either process, so the existing gameplay fixture stays intact.
+                            var locale = Client.ResolveDependency<ILocalizationManager>();
+                            var previous = locale.DefaultCulture!;
+                            try
+                            {
+                                foreach (var culture in new[] { "ru-RU", "en-US" })
+                                {
+                                    locale.SetCulture(CultureInfo.GetCultureInfo(culture));
+                                    controller.FrameUpdate(new FrameEventArgs(0));
+                                    var first = label.Text;
+                                    Assert.That(first, Is.EqualTo(FloatCycleHudController.FormatWaitingConditions(localWeather, localMinute)));
+                                    Assert.That(first, Does.StartWith(culture == "ru-RU" ? "Условия ловли" : "Fishing conditions"));
+                                    var distance = panel.GetChild(2).Children.OfType<Label>().Single();
+                                    var percent = panel.GetChild(1).Children.OfType<Label>().Single();
+                                    var firstDistance = distance.Text;
+                                    var firstPercent = percent.Text;
+                                    controller.FrameUpdate(new FrameEventArgs(0));
+                                    Assert.That(label.Text, Is.SameAs(first));
+                                    Assert.That(distance.Text, Is.SameAs(firstDistance));
+                                    Assert.That(percent.Text, Is.SameAs(firstPercent));
+                                }
+                            }
+                            finally
+                            {
+                                locale.SetCulture(previous);
+                                controller.FrameUpdate(new FrameEventArgs(0));
+                            }
+                        }
+                        var stable = label.Text;
+                        controller.FrameUpdate(new FrameEventArgs(0));
+                        Assert.That(label.Text, Is.SameAs(stable));
+                        if (previousWaitingMinute is { } previousMinute)
+                        {
+                            if (previousMinute == localMinute)
+                                Assert.That(label.Text, Is.SameAs(previousWaitingText));
+                            else
+                            {
+                                Assert.That(label.Text, Is.Not.EqualTo(previousWaitingText));
+                                waitingMinuteChanged = true;
+                            }
+                        }
+                        previousWaitingMinute = localMinute;
+                        previousWaitingText = label.Text;
                         waitingCaption = true;
                     });
                 }
             }
 
             Assert.That(waitingCaption, Is.True, "A real Settled view must show the local sampled clock before the bite.");
+            Assert.That(waitingMinuteChanged, Is.True, "Actual replicated local minutes must update the visible caption.");
             Assert.That(nibble, Is.True, "The original pilot water must produce an actual bite.");
             await Server.WaitAssertion(() =>
             {
@@ -339,8 +393,13 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
                 var ui = Client.ResolveDependency<IUserInterfaceManager>();
                 ui.GetUIController<FloatCycleHudController>().FrameUpdate(new FrameEventArgs(0));
                 var panel = ui.PopupRoot.Children.Single(c => c.Name == "FloatCycleHud");
-                Assert.That(panel.Children.OfType<Label>().Single().Text, Is.EqualTo(Loc.GetString("float-fishing-bite")),
+                var label = panel.Children.OfType<Label>().Single();
+                Assert.That(label.Text, Is.EqualTo(Loc.GetString("float-fishing-bite")),
                     "The actual Nibble phase replaces the waiting clock, preserving strike clarity.");
+                Assert.That(label.Text, Is.Not.EqualTo(previousWaitingText));
+                var strikeCaption = label.Text;
+                ui.GetUIController<FloatCycleHudController>().FrameUpdate(new FrameEventArgs(0));
+                Assert.That(label.Text, Is.SameAs(strikeCaption));
             });
 
             // Real use-in-hand, not a server shortcut accepting a strike packet.
@@ -453,6 +512,15 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
                 var presentation = CEntMan.System<FloatCycleClientSystem>();
                 Assert.That(presentation.CurrentView, Is.Null);
                 Assert.That(presentation.LastOutcome, Is.EqualTo(FloatOutcome.Landed));
+                var ui = Client.ResolveDependency<IUserInterfaceManager>();
+                var controller = ui.GetUIController<FloatCycleHudController>();
+                controller.FrameUpdate(new FrameEventArgs(0));
+                var panel = ui.PopupRoot.Children.Single(c => c.Name == "FloatCycleHud");
+                var label = panel.Children.OfType<Label>().Single();
+                Assert.That(label.Text, Is.EqualTo(Loc.GetString("float-fishing-caught")));
+                var finalCaption = label.Text;
+                controller.FrameUpdate(new FrameEventArgs(0));
+                Assert.That(label.Text, Is.SameAs(finalCaption));
             });
             await Server.WaitAssertion(() =>
             {

@@ -80,6 +80,8 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
         int selectedRound = 0;
         FishingWeatherSchedule stock = null!;
         FishClockSample last = default;
+        var captionCaches = new Dictionary<string, FloatCycleHudController.CaptionCache>();
+        var previousCaptions = new Dictionary<string, string>();
 
         async Task TickBoth(int ticks)
         {
@@ -508,8 +510,14 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
                         };
                         var time = $"{localMinute / 60:D2}:{localMinute % 60:D2}";
                         var prefix = russian ? "Условия ловли" : "Fishing conditions";
-                        var text = FloatCycleHudController.FormatWaitingConditions(modelWeather, localMinute);
+                        if (!captionCaches.TryGetValue(culture, out var cache))
+                            captionCaches[culture] = cache = new FloatCycleHudController.CaptionCache();
+                        var text = cache.Resolve("float-fishing-waiting", (modelWeather, localMinute), locale.DefaultCulture);
                         Assert.That(text, Is.EqualTo($"{prefix}: {time} · {name}"));
+                        Assert.That(cache.Resolve("float-fishing-waiting", (modelWeather, localMinute), locale.DefaultCulture), Is.SameAs(text));
+                        if (previousCaptions.TryGetValue(culture, out var old))
+                            Assert.That(text, Is.Not.EqualTo(old), "The same cache sees the actual observed Rain-to-Wind front.");
+                        previousCaptions[culture] = text;
                         probe.Text = text!;
                         probe.Measure(new Vector2(float.PositiveInfinity));
                         Assert.That(probe.DesiredSize.X, Is.LessThanOrEqualTo(242f),
