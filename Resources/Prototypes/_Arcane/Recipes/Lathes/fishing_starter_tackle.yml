@@ -97,3 +97,26 @@
   materials:
     Steel: 100
     Plastic: 100
+
+# Station material adaptation: use the existing advanced reel and standard mono comparators.
+# Unlock both together through FishingEquipAdv; source ratings are not recipe prices.
+- type: latheRecipe
+  id: ArcaneFishingTackleReelRearSpin
+  result: ArcaneFishingTackleReelRearSpin
+  categories:
+  - Service
+  completetime: 4
+  applyMaterialDiscount: false
+  materials:
+    Steel: 100
+    Plastic: 100
+
+- type: latheRecipe
+  id: ArcaneFishingTackleLineMono018
+  result: ArcaneFishingTackleLineMono018
+  categories:
+  - Service
+  completetime: 2
+  applyMaterialDiscount: false
+  materials:
+    Plastic: 100

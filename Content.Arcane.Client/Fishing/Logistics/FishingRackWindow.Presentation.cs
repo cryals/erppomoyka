@@ -49,10 +49,12 @@ public sealed partial class FishingRackWindow
             "ArcaneFishingTackleLineFly" or
             "ArcaneFishingTackleLineHeat" or
             "ArcaneFishingTackleLineMono" or
+            "ArcaneFishingTackleLineMono018" or
             "ArcaneFishingTackleLineWire" => "line",
             "ArcaneFishingTackleReelBluespace" or
             "ArcaneFishingTackleReelFlyCenter" or
             "ArcaneFishingTackleReelFineSpin" or
+            "ArcaneFishingTackleReelRearSpin" or
             "ArcaneFishingTackleReelLowCast" or
             "ArcaneFishingTackleReelOpenSpin" or
             "ArcaneFishingTackleReelPowerDrum" => "reel",

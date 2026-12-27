@@ -95,6 +95,31 @@ public sealed class FishingRigBalanceTest
     }
 
     [Test]
+    public void RearDragPairUsesOnlyTheExactMeasuredSpoolRow()
+    {
+        const string rear = "ArcaneFishingTackleReelRearSpin";
+        const string thicker = "ArcaneFishingTackleLineMono018";
+        var pair = FishingGearWikiRatings.Resolve(Tele, rear, thicker)!.Value;
+        Assert.That(pair.Reel, Is.EqualTo(new FishingReelRating(2, 70, 5.8)));
+        Assert.That(pair.Line.DiameterMm, Is.EqualTo(0.18));
+        Assert.That(pair.Line.BreakKgf, Is.EqualTo(1.40));
+        Assert.That(pair.Line.SpoolM, Is.EqualTo(137.16).Within(1e-8));
+        Assert.That(pair.LoadedLineM, Is.EqualTo(75));
+        Assert.That(pair.FailureLimitKgf, Is.EqualTo(1.40));
+        Assert.That(pair.LineOutsideRecommendation, Is.False);
+        Assert.That(pair.RetrieveTilesPerSecond, Is.EqualTo(2.38).Within(1e-8));
+        Assert.That(pair.HighestSafeDragClick(8), Is.EqualTo(5));
+        Assert.That(pair.ApplyDrag(1.40, 5, 8).SpoolSlips, Is.True);
+        Assert.That(pair.ApplyDrag(1.40, 6, 8).Failure, Is.EqualTo(FishingRodFailure.Line));
+        Assert.That(FishingGearWikiRatings.Resolve(Tele, rear, Mono)!.Value.LoadedLineM, Is.Null);
+        Assert.That(FishingGearWikiRatings.Resolve(Tele, Reel, thicker)!.Value.LoadedLineM, Is.Null);
+        Assert.That(FishingGearWikiRatings.Resolve(Tele, "ArcaneFishingTackleReelFineSpin", thicker)!.Value.LoadedLineM, Is.Null);
+        var old = FishingGearWikiRatings.Resolve(Tele, "ArcaneFishingTackleReelFineSpin", Mono)!.Value;
+        Assert.That(old.LoadedLineM, Is.EqualTo(100));
+        Assert.That(old.FailureLimitKgf, Is.EqualTo(0.90));
+    }
+
+    [Test]
     public void QuantityInputsDoNotSilentlyTurnInvalidValuesIntoNumbers()
     {
         var rig = FishingGearWikiRatings.Resolve(Ash, Reel, Mono)!.Value;

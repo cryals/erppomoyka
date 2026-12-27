@@ -54,6 +54,39 @@ public sealed class FishingInspectorComparisonTest
         Assert.That(FishingDepotInspectorModel.MeasurePlan(occupied, true).BaseCastTiles, Is.Null);
     }
 
+    [Test]
+    public void RearDragPairShowsOnlyVerifiedCapacityAndDoesNotMutateDraft()
+    {
+        const string rear = "ArcaneFishingTackleReelRearSpin", thicker = "ArcaneFishingTackleLineMono018";
+        var stock = Stock();
+        var original = FishingDepotInspectorModel.MeasurePlan(stock, false);
+        var mixed = FishingDepotInspectorModel.MeasurePlan(stock, true, Option(FishingRigSlot.Reel, rear));
+        Assert.That(mixed.RearPairInvolved, Is.True);
+        Assert.That(mixed.LoadedLineM, Is.Null);
+        Assert.That(mixed.BaseCastTiles, Is.Null);
+        Assert.That(mixed.Limit, Is.EqualTo(original.Limit));
+
+        var drafted = stock with
+        {
+            Slots = stock.Slots.Select(x => x.Slot switch
+            {
+                FishingRigSlot.Body => x with { Proposed = new(new NetEntity(101), Tele, Tele) },
+                FishingRigSlot.Reel => x with { Proposed = new(new NetEntity(102), rear, rear) },
+                _ => x,
+            }).ToArray(),
+        };
+        var candidate = Option(FishingRigSlot.Line, thicker);
+        var paired = FishingDepotInspectorModel.MeasurePlan(drafted, true, candidate);
+        Assert.That(paired.RearPairInvolved, Is.True);
+        Assert.That(paired.LoadedLineM, Is.EqualTo(75));
+        Assert.That(paired.Limit, Is.EqualTo((1.40d, FishingRodFailure.Line)));
+        Assert.That(paired.BaseCastTiles, Is.EqualTo(7d * 6.5 / 4.5).Within(1e-8));
+        Assert.That(FishingDepotInspectorModel.MeasurePlan(drafted, true).LoadedLineM, Is.Null);
+        Assert.That(FishingDepotInspectorModel.MeasurePlan(drafted, false), Is.EqualTo(original));
+        Assert.That(FishingDepotInspectorModel.Rating(rear, FishingDepotSortField.ReelPickup), Is.EqualTo(70));
+        Assert.That(FishingDepotInspectorModel.Rating(thicker, FishingDepotSortField.LineBreak), Is.EqualTo(1.40));
+    }
+
     private static FishingDepotEntry Option(FishingRigSlot slot, string model)
         => new(new NetEntity(99), model, model, FishingDepotKind.Part, 1, slot, FishingDepotAvailability.Free, FishingDepotResult.Success);
 

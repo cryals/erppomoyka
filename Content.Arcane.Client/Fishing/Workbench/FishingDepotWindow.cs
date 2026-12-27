@@ -1198,6 +1198,15 @@ public sealed partial class FishingDepotWindow : FancyWindow
         if (installed.BaseCastTiles is { } oldCast && next.BaseCastTiles is { } newCast && oldCast != newCast)
             comparison += "\n" + Loc.GetString("fishing-depot-base-cast",
                 ("from", DisplayNumber(Math.Round(oldCast, 1))), ("to", DisplayNumber(Math.Round(newCast, 1))));
+        if (next.RearPairInvolved || installed.RearPairInvolved)
+        {
+            comparison += "\n" + (next.LoadedLineM is not { } loaded
+                ? Loc.GetString("fishing-depot-rear-pair-capacity-unknown")
+                : installed.LoadedLineM is { } oldLoaded && oldLoaded != loaded
+                    ? Loc.GetString("fishing-depot-rear-pair-capacity-change",
+                        ("from", DisplayNumber(oldLoaded)), ("to", DisplayNumber(loaded)))
+                    : Loc.GetString("fishing-depot-rear-pair-capacity", ("length", DisplayNumber(loaded))));
+        }
         return comparison;
     }
 

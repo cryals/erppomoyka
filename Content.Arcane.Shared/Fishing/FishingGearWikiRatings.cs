@@ -35,6 +35,7 @@ public static class FishingGearWikiRatings
         "ArcaneFishingTackleReelOpenSpin" => FishingWikiReelModel.MiniSpin800,
         "ArcaneFishingTackleReelLowCast" => FishingWikiReelModel.LowDex1000S,
         "ArcaneFishingTackleReelFineSpin" => FishingWikiReelModel.CallistoXs1000,
+        "ArcaneFishingTackleReelRearSpin" => FishingWikiReelModel.CallistoXsr1400,
         _ => null,
     };
 
@@ -44,13 +45,16 @@ public static class FishingGearWikiRatings
         FishingWikiReelModel.MiniSpin800 => new(1.25, 50, 5.5),
         FishingWikiReelModel.LowDex1000S => new(3, 60, 7.4),
         FishingWikiReelModel.CallistoXs1000 => new(2.20, 60, 5.3),
+        // Spinning reels, regular rear-drag Callisto XSR 1400 (not XS 1000).
+        FishingWikiReelModel.CallistoXsr1400 => new(2.00, 70, 5.8),
         _ => null,
     };
 
     public static FishingLineRating? Line(string? lineId) => lineId switch
     {
-        // BASIC retail listings, weakest measured variant of each material.
+        // BASIC retail listings with explicitly measured material and diameter rows.
         "ArcaneFishingTackleLineMono" => new(FishingLineMaterial.Mono, 0.12, 0.90, BasicSpoolMetres),
+        "ArcaneFishingTackleLineMono018" => new(FishingLineMaterial.Mono, 0.18, 1.40, BasicSpoolMetres),
         "ArcaneFishingTackleLineBraid" => new(FishingLineMaterial.Braid, 0.12, 1.80, BasicSpoolMetres),
         "ArcaneFishingTackleLineFluorocarbon" => new(FishingLineMaterial.Fluorocarbon, 0.20, 2.70, BasicSpoolMetres),
         _ => null,
@@ -77,6 +81,7 @@ public static class FishingGearWikiRatings
             (FishingWikiReelModel.MiniSpin800, FishingLineMaterial.Braid, 0.12) => 80,
             (FishingWikiReelModel.LowDex1000S or FishingWikiReelModel.CallistoXs1000,
                 FishingLineMaterial.Mono or FishingLineMaterial.Braid, 0.12) => 100,
+            (FishingWikiReelModel.CallistoXsr1400, FishingLineMaterial.Mono, 0.18) => 75,
             _ => null,
         };
 
@@ -90,4 +95,5 @@ public enum FishingWikiReelModel
     MiniSpin800,
     LowDex1000S,
     CallistoXs1000,
+    CallistoXsr1400,
 }

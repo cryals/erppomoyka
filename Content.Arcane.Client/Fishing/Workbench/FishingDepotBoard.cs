@@ -290,6 +290,8 @@ internal sealed class FishingDepotBoard : Control
     private bool _triedLowCastPortrait;
     private Texture? _fineSpinPortrait;
     private bool _triedFineSpinPortrait;
+    private Texture? _rearSpinPortrait;
+    private bool _triedRearSpinPortrait;
     private readonly Dictionary<FishingRigSlot, Vector2> _positions = new();
     private readonly RichTextLabel _message = new() { MouseFilter = MouseFilterMode.Ignore };
     private FishingRigSlot? _focused;
@@ -414,6 +416,13 @@ internal sealed class FishingDepotBoard : Control
                 portrait.Texture.Size == new Vector2i(128, 128) ? portrait.Texture : null;
             _triedFineSpinPortrait = true;
         }
+        if (reel == "ArcaneFishingTackleReelRearSpin" && !_triedRearSpinPortrait)
+        {
+            const string path = "/Textures/_Arcane/Interface/Fishing/GearPreviews/reel/ArcaneFishingTackleReelRearSpin.png";
+            _rearSpinPortrait = _resources.TryGetResource<TextureResource>(path, out var portrait) &&
+                portrait.Texture.Size == new Vector2i(128, 128) ? portrait.Texture : null;
+            _triedRearSpinPortrait = true;
+        }
         _blank = Resource(profile == null ? "empty-placement-ash" : "blank-" + profile);
         _reel = Resource(reel switch
         {
@@ -441,6 +450,7 @@ internal sealed class FishingDepotBoard : Control
         {
             "ArcaneFishingTackleReelLowCast" => _lowCastPortrait,
             "ArcaneFishingTackleReelFineSpin" => _fineSpinPortrait,
+            "ArcaneFishingTackleReelRearSpin" => _rearSpinPortrait,
             _ => null,
         } : null;
         _lowCastCalloutPortrait.Texture = lowCastPortrait;

@@ -274,6 +274,8 @@
   - ArcaneFishingBodyFloatTele
   - ArcaneFishingTackleFloatPencil
   - ArcaneFishingTackleReelFineSpin
+  - ArcaneFishingTackleReelRearSpin
+  - ArcaneFishingTackleLineMono018
   position: 11,-3
 
 - type: technology

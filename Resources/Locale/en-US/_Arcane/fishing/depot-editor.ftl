@@ -95,6 +95,9 @@ fishing-depot-break-unchanged = Break limit unchanged: { $value } kgf ({ $part }
 fishing-depot-break-changed = Break limit: { $from } → { $to } kgf ({ $part }).
 fishing-depot-break-unknown = New break limit unknown: blank and line ratings are needed.
 fishing-depot-base-cast = Cast without skill bonus: ≈ { $from } → { $to } tiles.
+fishing-depot-rear-pair-capacity = Rated loaded line: { $length } m (not cast distance).
+fishing-depot-rear-pair-capacity-change = Rated loaded line: { $from } → { $to } m (not cast distance).
+fishing-depot-rear-pair-capacity-unknown = No verified spool capacity for this reel and line. The measured float cast is unavailable.
 fishing-depot-comparison-info = About stats
 fishing-depot-comparison-help = The break limit is the load at which the blank or line fails, not fish weight. Max. drag is the rated value, not the current setting. The reel can release line before the break limit if drag is set lower. Cm/turn is per handle revolution. Cast distance is an in-game estimate without a skill bonus for the basic float rig on compatible water, not line capacity. 1 tile ≈ 2 m.
 

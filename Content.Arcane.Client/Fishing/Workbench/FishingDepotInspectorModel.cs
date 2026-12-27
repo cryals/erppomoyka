@@ -61,9 +61,10 @@ internal static class FishingDepotInspectorModel
     }
 
     // Estimates use only the last server snapshot. An unknown reel cannot erase a known break
-    // threshold. The only cast estimate is for the two rated starter Float layouts (no extras),
-    // and is a neutral-skill Arcane calculation, not a Wiki range or permission to cast.
-    internal static ((double Kgf, FishingRodFailure Part)? Limit, double? BaseCastTiles) MeasurePlan(
+    // threshold. Estimates cover the established starter layouts and the exact paired rear-drag
+    // Float layout (no extras); they are neutral-skill Arcane calculations, not a Wiki range or permission to cast.
+    internal static ((double Kgf, FishingRodFailure Part)? Limit, double? BaseCastTiles,
+        bool RearPairInvolved, double? LoadedLineM) MeasurePlan(
         FishingDepotSnapshot? snapshot, bool proposed, FishingDepotEntry? candidate = null)
     {
         if (snapshot == null || snapshot.DraftId == 0 || snapshot.SelectedRig == null)
@@ -86,15 +87,23 @@ internal static class FishingDepotInspectorModel
 
         var limit = FishingRigBalance.BreakThreshold(rod, filament);
         var reel = Model(FishingRigSlot.Reel);
-        if (blank is not ("ArcaneFishingBodyWood" or "ArcaneFishingBodyFloatTele") ||
-            reel != "ArcaneFishingTackleReelOpenSpin" || line != "ArcaneFishingTackleLineMono" ||
+        var displayFloat = Model(FishingRigSlot.Float);
+        var balance = FishingGearWikiRatings.Resolve(blank, reel, line);
+        var rearPairInvolved = reel == "ArcaneFishingTackleReelRearSpin" || line == "ArcaneFishingTackleLineMono018";
+        // Preserve the established starter display; only the new exact, rated pair adds an estimate.
+        var starter = blank is ("ArcaneFishingBodyWood" or "ArcaneFishingBodyFloatTele") &&
+                      reel == "ArcaneFishingTackleReelOpenSpin" && line == "ArcaneFishingTackleLineMono" &&
+                      displayFloat == "ArcaneFishingTackleFloatPear";
+        var rearPair = blank == "ArcaneFishingBodyFloatTele" && reel == "ArcaneFishingTackleReelRearSpin" &&
+                       line == "ArcaneFishingTackleLineMono018" &&
+                       displayFloat is ("ArcaneFishingTackleFloatPear" or "ArcaneFishingTackleFloatPencil");
+        if ((!starter && !rearPair) ||
             Model(FishingRigSlot.Terminal) != "ArcaneFishingTackleHookBarbed" ||
-            Model(FishingRigSlot.Float) != "ArcaneFishingTackleFloatPear" ||
             !snapshot.Slots.Any(s => s.Slot == FishingRigSlot.Accessory &&
                 (proposed ? s.Proposed : s.Installed) == null) ||
             Model(FishingRigSlot.Accessory) != null)
-            return (limit, null);
-        return (limit, FishingGearWikiRatings.Resolve(blank, reel, line)?.FloatCastTiles(0));
+            return (limit, null, rearPairInvolved, balance?.LoadedLineM);
+        return (limit, balance?.FloatCastTiles(0), rearPairInvolved, balance?.LoadedLineM);
     }
 
     internal static bool IsCompatible(FishingDepotEntry item) =>

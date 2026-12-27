@@ -54,6 +54,10 @@ public sealed class FishingRodGuidebookTest : GameTest
                     russian ? "Где взять удочку" : "Get a rod",
                     russian ? "Отдельная наживка не нужна." : "No separate bait is needed.");
 
+                AssertArticle(expectedGuide, title,
+                    russian ? "Как улучшить модульную поплавочную удочку" : "Upgrade a modular float rod",
+                    russian ? "длина намотанной лески 75 м." : "loaded length is 75 m.");
+
                 var bitrun = new ProtoId<GuideEntryPrototype>("ArcaneFishingBitrun");
                 Assert.That(children, Does.Contain(bitrun));
                 guidebook.OpenHelp([bitrun]);
