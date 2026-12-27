@@ -36,6 +36,17 @@ public sealed class LoneStarBankGuideTest : GameTest
         Assert.That(text, Does.Contain(ru
             ? "другие существующие звуки рыбалки не изменятся"
             : "not the other existing fishing sounds"));
+        Assert.That(text, Does.Contain(loc.GetString("float-fishing-strike-unbound")));
+        Assert.That(text, Does.Contain(ru ? "под кругом" : "below the circle"));
+        Assert.That(text, Does.Contain(ru ? "на нескольких строках" : "wraps across lines"));
+    }
+
+    private static void AssertPayoutPresentation(string text, ILocalizationManager loc)
+    {
+        var ru = loc.DefaultCulture!.Name == "ru-RU";
+        Assert.That(text, Does.Contain(ru ? "фактически начисленные" : "actually credited"));
+        Assert.That(text, Does.Contain(ru ? "ID-карту исходного тела" : "original body's ID card"));
+        Assert.That(text, Does.Contain(ru ? "Личные битраннерские очки не начислены" : "No personal NP credited"));
     }
 
     [Test]
@@ -158,6 +169,7 @@ public sealed class LoneStarBankGuideTest : GameTest
                     Assert.That(bitrunText, Does.Contain(bitrunRu ? "всего 20 предметов" : "20 items in total"));
                     Assert.That(bitrunText, Does.Contain(bitrunRu ? "выносить его на станцию нельзя" : "they cannot be taken back to the station"));
                     AssertFishingControls(bitrunText, loc);
+                    AssertPayoutPresentation(bitrunText, loc);
                     Assert.That(bitrunPage.OfType<Label>().Select(label => label.Text),
                         Does.Contain(bitrunRu ? "Посмотреть прогноз рыбалки" : "Check the fishing forecast"));
                     Assert.That(bitrunText, Does.Contain(bitrunRu
@@ -232,6 +244,7 @@ public sealed class LoneStarBankGuideTest : GameTest
                         Assert.That(mudwaterText, Does.Not.Contain(ru ? "шесть порций хлебной наживки" : "six bread bait portions"));
                         Assert.That(mudwaterText, Does.Not.Contain(ru ? "две пары рыболовных ботинок" : "two pairs of fishing boots"));
                         AssertFishingControls(mudwaterText, loc);
+                        AssertPayoutPresentation(mudwaterText, loc);
                         using var mudFile = resources.ContentFileReadText(docs.ResolveDocumentPath(prototypes.Index(mudwaterGuideId).Text));
                         var regionalLists = mudFile.ReadToEnd().Split('\n').Select(raw => raw.Trim())
                             .Where(line => line.StartsWith("- [bold]", StringComparison.Ordinal)).ToArray();

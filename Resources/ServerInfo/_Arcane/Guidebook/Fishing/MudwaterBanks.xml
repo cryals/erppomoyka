@@ -30,11 +30,13 @@ Aim at the actual water, not the bridge or the bank. The eastern Catfish Heaven 
 
 Use the loaner's cast action; when the fish enters the moving sector of the circular indicator, press [keybind="ActivateItemInHand"/]. During the fight, scroll up to reel in and down to release line (or use the fishing control bindings). Keep tension between the extremes. Use [keybind="ActivateItemInHand"/] to land the fish at the bank.
 
+The circular indicator shows your current in-hand binding at a bite and when the catch is ready to collect. A short binding appears in its center; a long key combination appears below the circle and wraps across lines if necessary. If it says “Not bound”, assign “Activate item in hand” in the controls settings.
+
 During a bite, a short click signals that the marker has entered the moving sector. It plays at most once in each direction during that bite. When you hear it, press your assigned “Activate item in hand” key promptly. This is a timing cue, not automatic hooking; your press still has to land inside the valid sector. Setting Interface volume to zero mutes this click, not the other existing fishing sounds. The visual sector remains available.
 
 If the mouse wheel is disabled, use the fishing key bindings in Controls: “Fishing: reel in” (default Ctrl+PageUp) and “Fishing: pay out line” (default Ctrl+PageDown). You can change both bindings and the “Use scroll wheel for fishing” option.
 
-Five genuine catches across the participating avatars complete the shared objective. Picking up a fish does not count. Bring the completion cache to the designated delivery point if a byteforge is linked; it recompiles the virtual reward into a physical crate on the station.
+Five genuine catches across the participating avatars complete the shared objective. Picking up a fish does not count. Bring the completion cache to the designated delivery point if a byteforge is linked; it recompiles the virtual reward into a physical crate on the station. The completion message distinguishes server points from personal NP actually credited, normally to your original body's ID card. “No personal NP credited” means you received none, even though the objective is complete.
 
 Use the cabin exit or the [bold]Disconnect avatar[/bold] action to return to your original body. Loaner rods and caught fish do not leave this domain. This route does not enable personal tackle, paid bait admission, measured rigs, licenses or the eastern bank. There is no fitted loaner or Texas-style finite bait stock here. The regional day and night, calm, wind and rain are active. Wind increases line tension; rain increases it further and fish bite slightly sooner, without changing which species can be caught.
 </Document>
