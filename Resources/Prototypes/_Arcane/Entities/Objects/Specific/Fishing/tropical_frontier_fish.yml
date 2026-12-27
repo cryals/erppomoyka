@@ -1,0 +1,468 @@
+# Stock-comparator physical appraisal, slicing and legacy fight adaptations, not measured wiki values.
+# Exact ordinary source identities and existing original sprites only.
+# No locations, catch availability, forms, domains, odds or rewards are registered here.
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseTropicalFrontierFish
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishBandedTilapia
+  name: Banded tilapia
+  description: A fish of the species Tilapia sparrmanii.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/congo_resident_fish.rsi
+    state: banded_tilapia
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/congo_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.023
+  - type: StaticPrice
+    price: 110
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishBulldogFish
+  name: Bulldog fish
+  description: A fish of the species Marcusenius macrolepidotus.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/congo_resident_fish.rsi
+    state: bulldog_fish
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/congo_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.023
+  - type: StaticPrice
+    price: 110
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishElephantFish
+  name: Elephant fish
+  description: A fish of the genus Campylomormyrus.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/congo_resident_fish.rsi
+    state: elephant_fish
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/congo_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.025
+  - type: StaticPrice
+    price: 125
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishGiraffeCatfish
+  name: Giraffe catfish
+  description: A fish of the species Auchenoglanis occidentalis.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/congo_resident_fish.rsi
+    state: giraffe_catfish
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/congo_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishNileTilapia
+  name: Nile tilapia
+  description: A fish of the species Oreochromis niloticus.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/congo_resident_fish.rsi
+    state: nile_tilapia
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/congo_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishPurpleLabeo
+  name: Purple labeo
+  description: A fish of the species Labeo congoro.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/congo_resident_fish.rsi
+    state: purple_labeo
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/congo_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishRednoseLabeo
+  name: Rednose labeo
+  description: A fish of the species Labeo altivelis.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/congo_resident_fish.rsi
+    state: rednose_labeo
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/congo_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishFlatwhiskeredCatfish
+  name: Flatwhiskered catfish
+  description: A fish of the species Pinirampus pirinampu.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/maku_maku_first_resident_fish.rsi
+    state: flatwhiskered_catfish
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/maku_maku_first_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishRipsawCatfish
+  name: Ripsaw catfish
+  description: A fish of the species Oxydoras niger.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/maku_maku_last_resident_fish.rsi
+    state: ripsaw_catfish
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/maku_maku_last_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishSilverCroaker
+  name: Silver croaker
+  description: A fish of the species Plagioscion squamosissimus.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/maku_maku_last_resident_fish.rsi
+    state: silver_croaker
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/maku_maku_last_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishSorubimCatfish
+  name: Sorubim catfish
+  description: A fish of the genus Pseudoplatystoma.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/maku_maku_last_resident_fish.rsi
+    state: sorubim_catfish
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/maku_maku_last_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishApapa
+  name: Apapa
+  description: A fish of the species Pellona castelnaeana.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/marron_amazon_resident_fish.rsi
+    state: apapa
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/marron_amazon_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.026
+  - type: StaticPrice
+    price: 135
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishBandedAracu
+  name: Banded aracu
+  description: A fish of the species Leporinus fasciatus.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/marron_amazon_resident_fish.rsi
+    state: banded_aracu
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/marron_amazon_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishBicuda
+  name: Bicuda
+  description: A fish of the species Boulengerella cuvieri.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/marron_amazon_resident_fish.rsi
+    state: bicuda
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/marron_amazon_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishOrinocoPeacockBass
+  name: Orinoco peacock bass
+  description: A fish of the species Cichla orinocensis.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/marron_amazon_resident_fish.rsi
+    state: orinoco_peacock_bass
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/marron_amazon_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishGiantSweetlips
+  name: Giant sweetlips
+  description: A fish of the species Plectorhinchus albovittatus.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: giant_sweetlips
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishGorgeousSwallowtail
+  name: Gorgeous swallowtail
+  description: A fish of the species Meganthias natalensis.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: gorgeous_swallowtail
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.025
+  - type: StaticPrice
+    price: 125
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishIndoPacificKingMackerel
+  name: Indo-Pacific king mackerel
+  description: A fish of the species Scomberomorus guttatus.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: indo_pacific_king_mackerel
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishSleekUnicornfish
+  name: Sleek unicornfish
+  description: A fish of the species Naso hexacanthus.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: sleek_unicornfish
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishSpotfinFlyingfish
+  name: Spotfin flyingfish
+  description: A fish of the species Cheilopogon furcatus.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: spotfin_flyingfish
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishTwoSpotRedSnapper
+  name: Two-spot red snapper
+  description: A fish of the species Lutjanus bohar.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: two_spot_red_snapper
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishYellowstripeScad
+  name: Yellowstripe scad
+  description: A fish of the species Selaroides leptolepis.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: yellowstripe_scad
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseTropicalFrontierFish
+  id: ArcaneFishJapaneseAnchovy
+  name: Japanese anchovy
+  description: A fish of the species Engraulis japonicus.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/pacific_resident_fish.rsi
+    state: japanese_anchovy
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/pacific_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1

@@ -1,0 +1,389 @@
+# Stock-comparator appraisal, slicing and legacy fight adaptations, not measured wiki data.
+# Exact original resident art identifies distinct game species only.
+# No locations, catch availability, forms, domains or odds are registered here.
+# Source weights up to 70 kg are documentary only; physical scale/gear remain HOLD.
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseAtlanticBoundaryFish
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishArcticChar
+  name: Arctic char
+  description: A cold-water char with pale spots and a deeply coloured belly.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: arctic_char
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishAtlanticHerring
+  name: Atlantic herring
+  description: A silvery schooling fish with a slender body and forked tail.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: atlantic_herring
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishAtlanticSaury
+  name: Atlantic saury
+  description: A long, slender pelagic fish with an elongated jaw.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: atlantic_saury
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishBrill
+  name: Brill
+  description: A broad-bodied flatfish with both eyes on its upper side.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: brill
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishGreenlandHalibut
+  name: Greenland halibut
+  description: A dark flatfish with a broad, elongated body.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: greenland_halibut
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 3
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishSeaTrout
+  name: Sea trout
+  description: A silvery sea-run form of brown trout, represented separately in the Skårland catalogue.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: sea_trout
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishNorwayAtlanticSalmon
+  name: Norway Atlantic salmon
+  description: A silver Atlantic salmon identified separately in the Norwegian fish catalogue.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/pacific_resident_fish.rsi
+    state: norway_atlantic_salmon
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/pacific_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 3
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishJapaneseJackMackerel
+  name: Japanese jack mackerel
+  description: A small silvery jack with a forked tail and a prominent lateral line.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/pacific_resident_fish.rsi
+    state: japanese_jack_mackerel
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/pacific_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishJapaneseAmberjack
+  name: Japanese amberjack
+  description: A streamlined jack with a yellow lateral band and forked tail.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/pacific_resident_fish.rsi
+    state: japanese_amberjack
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/pacific_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 3
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishStripedBonito
+  name: Striped bonito
+  description: A streamlined pelagic fish with narrow stripes across its back.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/pacific_resident_fish.rsi
+    state: striped_bonito
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/pacific_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishAlbacore
+  name: Albacore
+  description: A streamlined tuna with unusually long pectoral fins.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/pacific_resident_fish.rsi
+    state: albacore
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/pacific_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 3
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishGreatBarracuda
+  name: Great barracuda
+  description: A long-bodied predatory fish with a pointed jaw.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: great_barracuda
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 3
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishLakeSturgeon
+  name: Lake sturgeon
+  description: A freshwater sturgeon with rows of bony scutes and barbels beneath its snout.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/saint_croix_resident_fish.rsi
+    state: lake_sturgeon
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/saint_croix_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishWhiteSturgeon
+  name: White sturgeon
+  description: A sturgeon with a long body, bony scutes and a pointed snout.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/san_joaquin_resident_fish.rsi
+    state: white_sturgeon
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/san_joaquin_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 3
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishSterlet
+  name: Sterlet
+  description: A sturgeon with a slender body and narrow pointed snout.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/dnipro_selenge_resident_fish.rsi
+    state: sterlet
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/dnipro_selenge_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishBeluga
+  name: Beluga
+  description: A sturgeon with a broad mouth and a prominent snout.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/dnipro_selenge_resident_fish.rsi
+    state: beluga
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/dnipro_selenge_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 3
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishSiberianTaimen
+  name: Siberian taimen
+  description: An elongated freshwater salmonid with a broad head.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/dnipro_selenge_resident_fish.rsi
+    state: siberian_taimen
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/dnipro_selenge_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 3
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishTambaqui
+  name: Tambaqui
+  description: A tropical freshwater fish with a deep, rounded body.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/marron_amazon_resident_fish.rsi
+    state: tambaqui
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/marron_amazon_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 3
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishAfricanSharptoothCatfish
+  name: African sharptooth catfish
+  description: An elongated freshwater catfish with long barbels.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/congo_resident_fish.rsi
+    state: african_sharptooth_catfish
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/congo_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 3
+- type: entity
+  parent: ArcaneBaseAtlanticBoundaryFish
+  id: ArcaneFishTarpon
+  name: Tarpon
+  description: A silvery fish with large scales and an upturned mouth.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/everglades_resident_fish.rsi
+    state: tarpon
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/everglades_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 3

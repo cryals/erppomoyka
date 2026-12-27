@@ -1,0 +1,47 @@
+# Stock-comparator appraisal, slicing and legacy fight adaptations, not measured wiki data.
+# Exact original resident art identifies distinct game species only.
+# No locations, catch availability, forms, domains or odds are registered here.
+# Source weights up to 70 kg are documentary only; physical scale/gear remain HOLD.
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseSkarlMackerelFish
+- type: entity
+  parent: ArcaneBaseSkarlMackerelFish
+  id: ArcaneFishAtlanticHorseMackerel
+  name: Atlantic horse mackerel
+  description: A silvery schooling jack with a dark mark by its gill cover and a distinct lateral line.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: atlantic_horse_mackerel
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.023
+  - type: StaticPrice
+    price: 110
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+- type: entity
+  parent: ArcaneBaseSkarlMackerelFish
+  id: ArcaneFishAtlanticMackerel
+  name: Atlantic mackerel
+  description: A streamlined silvery fish with wavy dark stripes along its back.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: atlantic_mackerel
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.023
+  - type: StaticPrice
+    price: 110
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
