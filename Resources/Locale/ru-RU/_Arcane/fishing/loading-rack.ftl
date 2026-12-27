@@ -60,6 +60,7 @@ arcane-fishing-rack-tech-fly = Нахлыстовая
 arcane-fishing-rack-tech-unknown = Не указано
 arcane-fishing-rack-body-techniques = Способы: { $techniques }. Класс бланка: { $grade }.
 arcane-fishing-rack-part-techniques = Способы: { $techniques }. Мин. класс бланка: { $grade }.
+arcane-fishing-rack-braid-float-pair = { $techniques }. Класс { $grade }+. Поплавок: только телескопический бланк + точная катушка.
 arcane-fishing-rack-active-hand = Активная рука
 arcane-fishing-rack-empty-hand = Пусто
 arcane-fishing-rack-hand-tip = { $name }. Перетащите предмет из стойки сюда или из руки в список.

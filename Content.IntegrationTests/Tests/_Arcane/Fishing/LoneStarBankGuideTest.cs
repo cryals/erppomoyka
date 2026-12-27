@@ -401,6 +401,11 @@ public sealed class LoneStarBankGuideTest : GameTest
                         Assert.That(rackText, Does.Contain(ru ? "1,40 кгс" : "1.40 kgf"));
                         Assert.That(rackText, Does.Contain(ru ? "в этой паре на шпуле помещается 75 м" : "paired loaded capacity is 75 m"));
                         Assert.That(rackText, Does.Contain(ru ? "их ёмкость не измерена" : "their capacity is not rated"));
+                        Assert.That(rackText, Does.Contain(ru ? "плетёнку 0,12 мм (100 пластика, 100 ткани)" : "braided line 0.12 mm (100 Plastic, 100 Cloth)"));
+                        Assert.That(rackText, Does.Contain(ru ? "1,80 кгс" : "1.80 kgf"));
+                        Assert.That(rackText, Does.Contain(ru ? "100 м этой плетёнки" : "100 m of this braid"));
+                        Assert.That(rackText, Does.Contain(ru ? "ограниченная адаптация SS14" : "limited SS14 adaptation"));
+                        Assert.That(rackText, Does.Contain(ru ? "Другие поплавочные комбинации с этой плетёнкой не поддерживаются" : "Other float reel and blank combinations with this braid are unsupported"));
                         Assert.That(rackText, Does.Contain(ru
                             ? "не открывает допуск для личных снастей ни в одном из этих доменов"
                             : "does not enable personal equipment in either domain"));

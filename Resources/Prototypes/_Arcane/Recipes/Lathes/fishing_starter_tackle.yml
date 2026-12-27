@@ -120,3 +120,16 @@
   applyMaterialDiscount: false
   materials:
     Plastic: 100
+
+# SS14 station adaptation: synthetic polymer plus fibre, braided rather than a single strand.
+# Pinned Wiki rates the BASIC 0.12 mm line at 1.80 kgf; its retail price is not a recipe cost.
+- type: latheRecipe
+  id: ArcaneFishingTackleLineBraid
+  result: ArcaneFishingTackleLineBraid
+  categories:
+  - Service
+  completetime: 4
+  applyMaterialDiscount: false
+  materials:
+    Plastic: 100
+    Cloth: 100

@@ -78,7 +78,7 @@ public sealed class FishingWorkbenchStationProgressionTest : GameTest
                 var lathe = Server.System<LatheSystem>();
                 Assert.That(lathe.GetAvailableRecipes(bench, SComp<LatheComponent>(bench)), Is.Empty);
                 Assert.That(lathe.GetAvailableRecipes(bench, SComp<LatheComponent>(bench), getUnavailable: true)
-                    .Select(x => x.Id), Is.EquivalentTo(Starter.Append("ArcaneFishingBodyFloatTele").Append("ArcaneFishingTackleFloatPencil").Append("ArcaneFishingTackleReelFineSpin").Append("ArcaneFishingTackleReelRearSpin").Append("ArcaneFishingTackleLineMono018")));
+                    .Select(x => x.Id), Is.EquivalentTo(Starter.Append("ArcaneFishingBodyFloatTele").Append("ArcaneFishingTackleFloatPencil").Append("ArcaneFishingTackleReelFineSpin").Append("ArcaneFishingTackleReelRearSpin").Append("ArcaneFishingTackleLineMono018").Append("ArcaneFishingTackleLineBraid")));
                 Assert.That(Server.System<ResearchSystem>().TryGetClientServer(bench, out _, out _), Is.False);
                 Assert.That(Server.System<FishingWorkbenchSystem>().GetInstalledTier(bench), Is.GreaterThanOrEqualTo(1));
                 server = SSpawnAtPosition("ResearchAndDevelopmentServer", At(3, 0));
@@ -112,7 +112,7 @@ public sealed class FishingWorkbenchStationProgressionTest : GameTest
                 Assert.That(techFab.Select(x => x.Id), Does.Not.Contain("ArcaneFishingTackleFloatPencil"));
                 Assert.That(available.Select(x => x.Id), Does.Not.Contain("ArcaneFishingTackleReelFineSpin"));
                 Assert.That(techFab.Select(x => x.Id), Does.Not.Contain("ArcaneFishingTackleReelFineSpin"));
-                foreach (var advanced in new[] { "ArcaneFishingTackleReelRearSpin", "ArcaneFishingTackleLineMono018" })
+                foreach (var advanced in new[] { "ArcaneFishingTackleReelRearSpin", "ArcaneFishingTackleLineMono018", "ArcaneFishingTackleLineBraid" })
                 {
                     Assert.That(available.Select(x => x.Id), Does.Not.Contain(advanced));
                     Assert.That(techFab.Select(x => x.Id), Does.Not.Contain(advanced));

@@ -36,7 +36,7 @@ public sealed partial class FishingRigSystem
             !TryComp<FishingRodBodyComponent>(blank, out var body) ||
             body.Grade < 1 || !body.Techniques.Contains(FishingTechnique.Float) ||
             !TryGetFloatPart(rig, FishingRigSlot.Reel, body.Grade, out var reel) ||
-            !TryGetFloatPart(rig, FishingRigSlot.Line, body.Grade, out var line) ||
+            !TryGetFloatPart(rig, FishingRigSlot.Line, body.Grade, out var line, blank, reel) ||
             !TryGetFloatPart(rig, FishingRigSlot.Terminal, body.Grade, out var terminal) ||
             !TryGetFloatPart(rig, FishingRigSlot.Float, body.Grade, out var floatPart))
         {
@@ -101,13 +101,14 @@ public sealed partial class FishingRigSystem
     internal bool MatchesFloatRig(EntityUid rig, FishingFloatRigSnapshot expected)
         => TryCaptureFloatRig(rig, out var current) && current == expected;
 
-    private bool TryGetFloatPart(EntityUid rig, FishingRigSlot slot, int grade, out EntityUid uid)
+    private bool TryGetFloatPart(EntityUid rig, FishingRigSlot slot, int grade, out EntityUid uid,
+        EntityUid? body = null, EntityUid? reel = null)
     {
         uid = default;
         if (GetInstalledPart(rig, slot) is not { } candidate || TerminatingOrDeleted(candidate) ||
             !TryComp<FishingTackleComponent>(candidate, out var tackle) || tackle.Slot != slot ||
             tackle.MinimumBodyGrade < 1 || tackle.MinimumBodyGrade > grade ||
-            !tackle.Techniques.Contains(FishingTechnique.Float))
+            !SupportsPartTechnique(candidate, tackle, FishingTechnique.Float, body, reel))
         {
             return false;
         }

@@ -131,14 +131,15 @@ public sealed partial class FishingRackWindow
 
     private string TechniqueSummary(FishingRackUiRow row)
     {
-        // A rack has no selected rig. Show actual declared part/body techniques and grade,
-        // never claim a complete combination will fish or invent wiki measurements.
+        // A rack has no selected rig. Show declared techniques and grade, plus the exact
+        // conditional Braid Float requirement; do not promise an arbitrary complete rig will fish.
         if (row.PrototypeId is not { } id || !_prototypes.TryIndex<EntityPrototype>(id, out var proto))
             return string.Empty;
         if (proto.TryGetComponent<FishingRodBodyComponent>(out var body))
             return Loc.GetString("arcane-fishing-rack-body-techniques", ("techniques", Techniques(body.Techniques)), ("grade", body.Grade));
         if (proto.TryGetComponent<FishingTackleComponent>(out var part))
-            return Loc.GetString("arcane-fishing-rack-part-techniques", ("techniques", Techniques(part.Techniques)), ("grade", part.MinimumBodyGrade));
+            return Loc.GetString(id == "ArcaneFishingTackleLineBraid" ? "arcane-fishing-rack-braid-float-pair" : "arcane-fishing-rack-part-techniques",
+                ("techniques", Techniques(part.Techniques)), ("grade", part.MinimumBodyGrade));
         return string.Empty;
     }
 

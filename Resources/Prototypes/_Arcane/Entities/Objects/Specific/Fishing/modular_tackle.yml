@@ -332,8 +332,8 @@
 - type: entity
   parent: [ ArcaneFishingTackleBase ]
   id: ArcaneFishingTackleLineBraid
-  name: braided line
-  description: A cross-wound braid for bottom and spinning rigs.
+  name: 0.12 mm braided line
+  description: Braided line, 0.12 mm, for bottom and spinning rigs. The station Float adaptation requires the telescopic blank and fine spinning reel together.
   components:
   - type: Sprite
     sprite: _Arcane/Objects/Specific/Fishing/terminal_gear.rsi

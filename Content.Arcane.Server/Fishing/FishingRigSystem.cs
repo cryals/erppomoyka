@@ -55,7 +55,7 @@ public sealed partial class FishingRigSystem : EntitySystem
         // The entire resulting rig must have at least one technique in common.
         foreach (var technique in body.Techniques)
         {
-            if (SupportsParts(rig, slot, candidate, body.Grade, technique))
+            if (SupportsParts(rig, slot, candidate, bodyId, body.Grade, technique))
                 return true;
         }
 
@@ -154,9 +154,10 @@ public sealed partial class FishingRigSystem : EntitySystem
         }
     }
 
-    private bool SupportsParts(EntityUid rig, FishingRigSlot changedSlot, EntityUid candidate,
+    private bool SupportsParts(EntityUid rig, FishingRigSlot changedSlot, EntityUid candidate, EntityUid? body,
         int bodyGrade, FishingTechnique technique)
     {
+        var reel = changedSlot == FishingRigSlot.Reel ? candidate : GetInstalledPart(rig, FishingRigSlot.Reel);
         foreach (var slot in Slots)
         {
             if (slot == FishingRigSlot.Body)
@@ -167,13 +168,35 @@ public sealed partial class FishingRigSystem : EntitySystem
                 continue;
 
             if (!TryComp<FishingTackleComponent>(installed, out var part) || part.Slot != slot ||
-                part.MinimumBodyGrade < 1 || part.MinimumBodyGrade > bodyGrade || !part.Techniques.Contains(technique))
+                part.MinimumBodyGrade < 1 || part.MinimumBodyGrade > bodyGrade ||
+                !SupportsPartTechnique(installed.Value, part, technique, body, reel))
             {
                 return false;
             }
         }
 
         return true;
+    }
+
+    // A single, explicitly limited SS14 adaptation. The pinned Wiki lists the
+    // Callisto XS 1000 as a float-capable reel and braid 0.12/100 m, but does not
+    // document this exact complete float setup. Do not mark braid globally Float.
+    // Shared by native direct edits, the depot draft and authoritative cast capture.
+    internal bool SupportsPartTechnique(EntityUid item, FishingTackleComponent part, FishingTechnique technique,
+        EntityUid? body = null, EntityUid? reel = null)
+    {
+        if (technique != FishingTechnique.Float || part.Slot != FishingRigSlot.Line ||
+            !HasPrototype(item, "ArcaneFishingTackleLineBraid"))
+            return part.Techniques.Contains(technique);
+
+        return body is { } blank && reel is { } spinning &&
+               !TerminatingOrDeleted(blank) && !EntityManager.IsQueuedForDeletion(blank) &&
+               !TerminatingOrDeleted(spinning) && !EntityManager.IsQueuedForDeletion(spinning) &&
+               !TerminatingOrDeleted(item) && !EntityManager.IsQueuedForDeletion(item) &&
+               FishingGearWikiRatings.IsAdaptedFloatBraidPair(MetaData(blank).EntityPrototype?.ID,
+                   MetaData(spinning).EntityPrototype?.ID, MetaData(item).EntityPrototype?.ID) &&
+               TryComp<FishingTackleComponent>(spinning, out var reelPart) &&
+               reelPart.Slot == FishingRigSlot.Reel && reelPart.WikiReelModel == FishingWikiReelModel.CallistoXs1000;
     }
 
     private bool HasTackle(EntityUid rig)

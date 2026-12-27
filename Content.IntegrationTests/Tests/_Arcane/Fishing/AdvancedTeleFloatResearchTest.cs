@@ -30,6 +30,7 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
     private const string FineSpin = "ArcaneFishingTackleReelFineSpin";
     private const string RearSpin = "ArcaneFishingTackleReelRearSpin";
     private const string Mono018 = "ArcaneFishingTackleLineMono018";
+    private const string Braid = "ArcaneFishingTackleLineBraid";
     private const string Tech = "FishingEquipAdv";
     private const string Experiment = "ScanningFish";
     protected override string PlayerPrototype => "MobHuman";
@@ -91,6 +92,10 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
             foreach (var machine in new[] { service, bench })
                 Assert.That(lathe.GetAvailableRecipes(machine, SComp<LatheComponent>(machine), getUnavailable: true)
                     .Select(x => x.Id), Does.Contain(Pencil).And.Contain(FineSpin).And.Contain(RearSpin).And.Contain(Mono018));
+            Assert.That(lathe.GetAvailableRecipes(service, SComp<LatheComponent>(service), getUnavailable: true)
+                .Select(x => x.Id), Does.Not.Contain(Braid), "Braid is exclusive to the dedicated fishing workbench pack.");
+            Assert.That(lathe.GetAvailableRecipes(bench, SComp<LatheComponent>(bench), getUnavailable: true)
+                .Select(x => x.Id), Does.Contain(Braid));
             var storage = Server.System<SharedMaterialStorageSystem>();
             foreach (var sheet in new[] { "SheetSteel1", "SheetGlass1", "SheetPlastic1" })
             {
@@ -492,6 +497,98 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
             Assert.That(view.ReadyTicket, Is.Zero);
         });
 
+        // The narrow float braid adaptation uses the same actually paid research,
+        // real station output and original rig. Missing cloth rejects the native queue.
+        await Server.WaitAssertion(() =>
+        {
+            var depot = Server.System<FishingDepotSystem>();
+            Assert.That(depot.TryDeposit(SPlayer, rack, rig), Is.EqualTo(FishingDepotResult.Success));
+            var costs = Server.ProtoMan.Index<LatheRecipePrototype>(Braid);
+            Assert.That(costs.Result?.Id, Is.EqualTo(Braid));
+            Assert.That(costs.ApplyMaterialDiscount, Is.False);
+            Assert.That(costs.CompleteTime.TotalSeconds, Is.EqualTo(4));
+            Assert.That(costs.Materials.Count, Is.EqualTo(2));
+            Assert.That(costs.Materials["Plastic"], Is.EqualTo(100));
+            Assert.That(costs.Materials["Cloth"], Is.EqualTo(100));
+            var storage = Server.System<SharedMaterialStorageSystem>();
+            Assert.That(storage.GetMaterialAmount(bench, "Cloth"), Is.Zero);
+            Assert.That(storage.TryInsertMaterialEntity(SPlayer, SSpawnAtPosition("SheetPlastic1", MapData.GridCoords), bench), Is.True);
+        });
+        Target = SEntMan.GetNetEntity(bench);
+        await Activate(Target);
+        Assert.That(IsUiOpen(LatheUiKey.Key));
+        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(Braid, 1), Target);
+        await RunTicks(32);
+        await Server.WaitAssertion(() =>
+        {
+            var storage = Server.System<SharedMaterialStorageSystem>();
+            Assert.That(benchOutput.Count, Is.EqualTo(9));
+            Assert.That(storage.GetMaterialAmount(bench, "Plastic"), Is.EqualTo(100));
+            Assert.That(storage.GetMaterialAmount(bench, "Cloth"), Is.Zero);
+            Assert.That(storage.TryInsertMaterialEntity(SPlayer, SSpawnAtPosition("MaterialCloth1", MapData.GridCoords), bench), Is.True);
+            Assert.That(storage.GetMaterialAmount(bench, "Cloth"), Is.EqualTo(100));
+        });
+        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(Braid, 1), Target);
+        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(Braid, 1), Target);
+        await RunTicks(360);
+        await CloseBui(LatheUiKey.Key, Target);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(benchOutput.Count, Is.EqualTo(10));
+            var braid = benchOutput.Output;
+            Assert.That(SComp<MetaDataComponent>(braid).EntityPrototype?.ID, Is.EqualTo(Braid));
+            Assert.That(produced.Add(braid), Is.True);
+            var storage = Server.System<SharedMaterialStorageSystem>();
+            Assert.That(storage.GetMaterialAmount(bench, "Plastic"), Is.Zero);
+            Assert.That(storage.GetMaterialAmount(bench, "Cloth"), Is.Zero);
+            var tackle = SComp<FishingTackleComponent>(braid);
+            Assert.That(tackle.Techniques, Is.EquivalentTo(new[] { FishingTechnique.Bottom, FishingTechnique.Spin }),
+                "No global Float technique grant.");
+            Assert.That(HandSys.TryPickupAnyHand(SPlayer, braid, animate: false), Is.True);
+            var depot = Server.System<FishingDepotSystem>();
+            Assert.That(depot.TryDeposit(SPlayer, rack, braid), Is.EqualTo(FishingDepotResult.Success));
+            var rigs = Server.System<FishingRigSystem>();
+            var view = depot.GetSnapshot(SPlayer, bench);
+            Assert.That(depot.Begin(SPlayer, bench, rig, view.InventoryGeneration), Is.EqualTo(FishingDepotResult.Success));
+            view = depot.GetSnapshot(SPlayer, bench);
+            var refusedRevision = view.Revision;
+            Assert.That(depot.Stage(SPlayer, bench, view.DraftId, view.Revision, FishingRigSlot.Line, braid),
+                Is.EqualTo(FishingDepotResult.Incompatible), "XSR has no supported Braid0.12 Float pair.");
+            view = depot.GetSnapshot(SPlayer, bench);
+            Assert.That(view.Revision, Is.EqualTo(refusedRevision));
+            Assert.That(rigs.GetInstalledPart(rig, FishingRigSlot.Reel), Is.EqualTo(rear));
+            Assert.That(rigs.GetInstalledPart(rig, FishingRigSlot.Line), Is.EqualTo(strongerLine));
+            Assert.That(view.Inventory.Count(row => row.Item == SEntMan.GetNetEntity(braid)), Is.EqualTo(1));
+            Assert.That(depot.Stage(SPlayer, bench, view.DraftId, view.Revision, FishingRigSlot.Reel, replacement),
+                Is.EqualTo(FishingDepotResult.Success));
+            view = depot.GetSnapshot(SPlayer, bench);
+            Assert.That(depot.Stage(SPlayer, bench, view.DraftId, view.Revision, FishingRigSlot.Line, braid),
+                Is.EqualTo(FishingDepotResult.Success));
+            view = depot.GetSnapshot(SPlayer, bench);
+            Assert.That(depot.Commit(SPlayer, bench, view.DraftId, view.Revision, requireOwnerReady: true), Is.EqualTo(FishingDepotResult.Success));
+            var ticket = depot.GetSnapshot(SPlayer, bench).ReadyTicket;
+            Assert.That(ticket, Is.Not.Zero);
+            Assert.That(depot.CollectReady(SPlayer, bench, rig, ticket), Is.EqualTo(FishingDepotResult.Success));
+            Assert.That(HandSys.IsHolding(SPlayer, rig, out _), Is.True);
+            Assert.That(rigs.TryCaptureFloatRig(rig, out var actual), Is.True);
+            Assert.That(actual.Body, Is.EqualTo(parts[FishingRigSlot.Body]));
+            Assert.That(actual.Reel, Is.EqualTo(replacement));
+            Assert.That(actual.Line, Is.EqualTo(braid));
+            Assert.That(actual.Terminal, Is.EqualTo(parts[FishingRigSlot.Terminal]));
+            Assert.That(actual.Float, Is.EqualTo(priorFloat));
+            Assert.That(actual.Balance, Is.EqualTo(FishingGearWikiRatings.Resolve(Recipe, FineSpin, Braid)));
+            Assert.That(actual.Balance.LoadedLineM, Is.EqualTo(100));
+            Assert.That(actual.Balance.Line.SpoolM, Is.EqualTo(137.16).Within(1e-8));
+            Assert.That(actual.Balance.FailureLimitKgf, Is.EqualTo(1.80));
+            Assert.That(actual.Balance.LineOutsideRecommendation, Is.False);
+            Assert.That(actual.Balance.RetrieveTilesPerSecond, Is.EqualTo(2.04).Within(1e-8));
+            view = depot.GetSnapshot(SPlayer, bench);
+            Assert.That(view.Inventory.Count(row => row.Item == SEntMan.GetNetEntity(rear)), Is.EqualTo(1));
+            Assert.That(view.Inventory.Count(row => row.Item == SEntMan.GetNetEntity(strongerLine)), Is.EqualTo(1));
+            Assert.That(view.Inventory.Select(row => row.Item), Does.Not.Contain(SEntMan.GetNetEntity(braid)));
+            Assert.That(view.ReadyTicket, Is.Zero);
+        });
+
         void StageCollect(FishingDepotSystem depot, FishingRigSlot slot, EntityUid part)
         {
             var view = depot.GetSnapshot(SPlayer, bench);
@@ -525,6 +622,9 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
                 Assert.That(serviceRecipes.Any(x => x.Id == paired), Is.EqualTo(onService));
                 Assert.That(stationRecipes.Any(x => x.Id == paired), Is.EqualTo(onService));
             }
+            Assert.That(serviceRecipes.Any(x => x.Id == Braid), Is.False);
+            Assert.That(stationRecipes.Any(x => x.Id == Braid), Is.EqualTo(onService),
+                "Dedicated workbench braid must honor the same paid advanced research.");
             return onService;
         }
 

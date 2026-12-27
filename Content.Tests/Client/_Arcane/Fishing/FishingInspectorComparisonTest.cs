@@ -61,7 +61,7 @@ public sealed class FishingInspectorComparisonTest
         var stock = Stock();
         var original = FishingDepotInspectorModel.MeasurePlan(stock, false);
         var mixed = FishingDepotInspectorModel.MeasurePlan(stock, true, Option(FishingRigSlot.Reel, rear));
-        Assert.That(mixed.RearPairInvolved, Is.True);
+        Assert.That(mixed.RatedPairInvolved, Is.True);
         Assert.That(mixed.LoadedLineM, Is.Null);
         Assert.That(mixed.BaseCastTiles, Is.Null);
         Assert.That(mixed.Limit, Is.EqualTo(original.Limit));
@@ -77,7 +77,7 @@ public sealed class FishingInspectorComparisonTest
         };
         var candidate = Option(FishingRigSlot.Line, thicker);
         var paired = FishingDepotInspectorModel.MeasurePlan(drafted, true, candidate);
-        Assert.That(paired.RearPairInvolved, Is.True);
+        Assert.That(paired.RatedPairInvolved, Is.True);
         Assert.That(paired.LoadedLineM, Is.EqualTo(75));
         Assert.That(paired.Limit, Is.EqualTo((1.40d, FishingRodFailure.Line)));
         Assert.That(paired.BaseCastTiles, Is.EqualTo(7d * 6.5 / 4.5).Within(1e-8));
@@ -85,6 +85,42 @@ public sealed class FishingInspectorComparisonTest
         Assert.That(FishingDepotInspectorModel.MeasurePlan(drafted, false), Is.EqualTo(original));
         Assert.That(FishingDepotInspectorModel.Rating(rear, FishingDepotSortField.ReelPickup), Is.EqualTo(70));
         Assert.That(FishingDepotInspectorModel.Rating(thicker, FishingDepotSortField.LineBreak), Is.EqualTo(1.40));
+    }
+
+    [Test]
+    public void BraidFloatPreviewIsExactTeleFineSpinAndDoesNotMutateDraft()
+    {
+        const string fine = "ArcaneFishingTackleReelFineSpin", braid = "ArcaneFishingTackleLineBraid";
+        var stock = Stock();
+        var original = FishingDepotInspectorModel.MeasurePlan(stock, false);
+        var drafted = stock with
+        {
+            Slots = stock.Slots.Select(x => x.Slot switch
+            {
+                FishingRigSlot.Body => x with { Proposed = new(new NetEntity(101), Tele, Tele) },
+                FishingRigSlot.Reel => x with { Proposed = new(new NetEntity(102), fine, fine) },
+                _ => x,
+            }).ToArray(),
+        };
+        var pair = FishingDepotInspectorModel.MeasurePlan(drafted, true, Option(FishingRigSlot.Line, braid));
+        Assert.That(pair.RatedPairInvolved, Is.True);
+        Assert.That(pair.LoadedLineM, Is.EqualTo(100));
+        Assert.That(pair.Limit, Is.EqualTo((1.80d, FishingRodFailure.Line)));
+        Assert.That(pair.BaseCastTiles, Is.EqualTo(7d * 6.5 / 4.5).Within(1e-8));
+        Assert.That(FishingDepotInspectorModel.MeasurePlan(drafted, false), Is.EqualTo(original));
+        Assert.That(FishingDepotInspectorModel.MeasurePlan(drafted, true).Limit, Is.EqualTo(original.Limit));
+        var wrong = drafted with
+        {
+            Slots = drafted.Slots.Select(x => x.Slot == FishingRigSlot.Reel
+                ? x with { Proposed = new(new NetEntity(102), Reel, Reel) } : x).ToArray(),
+        };
+        // Defensive malformed snapshot: even if a candidate were reported compatible, don't
+        // turn a documented spool rating for a different reel into a supported Float cast.
+        Assert.That(FishingDepotInspectorModel.MeasurePlan(wrong, true,
+            Option(FishingRigSlot.Line, braid)).BaseCastTiles, Is.Null);
+        var blocked = Option(FishingRigSlot.Line, braid) with { StageResult = FishingDepotResult.Incompatible };
+        Assert.That(FishingDepotInspectorModel.MeasurePlan(wrong, true, blocked),
+            Is.EqualTo(FishingDepotInspectorModel.MeasurePlan(wrong, true)));
     }
 
     private static FishingDepotEntry Option(FishingRigSlot slot, string model)

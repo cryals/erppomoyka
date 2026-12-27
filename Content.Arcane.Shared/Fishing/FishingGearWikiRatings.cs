@@ -60,6 +60,12 @@ public static class FishingGearWikiRatings
         _ => null,
     };
 
+    // Exact station Float adaptation, not a quoted complete setup from the Wiki.
+    // The pinned source describes Callisto XS 1000 as float-capable and rates braid 0.12/100 m.
+    public static bool IsAdaptedFloatBraidPair(string? bodyId, string? reelId, string? lineId)
+        => bodyId == "ArcaneFishingBodyFloatTele" && reelId == "ArcaneFishingTackleReelFineSpin" &&
+           lineId == "ArcaneFishingTackleLineBraid";
+
     public static FishingRigBalance? Resolve(string? bodyId, string? reelId, string? lineId)
         => ResolveWithReelModel(bodyId, ResolveReelModel(reelId), lineId);
 

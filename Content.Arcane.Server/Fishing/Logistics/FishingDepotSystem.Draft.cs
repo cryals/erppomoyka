@@ -8,6 +8,8 @@ namespace Content.Arcane.Server.Fishing.Logistics;
 
 public sealed partial class FishingDepotSystem
 {
+    [Dependency] private FishingRigSystem _rigSystem = default!;
+
     private static readonly FishingRigSlot[] Slots = Enum.GetValues<FishingRigSlot>();
 
     private sealed class Draft(EntityUid actor, EntityUid bench, EntityUid depot, EntityUid rig, ulong id,
@@ -157,7 +159,8 @@ public sealed partial class FishingDepotSystem
 
                 if (!Alive(uid) || !TryComp<FishingTackleComponent>(uid, out var part) ||
                     part.Slot != slot || part.MinimumBodyGrade < 1 || part.MinimumBodyGrade > body.Grade ||
-                    !part.Techniques.Contains(technique))
+                    !_rigSystem.SupportsPartTechnique(uid, part, technique,
+                        blank, plan[(int) FishingRigSlot.Reel]))
                 {
                     valid = false;
                     break;
