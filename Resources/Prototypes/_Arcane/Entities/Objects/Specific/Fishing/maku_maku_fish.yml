@@ -1,0 +1,107 @@
+# Stock-comparator appraisal, slicing and legacy fight adaptations, not measured wiki data.
+# Exact original resident art identifies distinct game species only.
+# No locations, catch availability, forms, domains or odds are registered here.
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseMakuMakuFish
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/maku_maku_first_resident_fish.rsi
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/maku_maku_first_resident_fish.rsi
+
+- type: entity
+  parent: ArcaneBaseMakuMakuFish
+  id: ArcaneFishBrycon
+  name: Brycon
+  description: A tropical freshwater fish with a deep silvery body and reddish fins.
+  components:
+  - type: Sprite
+    state: brycon
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseMakuMakuFish
+  id: ArcaneFishFlagTailedProchilodus
+  name: Flag-tailed prochilodus
+  description: A small high-backed silvery fish with a striped orange and black tail.
+  components:
+  - type: Sprite
+    state: flag_tailed_prochilodus
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseMakuMakuFish
+  id: ArcaneFishRedBelliedPiranha
+  name: Red-bellied piranha
+  description: A deep-bodied silver fish with a reddish belly and prominent teeth.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/maku_maku_last_resident_fish.rsi
+    state: red_bellied_piranha
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/maku_maku_last_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseMakuMakuFish
+  id: ArcaneFishRedeyePiranha
+  name: Redeye piranha
+  description: A dark rhombic-bodied fish with reddish eyes.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/maku_maku_last_resident_fish.rsi
+    state: redeye_piranha
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/maku_maku_last_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseMakuMakuFish
+  id: ArcaneFishSpottedAracu
+  name: Spotted aracu
+  description: A slender silver fish with large dark spots along the sides.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/maku_maku_last_resident_fish.rsi
+    state: spotted_aracu
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/maku_maku_last_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1

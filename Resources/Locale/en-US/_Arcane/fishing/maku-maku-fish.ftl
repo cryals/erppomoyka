@@ -1,0 +1,10 @@
+ent-ArcaneFishBrycon = Brycon
+    .desc = A tropical freshwater fish with a deep silvery body and reddish fins.
+ent-ArcaneFishFlagTailedProchilodus = Flag-tailed prochilodus
+    .desc = A small high-backed silvery fish with a striped orange and black tail.
+ent-ArcaneFishRedBelliedPiranha = Red-bellied piranha
+    .desc = A deep-bodied silver fish with a reddish belly and prominent teeth.
+ent-ArcaneFishRedeyePiranha = Redeye piranha
+    .desc = A dark rhombic-bodied fish with reddish eyes.
+ent-ArcaneFishSpottedAracu = Spotted aracu
+    .desc = A slender silver fish with large dark spots along the sides.
