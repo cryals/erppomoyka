@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "african_big_eye_catfish"
+    },
+    {
+      "name": "alligator_gar"
+    },
+    {
+      "name": "burbot"
+    },
+    {
+      "name": "chinook_salmon"
+    },
+    {
+      "name": "crucian_carp"
+    },
+    {
+      "name": "florida_gar"
+    },
+    {
+      "name": "steelhead"
+    },
+    {
+      "name": "striped_marlin"
+    },
+    {
+      "name": "vundu_catfish"
+    },
+    {
+      "name": "wels_catfish"
+    }
+  ]
+}
