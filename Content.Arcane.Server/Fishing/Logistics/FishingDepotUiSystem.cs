@@ -281,7 +281,14 @@ public sealed partial class FishingDepotUiSystem : EntitySystem
         var snapshot = _depot.GetSnapshot(actor, view.Bench);
         // GetSnapshot checks reachability. An access callback may close and reopen this
         // BUI while it runs; never deliver the old binding or receipt to the replacement.
-        if (!IsCurrentAndValid(actor, view) || !force && SameSnapshot(view.LastSnapshot, snapshot))
+        if (!IsCurrentAndValid(actor, view))
+            return;
+
+        // The last reachability check can itself run a link-changing callback. Never
+        // publish the former rack's name or stock; still acknowledge an actual command's
+        // result and sequence, rather than leaving a pending action stranded on the client.
+        snapshot = _depot.RevalidateSnapshotLink(actor, view.Bench, snapshot);
+        if (!force && SameSnapshot(view.LastSnapshot, snapshot))
             return;
 
         view.LastSnapshot = snapshot;
@@ -293,6 +300,7 @@ public sealed partial class FishingDepotUiSystem : EntitySystem
     private static bool SameSnapshot(FishingDepotSnapshot? previous, FishingDepotSnapshot current)
         => previous is not null &&
            previous.Status == current.Status && previous.Depot == current.Depot &&
+           previous.DepotPrototype == current.DepotPrototype && previous.DepotLiteralName == current.DepotLiteralName &&
            previous.InventoryGeneration == current.InventoryGeneration && previous.DraftId == current.DraftId &&
            previous.Revision == current.Revision && previous.SelectedRig == current.SelectedRig &&
            previous.ReadyOutput == current.ReadyOutput && previous.ReadyTicket == current.ReadyTicket &&

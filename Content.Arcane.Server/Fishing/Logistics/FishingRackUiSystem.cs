@@ -232,7 +232,16 @@ public sealed partial class FishingRackUiSystem : EntitySystem
         var result = TryGetEntity(args.Item, out var item) && item is { } uid
             ? _depot.TakeRackStock(actor, rack.Owner, uid, args.Generation, () => IsCurrent(rack.Owner, actor, viewer))
             : FishingDepotResult.Stale;
-        Feedback(rack.Owner, args.Actor, viewer, result, deposit: false);
+        var destination = FishingRackHandDestination.Unknown;
+        NetEntity? taken = null;
+        // Only a successful transfer of this very item to this viewer can add hand detail.
+        if (result == FishingDepotResult.Success && item is { } actual && !TerminatingOrDeleted(actual) &&
+            _hands.IsHolding(actor, actual, out var hand) && _hands.GetActiveHand(actor) is { } active)
+        {
+            taken = args.Item;
+            destination = hand == active ? FishingRackHandDestination.Active : FishingRackHandDestination.Other;
+        }
+        Feedback(rack.Owner, args.Actor, viewer, result, deposit: false, taken: taken, destination: destination);
     }
 
     private void OnDeposit(Entity<FishingStationRackComponent> rack, ref FishingRackDepositMessage args)
@@ -272,7 +281,8 @@ public sealed partial class FishingRackUiSystem : EntitySystem
     private bool IsCurrent(EntityUid rack, EntityUid actor, Viewer viewer)
         => TryGetViewer(rack, actor, out var active) && ReferenceEquals(active, viewer);
 
-    private void Feedback(EntityUid rack, EntityUid actor, Viewer viewer, FishingDepotResult result, bool deposit)
+    private void Feedback(EntityUid rack, EntityUid actor, Viewer viewer, FishingDepotResult result, bool deposit,
+        NetEntity? taken = null, FishingRackHandDestination destination = FishingRackHandDestination.Unknown)
     {
         if (!IsCurrent(rack, actor, viewer))
             return;
@@ -289,7 +299,7 @@ public sealed partial class FishingRackUiSystem : EntitySystem
             _ => FishingRackUiFeedback.TransferFailed,
         };
 
-        _ui.ServerSendUiMessage(rack, Key, new FishingRackFeedbackMessage(viewer.Binding, feedback), actor);
+        _ui.ServerSendUiMessage(rack, Key, new FishingRackFeedbackMessage(viewer.Binding, feedback, taken, destination), actor);
         Refresh(rack, actor, force: true);
     }
 

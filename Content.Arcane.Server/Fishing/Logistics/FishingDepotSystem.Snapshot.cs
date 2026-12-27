@@ -1,5 +1,6 @@
 using Content.Arcane.Shared.Fishing;
 using Content.Arcane.Shared.Fishing.Logistics;
+using Robust.Shared.Timing;
 
 namespace Content.Arcane.Server.Fishing.Logistics;
 
@@ -40,6 +41,21 @@ public sealed partial class FishingDepotSystem
         if (link != FishingDepotResult.Success || !StationRackAllows(depot, actor) || !TryGetStock(depot, out var rods, out var stock))
             return Empty(link == FishingDepotResult.Success ? FishingDepotResult.Unavailable : link, ready, readyTicket, recoverAtDepot);
 
+        // The authorized unique rack may be outside the client's PVS. Preserve a literal rename
+        // and prototype identity, not server-culture text. Metadata serialization can raise
+        // callbacks; revalidate access and the exact link/containers before publishing rows/name.
+        var depotMeta = MetaData(depot);
+        var depotPrototype = depotMeta.EntityPrototype?.ID;
+        var depotLiteralName = (EntityManager.GetComponentState(EntityManager.EventBus, depotMeta, null, GameTick.Zero)
+            as MetaDataComponentState)?.Name;
+        if (_moving || !CanOperate(actor, bench) || !ReferenceEquals(GetSession(actor), session) ||
+            ResolveDepot(bench, out var currentDepot) != FishingDepotResult.Success || currentDepot != depot ||
+            !StationRackAllows(depot, actor) || !TryGetStock(depot, out var currentRods, out var currentStock) ||
+            !ReferenceEquals(currentRods, rods) || !ReferenceEquals(currentStock, stock))
+        {
+            return Empty(FishingDepotResult.Unavailable, ready, readyTicket, recoverAtDepot);
+        }
+
         _drafts.TryGetValue(actor, out var draft);
         if (draft is not null && (draft.Bench != bench || draft.Depot != depot ||
             !ReferenceEquals(draft.Session, session) || !Unchanged(draft, rods, stock)))
@@ -64,7 +80,8 @@ public sealed partial class FishingDepotSystem
         }
 
         return new FishingDepotSnapshot(FishingDepotResult.Success, GetNetEntity(depot), InventoryGeneration(depot),
-            draft?.Id ?? 0, draft?.Revision ?? 0, GetNetEntity(draft?.Rig), rows.ToArray(), slots, ready, readyTicket, recoverAtDepot);
+            draft?.Id ?? 0, draft?.Revision ?? 0, GetNetEntity(draft?.Rig), rows.ToArray(), slots, ready, readyTicket, recoverAtDepot,
+            depotPrototype, depotLiteralName);
 
         void AddRow(EntityUid row)
         {
@@ -89,6 +106,35 @@ public sealed partial class FishingDepotSystem
             rows.Add(new FishingDepotEntry(GetNetEntity(row), meta.EntityPrototype?.ID, meta.EntityName,
                 kind, count, fit, availability, stage));
         }
+    }
+
+    /// <summary>
+    /// Redacts a successful snapshot if the final BUI reachability callback changed its link
+    /// or displayed rack identity. This boundary must not raise another interaction callback:
+    /// the viewer was just checked. No new inventory or action authority is established here.
+    /// </summary>
+    internal FishingDepotSnapshot RevalidateSnapshotLink(EntityUid actor, EntityUid bench, FishingDepotSnapshot snapshot)
+    {
+        if (snapshot.Status != FishingDepotResult.Success)
+            return snapshot;
+
+        if (_moving || GetSession(actor) == null || ResolveDepot(bench, out var depot) != FishingDepotResult.Success ||
+            snapshot.Depot != GetNetEntity(depot) || !StationRackAllows(depot, actor) || !TryGetStock(depot, out _, out _))
+        {
+            return Empty(FishingDepotResult.Unavailable);
+        }
+
+        var metadata = MetaData(depot);
+        // Read the public current entity name without re-serializing metadata (another
+        // callback). Raw overrides are already in the snapshot; the prototype default
+        // checks the effective name here only, not a localized network field.
+        if (metadata.EntityPrototype?.ID != snapshot.DepotPrototype ||
+            metadata.EntityName != (snapshot.DepotLiteralName ?? metadata.EntityPrototype?.Name ?? string.Empty))
+        {
+            return Empty(FishingDepotResult.Unavailable);
+        }
+
+        return snapshot;
     }
 
     private FishingDepotPartPreview? Preview(EntityUid? uid)

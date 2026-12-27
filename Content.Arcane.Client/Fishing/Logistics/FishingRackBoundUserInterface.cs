@@ -48,7 +48,7 @@ public sealed class FishingRackBoundUserInterface(EntityUid owner, Enum uiKey) :
                 _window?.SetSnapshot(snapshot);
                 break;
             case FishingRackFeedbackMessage feedback when _binding != 0 && feedback.Binding == _binding:
-                _window?.SetFeedback(feedback.Feedback);
+                _window?.SetFeedback(feedback);
                 break;
         }
     }

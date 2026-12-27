@@ -5,6 +5,7 @@ using Content.Arcane.Shared.Fishing.Logistics;
 using Content.Client.Localizations;
 using Content.Client.UserInterface.ControlExtensions;
 using Content.Client.UserInterface.Controls;
+using Content.Shared.Input;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.Input;
@@ -60,8 +61,8 @@ public sealed partial class FishingRackWindow : FancyWindow
         HorizontalAlignment = HAlignment.Center,
         MouseFilter = MouseFilterMode.Ignore,
     };
-    private readonly RichTextLabel _selection = new() { HorizontalExpand = true };
-    private readonly RichTextLabel _feedback = new() { HorizontalExpand = true };
+    private readonly RichTextLabel _selection = new() { Name = "RackSelection", HorizontalExpand = true };
+    private readonly RichTextLabel _feedback = new() { Name = "RackFeedback", HorizontalExpand = true };
     private readonly RichTextLabel _hint = new() { HorizontalExpand = true };
 
     internal readonly Button PreviousPage = ActionButton();
@@ -73,6 +74,9 @@ public sealed partial class FishingRackWindow : FancyWindow
     private readonly List<(NetEntity Item, RackRowButton Button)> _rowControls = [];
     private FishingRackSnapshotMessage? _snapshot;
     private FishingRackUiFeedback? _lastFeedback;
+    private FishingRackUiRow? _requestedTake;
+    private FishingRackUiRow? _lastTaken;
+    private FishingRackHandDestination _takeDestination;
     private NetEntity? _selected;
     private int _page;
     private int _pageSize = CompactPageSize;
@@ -241,6 +245,9 @@ public sealed partial class FishingRackWindow : FancyWindow
     {
         base.EnteredTree();
         _localization.CultureChanged += OnCultureChanged;
+        _input.OnKeyBindingAdded += OnRackBindingChanged;
+        _input.OnKeyBindingRemoved += OnRackBindingChanged;
+        _input.OnInputModeChanged += LocalizeFeedback;
         _resizeParent = Parent;
         if (_resizeParent != null)
             _resizeParent.OnResized += QueueResponsiveRows;
@@ -252,6 +259,9 @@ public sealed partial class FishingRackWindow : FancyWindow
     {
         CancelDrag();
         _localization.CultureChanged -= OnCultureChanged;
+        _input.OnKeyBindingAdded -= OnRackBindingChanged;
+        _input.OnKeyBindingRemoved -= OnRackBindingChanged;
+        _input.OnInputModeChanged -= LocalizeFeedback;
         if (_resizeParent != null)
             _resizeParent.OnResized -= QueueResponsiveRows;
         _resizeParent = null;
@@ -337,6 +347,8 @@ public sealed partial class FishingRackWindow : FancyWindow
                 // change. Preserve the user's search/filter/sort, not stale selection.
                 _pending = false;
                 _lastFeedback = null;
+                _requestedTake = _lastTaken = null;
+                _takeDestination = FishingRackHandDestination.Unknown;
                 _selected = null;
                 _page = 0;
                 LocalizeFeedback();
@@ -347,10 +359,16 @@ public sealed partial class FishingRackWindow : FancyWindow
         RedrawRows();
     }
 
-    internal void SetFeedback(FishingRackUiFeedback feedback)
+    internal void SetFeedback(FishingRackFeedbackMessage feedback)
     {
         _pending = false;
-        _lastFeedback = feedback;
+        _lastFeedback = feedback.Feedback;
+        // Bind the receipt to the exact row already visible to this viewer, even if a
+        // refreshed snapshot has removed it. A stale/foreign UID cannot name another item.
+        _lastTaken = feedback.Feedback == FishingRackUiFeedback.Taken &&
+            _requestedTake is { } requested && feedback.TakenItem == requested.Item ? requested : null;
+        _requestedTake = null;
+        _takeDestination = _lastTaken != null ? feedback.Destination : FishingRackHandDestination.Unknown;
         LocalizeFeedback();
         UpdateSelection();
     }
@@ -385,8 +403,56 @@ public sealed partial class FishingRackWindow : FancyWindow
         LocalizeFeedback();
     }
 
+    private void OnRackBindingChanged(IKeyBinding binding)
+    {
+        if (binding.Function == ContentKeyFunctions.SwapHands)
+            LocalizeFeedback();
+    }
+
+    private string? SwapHandsBinding()
+    {
+        if (!_input.TryGetKeyBinding(ContentKeyFunctions.SwapHands, out var binding) || binding == null)
+            return null;
+
+        // Use the real chord, including modifier names. Headless/other backends can omit a
+        // display name, so preserve the actual registered key IDs as the HUD already does.
+        var names = new List<string>(4);
+        var fallback = false;
+        foreach (var key in new[] { binding.Mod3, binding.Mod2, binding.Mod1, binding.BaseKey })
+        {
+            if (key == Keyboard.Key.Unknown)
+                continue;
+            var name = _input.GetKeyName(key);
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                name = key.ToString();
+                fallback = true;
+            }
+            names.Add(name);
+        }
+        return names.Count == 0 ? null : fallback ? string.Join("+", names) : binding.GetKeyString();
+    }
+
     private void LocalizeFeedback()
     {
+        if (!_pending && _lastFeedback == FishingRackUiFeedback.Taken && _lastTaken is { } row)
+        {
+            var name = DisplayName(row);
+            if (_takeDestination == FishingRackHandDestination.Active)
+            {
+                SetText(_feedback, Loc.GetString("arcane-fishing-rack-taken-active", ("name", name)), TextColor);
+                return;
+            }
+            if (_takeDestination == FishingRackHandDestination.Other)
+            {
+                var binding = SwapHandsBinding();
+                SetText(_feedback, binding == null
+                    ? Loc.GetString("arcane-fishing-rack-taken-other-unbound", ("name", name))
+                    : Loc.GetString("arcane-fishing-rack-taken-other", ("name", name), ("key", binding)), TextColor);
+                return;
+            }
+        }
+
         var key = _pending ? "arcane-fishing-rack-pending" : _lastFeedback switch
         {
             FishingRackUiFeedback.Taken => "arcane-fishing-rack-taken",
@@ -597,6 +663,7 @@ public sealed partial class FishingRackWindow : FancyWindow
         if (_pending || Selected() is not { Reserved: false } row || _snapshot is not { } snapshot)
             return;
 
+        _requestedTake = row;
         _pending = true;
         LocalizeFeedback();
         UpdateSelection();
@@ -616,6 +683,7 @@ public sealed partial class FishingRackWindow : FancyWindow
         if (_pending || _snapshot == null || ActiveHand(out _) != item)
             return;
 
+        _requestedTake = null;
         _pending = true;
         LocalizeFeedback();
         UpdateSelection();

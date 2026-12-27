@@ -1,5 +1,6 @@
 fishing-depot-title = Fishing tackle bench
 fishing-depot-linked-stock = Linked stock
+fishing-depot-linked-stock-name = Linked stock: { $name }
 fishing-depot-search = Search stock
 fishing-depot-compatible = Only compatible
 fishing-depot-compatible-row = Fits · { $stats }

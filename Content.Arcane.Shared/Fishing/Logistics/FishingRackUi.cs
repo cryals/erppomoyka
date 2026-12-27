@@ -71,9 +71,21 @@ public sealed class FishingRackDepositMessage(ulong binding, NetEntity item) : B
     public readonly NetEntity Item = item;
 }
 
+/// <summary>Destination confirmed at the end of the actual native pickup, not current client selection.</summary>
 [Serializable, NetSerializable]
-public sealed class FishingRackFeedbackMessage(ulong binding, FishingRackUiFeedback feedback) : BoundUserInterfaceMessage
+public enum FishingRackHandDestination : byte
+{
+    Unknown,
+    Active,
+    Other,
+}
+
+[Serializable, NetSerializable]
+public sealed class FishingRackFeedbackMessage(ulong binding, FishingRackUiFeedback feedback,
+    NetEntity? takenItem = null, FishingRackHandDestination destination = FishingRackHandDestination.Unknown) : BoundUserInterfaceMessage
 {
     public readonly ulong Binding = binding;
     public readonly FishingRackUiFeedback Feedback = feedback;
+    public readonly NetEntity? TakenItem = takenItem;
+    public readonly FishingRackHandDestination Destination = destination;
 }

@@ -6,6 +6,7 @@ using System.Linq;
 using Content.Arcane.Shared.Fishing;
 using Content.Arcane.Shared.Fishing.Logistics;
 using Content.Client.UserInterface.Controls;
+using Content.Client.Localizations;
 
 namespace Content.Arcane.Client.Fishing.Workbench;
 
@@ -24,6 +25,7 @@ public sealed partial class FishingDepotWindow : FancyWindow
     private readonly FishingDepotDragOverlay _dragOverlay = new();
     private readonly IPrototypeManager _prototypes = IoCManager.Resolve<IPrototypeManager>();
     private readonly ILocalizationManager _localizer = IoCManager.Resolve<ILocalizationManager>();
+    private readonly DynamicLocalizationManager _dynamicLocalization = IoCManager.Resolve<DynamicLocalizationManager>();
     private readonly SpriteSystem _sprites = IoCManager.Resolve<IEntityManager>().System<SpriteSystem>();
     private readonly IResourceCache _previews = IoCManager.Resolve<IResourceCache>();
     private readonly Dictionary<(FishingRigSlot Slot, string Id), Texture?> _previewCache = new();
@@ -32,7 +34,7 @@ public sealed partial class FishingDepotWindow : FancyWindow
     private readonly RichTextLabel _portraitStatus = new();
     private readonly BoxContainer _installedRow;
     private readonly BoxContainer _proposalRow;
-    private readonly RichTextLabel _title = new();
+    private readonly RichTextLabel _title = new() { Name = "FishingDepotStockTitle" };
     private readonly RichTextLabel _entryHint = new() { MouseFilter = MouseFilterMode.Ignore };
     private readonly RichTextLabel _current = new();
     private readonly RichTextLabel _currentStats = new();
@@ -41,7 +43,7 @@ public sealed partial class FishingDepotWindow : FancyWindow
     private readonly FishingDepotBoardButton _comparisonInfo;
     private bool _comparisonInfoOpen;
     private bool _revealComparisonInfoAfterLayout;
-    private readonly RichTextLabel _status = new();
+    private readonly RichTextLabel _status = new() { Name = "FishingDepotStatus" };
     private readonly LineEdit _search = new();
     private readonly BoxContainer _entries = Stack(3);
     private readonly WrapContainer _slots = Wrapped(4);
@@ -337,6 +339,7 @@ public sealed partial class FishingDepotWindow : FancyWindow
     protected override void EnteredTree()
     {
         base.EnteredTree();
+        _dynamicLocalization.CultureChanged += OnLinkCultureChanged;
         if (Parent is not { } parent)
             return;
 
@@ -358,6 +361,7 @@ public sealed partial class FishingDepotWindow : FancyWindow
     protected override void ExitedTree()
     {
         CancelRecipeReturn();
+        _dynamicLocalization.CultureChanged -= OnLinkCultureChanged;
         if (_resizeParent is { } parent)
             parent.OnResized -= FitAfterParentResize;
         _fitAfterLayout = false;
@@ -841,19 +845,11 @@ public sealed partial class FishingDepotWindow : FancyWindow
         _commit.Visible = drafting;
         _cancel.Disabled = _pending || _snapshot?.Status != FishingDepotResult.Success;
         _commit.Disabled = _pending || _snapshot?.Status != FishingDepotResult.Success;
-        var recovery = _snapshot?.RecoverAtDepot == true;
         _collect.Visible = !_showRecipes && _snapshot is { ReadyOutput: not null, ReadyTicket: not 0 };
         // A ready drawer belongs to its recipient even if the bench lost power or the input link.
         _collect.Disabled = _pending || _snapshot is not { ReadyOutput: not null, ReadyTicket: not 0 };
         _refresh.Disabled = _pending;
-        var status = _snapshot == null ? Loc.GetString("fishing-depot-loading")
-            : FormatResult(_snapshot.Status)
-              ?? (_pending ? Loc.GetString("fishing-depot-pending") : FormatResult(_result))
-              ?? (_result == FishingDepotResult.Success ? CompletionLabel(_completed) : null)
-              ?? Loc.GetString("fishing-depot-linked-stock");
-        _status.SetMessage(recovery
-            ? Loc.GetString("fishing-depot-recover-origin")
-            : status, Light);
+        RefreshStatus();
         _assemblyTab.Pressed = !_showRecipes;
         _recipesTab.Pressed = _showRecipes;
         _body.Visible = !_showRecipes;
@@ -865,6 +861,38 @@ public sealed partial class FishingDepotWindow : FancyWindow
             ? "fishing-depot-recipes-draft"
             : "fishing-depot-recipes-native"), Light);
         RefreshEntries();
+    }
+
+    private string? NamedStockLabel()
+    {
+        if (_snapshot is not { Status: FishingDepotResult.Success, Depot: not null } snapshot)
+            return null;
+
+        var name = snapshot.DepotLiteralName;
+        if (string.IsNullOrWhiteSpace(name) && snapshot.DepotPrototype is { } id && _prototypes.TryIndex<EntityPrototype>(id, out _))
+            name = _localizer.GetEntityData(id).Name;
+        return string.IsNullOrWhiteSpace(name) ? null : Loc.GetString("fishing-depot-linked-stock-name", ("name", name));
+    }
+
+    private void RefreshStatus()
+    {
+        var status = _snapshot == null ? Loc.GetString("fishing-depot-loading")
+            : FormatResult(_snapshot.Status)
+              ?? (_pending ? Loc.GetString("fishing-depot-pending") : FormatResult(_result))
+              ?? (_result == FishingDepotResult.Success ? CompletionLabel(_completed) : null);
+        if (_snapshot?.RecoverAtDepot == true)
+            status = Loc.GetString("fishing-depot-recover-origin");
+        var linked = NamedStockLabel();
+        _status.SetMessage(status == null ? linked ?? Loc.GetString("fishing-depot-linked-stock")
+            : linked == null ? status : $"{status}\n{linked}", Light);
+    }
+
+    private void OnLinkCultureChanged(CultureInfo before, CultureInfo after)
+    {
+        // Refresh only the linked-stock text, not the catalogue tree or keyboard focus.
+        RefreshStatus();
+        if (_snapshot is not { DraftId: not 0 } || ActiveSlot() == null)
+            _title.SetMessage(NamedStockLabel() ?? Loc.GetString("fishing-depot-linked-stock"), Ink);
     }
 
     private void RefreshEntries()
@@ -882,7 +910,7 @@ public sealed partial class FishingDepotWindow : FancyWindow
             _board.UseSnapshot(_snapshot, _focusedSlot, null);
             UpdateShortcutPresentation();
         }
-        _title.SetMessage(hasSlot ? SlotName(current!.Value.Slot) : Loc.GetString("fishing-depot-linked-stock"), Ink);
+        _title.SetMessage(hasSlot ? SlotName(current!.Value.Slot) : NamedStockLabel() ?? Loc.GetString("fishing-depot-linked-stock"), Ink);
         _entryHint.Visible = !drafting && _snapshot is { Status: FishingDepotResult.Success };
         if (_entryHint.Visible)
             _entryHint.SetMessage(Loc.GetString(_snapshot is { ReadyOutput: not null, ReadyTicket: not 0 }

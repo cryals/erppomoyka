@@ -10,6 +10,7 @@ using Content.Arcane.Shared.Fishing;
 using Content.Arcane.Shared.Fishing.Logistics;
 using Content.Client.Guidebook.Controls;
 using Content.Client.Lathe.UI;
+using Content.Client.NetworkConfigurator;
 using Content.Client.UserInterface.Controls;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server.Atmos.EntitySystems;
@@ -17,10 +18,14 @@ using Content.Server.Power.Components;
 using Content.Server.Power.EntitySystems;
 using Content.Shared.Atmos;
 using Content.Shared.DeviceLinking;
+using Content.Shared.DeviceNetwork;
 using Content.Shared.Hands;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Input;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Lathe;
+using Content.Shared.Materials;
+using Content.Shared.Materials.OreSilo;
 using Content.Shared.Verbs;
 using Robust.Client.Input;
 using Robust.Client.UserInterface;
@@ -216,6 +221,329 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
         }
     }
 
+    [TestCase(1f, "en-US")]
+    [TestCase(1.75f, "ru-RU")]
+    public async Task RackKeyboardTakeLeavesOccupiedActiveHandUnchangedAndConfiguredSwapReturnsSameUid(float scale, string culture)
+    {
+        const string takenName = "Проверочная удочка из стойки";
+        const string blockerName = "Предмет в исходной активной руке";
+        Station station = null!;
+        EntityUid taken = default, blocker = default;
+        NetEntity netRack = default, netTaken = default;
+        string? activeHand = null, otherHand = null;
+        var oldScale = 0f;
+        var oldAuto = true;
+        var oldCulture = "";
+        var oldModified = false;
+        KeyBindingRegistration[]? previousBindings = null;
+        try
+        {
+            await Client.WaitAssertion(() =>
+            {
+                oldScale = Client.CfgMan.GetCVar(Robust.Shared.CVars.DisplayUIScale);
+                oldAuto = Client.CfgMan.GetCVar(Robust.Shared.CVars.ResAutoScaleEnabled);
+                oldCulture = Client.CfgMan.GetCVar(Robust.Shared.CVars.LocCultureName);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.ResAutoScaleEnabled, false);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, scale);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.LocCultureName, culture);
+
+                // Exercise a configured nondefault physical key. Restore the exact
+                // previous native binding state; do not assume SwapHands is X.
+                var input = Client.ResolveDependency<IInputManager>();
+                Assert.That(input.AllBindings.Any(binding => binding.BaseKey is Keyboard.Key.F14 or Keyboard.Key.F15), Is.False);
+                oldModified = input.IsKeyFunctionModified(ContentKeyFunctions.SwapHands);
+                previousBindings = input.GetKeyBindings(ContentKeyFunctions.SwapHands).Select(SaveBinding).ToArray();
+                foreach (var binding in input.GetKeyBindings(ContentKeyFunctions.SwapHands).ToArray())
+                    input.RemoveBinding(binding);
+                input.RegisterBinding(new KeyBindingRegistration
+                {
+                    Function = ContentKeyFunctions.SwapHands,
+                    Type = KeyBindingType.State,
+                    BaseKey = Keyboard.Key.F14,
+                    CanFocus = false,
+                });
+                Assert.That(input.TryGetKeyBinding(ContentKeyFunctions.SwapHands, out var swap), Is.True);
+                Assert.That(swap!.BaseKey, Is.EqualTo(Keyboard.Key.F14));
+                Assert.That(swap.CanFocus, Is.False);
+            });
+            await RunTicks(8);
+            await Server.WaitAssertion(() =>
+            {
+                station = SpawnStation(MapData.MapUid, MapData.MapId, MapData.Grid);
+                netRack = SEntMan.GetNetEntity(station.Rack);
+                taken = SSpawnAtPosition("ArcaneFishingRig", At(station.Grid, 0, 0));
+                Server.System<MetaDataSystem>().SetEntityName(taken, takenName);
+                netTaken = SEntMan.GetNetEntity(taken);
+                Assert.That(HandSys.TryPickupAnyHand(SPlayer, taken, animate: false), Is.True);
+                Assert.That(Depot.TryDeposit(SPlayer, station.Rack, taken), Is.EqualTo(FishingDepotResult.Success));
+
+                blocker = SSpawnAtPosition("ArcaneFishingBodyWood", At(station.Grid, 0, 0));
+                Server.System<MetaDataSystem>().SetEntityName(blocker, blockerName);
+                Assert.That(HandSys.TryPickupAnyHand(SPlayer, blocker, animate: false), Is.True);
+                Assert.That(HandSys.TryGetActiveItem(SPlayer, out var active) && active == blocker, Is.True);
+                Assert.That(HandSys.IsHolding(SPlayer, blocker, out activeHand), Is.True);
+                Assert.That(HandSys.TryGetEmptyHand(SPlayer, out otherHand), Is.True);
+                Assert.That(otherHand, Is.Not.EqualTo(activeHand));
+            });
+            await WaitForPower(station.Bench);
+            await Activate(netRack, awaitDoAfters: false);
+            await Sync();
+
+            ContainerButton row = null!;
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingRackWindow>();
+                Assert.That(window.UIScale, Is.EqualTo(scale).Within(0.001f));
+                Assert.That(window.CurrentSnapshot!.Rows.Select(item => item.Item), Is.EqualTo(new[] { netTaken }));
+                Assert.That(ControlsUnder(VisibleNamed<ContainerButton>(window, "RackActiveHand")).OfType<RichTextLabel>().Single().GetMessage(), Does.Contain(blockerName));
+                Assert.That(UiMan.KeyboardFocused, Is.SameAs(ControlsUnder(window).OfType<LineEdit>().Single(control => control.VisibleInTree)));
+                row = VisibleNamed<ContainerButton>(window, "RackStockRow0");
+            });
+
+            // Physical Tab/Return through InputManager and normal UI routing,
+            // not direct control event dispatch or server TakeRackStock calls.
+            await TabTo(() => row);
+            await Press(Keyboard.Key.Return);
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingRackWindow>();
+                Assert.That(VisibleNamed<RichTextLabel>(window, "RackSelection").GetMessage(), Does.Contain(takenName));
+                Assert.That(window.TakeSelected.Disabled, Is.False);
+            });
+            await TabTo(() => GetWindow<FishingRackWindow>().TakeSelected);
+            await Press(Keyboard.Key.Return);
+            await Sync();
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(HandSys.IsHolding(SPlayer, taken, out var delivered), Is.True);
+                Assert.That(delivered, Is.EqualTo(otherHand));
+                Assert.That(HandSys.IsHolding(SPlayer, blocker, out var stillHeld), Is.True);
+                Assert.That(stillHeld, Is.EqualTo(activeHand));
+                Assert.That(HandSys.TryGetActiveItem(SPlayer, out var active) && active == blocker, Is.True);
+                Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.RodsContainer).ContainedEntities, Is.Empty);
+            });
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingRackWindow>();
+                Assert.That(window.LastFeedback, Is.EqualTo(FishingRackUiFeedback.Taken));
+                Assert.That(window.CurrentSnapshot!.Used, Is.Zero);
+                // The exact receipt names the removed row, its real destination at pickup,
+                // and the configured binding. It must not pretend the active hand changed.
+                var feedback = VisibleNamed<RichTextLabel>(window, "RackFeedback");
+                Assert.That(feedback.GetMessage(), Does.Contain(Loc.GetString("arcane-fishing-rack-taken-other",
+                    ("name", takenName), ("key", "F14"))));
+                Assert.That(feedback.VisibleInTree && feedback.Width > 0 && feedback.Height > 0, Is.True);
+                Assert.That(ControlsUnder(VisibleNamed<ContainerButton>(window, "RackActiveHand")).OfType<RichTextLabel>().Single().GetMessage(), Does.Contain(blockerName));
+                Assert.That(window.PutHeld.Disabled, Is.False);
+            });
+
+            // Current normal non-CanFocus gameplay binding is suppressed by the
+            // native UI manager while a keyboard-focused rack control is active.
+            await TabTo(() => GetWindow<FishingRackWindow>().PutHeld);
+            await Press(Keyboard.Key.F14);
+            await Sync();
+            await Server.WaitAssertion(() =>
+                Assert.That(HandSys.TryGetActiveItem(SPlayer, out var active) && active == blocker, Is.True));
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingRackWindow>();
+                Assert.That(UiMan.KeyboardFocused, Is.SameAs(window.PutHeld));
+                Assert.That(ControlsUnder(VisibleNamed<ContainerButton>(window, "RackActiveHand")).OfType<RichTextLabel>().Single().GetMessage(), Does.Contain(blockerName));
+            });
+
+            // The same live receipt follows a rebind, without touching hands or focus.
+            await Client.WaitAssertion(() =>
+            {
+                var input = Client.ResolveDependency<IInputManager>();
+                foreach (var binding in input.GetKeyBindings(ContentKeyFunctions.SwapHands).ToArray())
+                    input.RemoveBinding(binding);
+                var window = GetWindow<FishingRackWindow>();
+                Assert.That(VisibleNamed<RichTextLabel>(window, "RackFeedback").GetMessage(),
+                    Does.Contain(Loc.GetString("arcane-fishing-rack-taken-other-unbound", ("name", takenName))));
+                input.RegisterBinding(new KeyBindingRegistration
+                {
+                    Function = ContentKeyFunctions.SwapHands, Type = KeyBindingType.State,
+                    BaseKey = Keyboard.Key.F15, CanFocus = false,
+                });
+                Assert.That(VisibleNamed<RichTextLabel>(window, "RackFeedback").GetMessage(),
+                    Does.Contain(Loc.GetString("arcane-fishing-rack-taken-other", ("name", takenName), ("key", "F15"))));
+                Assert.That(UiMan.KeyboardFocused, Is.SameAs(window.PutHeld));
+            });
+            await Server.WaitAssertion(() =>
+                Assert.That(HandSys.TryGetActiveItem(SPlayer, out var active) && active == blocker, Is.True));
+
+            // Use the advertised keyboard-safe route: explicit close, new physical key,
+            // then reopen the native rack. No automatic swaps or special hand command.
+            await TabTo(() => GetWindow<FishingRackWindow>().CloseWindow);
+            await Press(Keyboard.Key.Return);
+            await Sync();
+            await Server.WaitAssertion(() => Assert.That(SUiSys.IsUiOpen(station.Rack, FishingRackUiKey.Key, SPlayer), Is.False));
+            await Client.WaitAssertion(() =>
+            {
+                Assert.That(TryFindWindow<FishingRackWindow>(out _), Is.False);
+                Assert.That(UiMan.KeyboardFocused, Is.Null);
+                Assert.That(UiMan.ControlFocused, Is.Null);
+            });
+
+            await Press(Keyboard.Key.F15);
+            await Sync();
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(HandSys.TryGetActiveItem(SPlayer, out var active) && active == taken, Is.True);
+                Assert.That(HandSys.IsHolding(SPlayer, blocker, out var held), Is.True);
+                Assert.That(held, Is.EqualTo(activeHand));
+            });
+
+            // Native world activation is the BUI setup step, not a claim that
+            // a blind player can independently target the rack in the world.
+            await Activate(netRack, awaitDoAfters: false);
+            await Sync();
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingRackWindow>();
+                Assert.That(ControlsUnder(VisibleNamed<ContainerButton>(window, "RackActiveHand")).OfType<RichTextLabel>().Single().GetMessage(), Does.Contain(takenName));
+                Assert.That(window.PutHeld.Disabled, Is.False);
+            });
+            await TabTo(() => GetWindow<FishingRackWindow>().PutHeld);
+            await Press(Keyboard.Key.Return);
+            await Sync();
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.RodsContainer).ContainedEntities,
+                    Is.EqualTo(new[] { taken }));
+                Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.StockContainer).ContainedEntities, Is.Empty);
+                Assert.That(HandSys.IsHolding(SPlayer, taken), Is.False);
+                Assert.That(HandSys.IsHolding(SPlayer, blocker, out var held), Is.True);
+                Assert.That(held, Is.EqualTo(activeHand));
+                Assert.That(CountProto(station.Map, "ArcaneFishingRig"), Is.EqualTo(1));
+            });
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingRackWindow>();
+                Assert.That(window.LastFeedback, Is.EqualTo(FishingRackUiFeedback.Deposited));
+                Assert.That(window.CurrentSnapshot!.Rows.Select(item => item.Item), Is.EqualTo(new[] { netTaken }));
+                Assert.That(window.PutHeld.Disabled, Is.True);
+                Assert.That(VisibleNamed<RichTextLabel>(window, "RackFeedback").GetMessage(), Does.Not.Contain(takenName));
+                row = VisibleNamed<ContainerButton>(window, "RackStockRow0");
+            });
+
+            // With the now active hand empty, the very same row returns there. Prove the
+            // separate success destination (and that previous other-hand advice is gone).
+            await TabTo(() => row);
+            await Press(Keyboard.Key.Return);
+            await TabTo(() => GetWindow<FishingRackWindow>().TakeSelected);
+            await Press(Keyboard.Key.Return);
+            await Sync();
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(HandSys.GetActiveItem(SPlayer), Is.EqualTo(taken));
+                Assert.That(HandSys.IsHolding(SPlayer, taken, out var delivered), Is.True);
+                Assert.That(delivered, Is.EqualTo(otherHand));
+                Assert.That(HandSys.IsHolding(SPlayer, blocker, out var held), Is.True);
+                Assert.That(held, Is.EqualTo(activeHand));
+            });
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingRackWindow>();
+                Assert.That(window.LastFeedback, Is.EqualTo(FishingRackUiFeedback.Taken));
+                Assert.That(VisibleNamed<RichTextLabel>(window, "RackFeedback").GetMessage(),
+                    Does.Contain(Loc.GetString("arcane-fishing-rack-taken-active", ("name", takenName))).And.Not.Contain("F15"));
+                Assert.That(ControlsUnder(VisibleNamed<ContainerButton>(window, "RackActiveHand")).OfType<RichTextLabel>().Single().GetMessage(), Does.Contain(takenName));
+            });
+            await TabTo(() => GetWindow<FishingRackWindow>().PutHeld);
+            await Press(Keyboard.Key.Return);
+            await Sync();
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.RodsContainer).ContainedEntities,
+                    Is.EqualTo(new[] { taken }));
+                Assert.That(HandSys.IsHolding(SPlayer, taken), Is.False);
+                Assert.That(CountProto(station.Map, "ArcaneFishingRig"), Is.EqualTo(1));
+            });
+        }
+        finally
+        {
+            if (station != null)
+                await Server.WaitPost(() => SUiSys.CloseUi(station.Rack, FishingRackUiKey.Key, SPlayer));
+            await Server.WaitPost(() =>
+            {
+                if (blocker != default && !SEntMan.Deleted(blocker) && HandSys.IsHolding(SPlayer, blocker))
+                    HandSys.TryDrop(SPlayer, blocker);
+                if (taken != default && !SEntMan.Deleted(taken) && HandSys.IsHolding(SPlayer, taken))
+                    HandSys.TryDrop(SPlayer, taken);
+            });
+            await Client.WaitPost(() =>
+            {
+                var input = Client.ResolveDependency<IInputManager>();
+                input.ReleaseAllKeys();
+                if (previousBindings != null)
+                {
+                    if (!oldModified)
+                        input.ResetBindingsFor(ContentKeyFunctions.SwapHands);
+                    else
+                    {
+                        foreach (var binding in input.GetKeyBindings(ContentKeyFunctions.SwapHands).ToArray())
+                            input.RemoveBinding(binding);
+                        foreach (var binding in previousBindings)
+                            input.RegisterBinding(binding);
+                    }
+                }
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.LocCultureName, oldCulture);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.ResAutoScaleEnabled, oldAuto);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, oldScale);
+            });
+        }
+
+        async Task Sync()
+        {
+            await RunTicks(20);
+            await Pair.RunUntilSynced();
+        }
+
+        async Task Press(Keyboard.Key key)
+        {
+            await Client.WaitPost(() => Client.ResolveDependency<IInputManager>()
+                .KeyDown(new KeyEventArgs(key, false, false, false, false, false, 0)));
+            await RunTicks(1);
+            await Client.WaitPost(() => Client.ResolveDependency<IInputManager>()
+                .KeyUp(new KeyEventArgs(key, false, false, false, false, false, 0)));
+            await RunTicks(1);
+        }
+
+        async Task TabTo(Func<Control> find)
+        {
+            for (var i = 0; i < 20; i++)
+            {
+                var matched = false;
+                await Client.WaitAssertion(() =>
+                {
+                    var target = find();
+                    Assert.That(target.VisibleInTree && target.CanKeyboardFocus, Is.True);
+                    matched = ReferenceEquals(UiMan.KeyboardFocused, target);
+                });
+                if (matched)
+                    return;
+                await Press(Keyboard.Key.Tab);
+            }
+            Assert.Fail("Native Tab navigation did not reach the requested rack control.");
+        }
+
+        static KeyBindingRegistration SaveBinding(IKeyBinding binding) => new()
+        {
+            Function = binding.Function,
+            Type = binding.BindingType,
+            BaseKey = binding.BaseKey,
+            Mod1 = binding.Mod1,
+            Mod2 = binding.Mod2,
+            Mod3 = binding.Mod3,
+            Priority = binding.Priority,
+            CanFocus = binding.CanFocus,
+            CanRepeat = binding.CanRepeat,
+            AllowSubCombs = binding.AllowSubCombs,
+            CommandWhenUIFocused = binding.CommandWhenUIFocused,
+        };
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public async Task StationHelpOpensTheSameArticleFromAssemblyRecipesAndPhysicalRack(bool compact)
@@ -404,6 +732,289 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                 foreach (var nested in Descend(child))
                     yield return nested;
             }
+        }
+    }
+
+    [TestCase(1f, "en-US")]
+    [TestCase(1.75f, "ru-RU")]
+    public async Task HeldMultitoolSwitchesTwoNamedRacksWithoutChangingLinkedMaterialStock(float scale, string culture)
+    {
+        const string rackAName = "native tackle rack Alpha";
+        const string rackBName = "native tackle rack Bravo";
+        Station station = null!;
+        EntityUid rackB = default, silo = default, tool = default, rival = default;
+        NetEntity netTool = default, netOriginalB = default;
+        Rig originalA = null!, originalB = null!;
+        var rivalSession = await Server.AddDummySession();
+        var oldScale = 0f;
+        var oldAuto = true;
+        var oldCulture = "";
+        await Client.WaitAssertion(() =>
+        {
+            oldScale = Client.CfgMan.GetCVar(Robust.Shared.CVars.DisplayUIScale);
+            oldAuto = Client.CfgMan.GetCVar(Robust.Shared.CVars.ResAutoScaleEnabled);
+            oldCulture = Client.CfgMan.GetCVar(Robust.Shared.CVars.LocCultureName);
+        });
+        try
+        {
+            await Client.WaitPost(() =>
+            {
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.ResAutoScaleEnabled, false);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, scale);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.LocCultureName, culture);
+            });
+            await RunTicks(8);
+            await Server.WaitAssertion(() =>
+            {
+                station = SpawnStation(MapData.MapUid, MapData.MapId, MapData.Grid, linkRack: false);
+                rackB = SSpawnAtPosition("ArcaneFishingTackleLoadingRack", At(station.Grid, 0, -1));
+                silo = SSpawnAtPosition("MachineMaterialSilo", At(station.Grid, -1, 0));
+                var metadata = Server.System<MetaDataSystem>();
+                metadata.SetEntityName(station.Rack, rackAName);
+                metadata.SetEntityName(rackB, rackBName);
+                originalA = DepositOriginal(station, "physical Alpha rig");
+                originalB = DepositOriginal(station with { Rack = rackB }, "physical Bravo rig");
+                netOriginalB = SEntMan.GetNetEntity(originalB.Item);
+                rival = SSpawnAtPosition("MobHuman", At(station.Grid, 1, 1));
+                Server.PlayerMan.SetAttachedEntity(rivalSession, rival);
+                tool = SSpawnAtPosition("Multitool", At(station.Grid, 0, 0));
+                netTool = SEntMan.GetNetEntity(tool);
+            });
+            await WaitForPower(station.Bench);
+            await WaitForPower(silo);
+            await Server.WaitAssertion(() =>
+            {
+                var steel = SSpawnAtPosition("SheetSteel1", At(station.Grid, 0, 0));
+                Assert.That(Server.System<SharedMaterialStorageSystem>().TryInsertMaterialEntity(SPlayer, steel, silo), Is.True);
+                Assert.That(SUiSys.TryOpenUi(silo, OreSiloUiKey.Key, SPlayer), Is.True);
+                SUiSys.RaiseUiMessage(silo, OreSiloUiKey.Key,
+                    new ToggleOreSiloClientMessage(SEntMan.GetNetEntity(station.Bench)) { Actor = SPlayer });
+                SUiSys.CloseUi(silo, OreSiloUiKey.Key, SPlayer);
+            });
+            await Pickup(netTool, deleteHeld: false);
+            await Observe(FishingDepotResult.MissingLink, null, null);
+
+            await ToggleThroughMultitool(station.Rack);
+            await Observe(FishingDepotResult.Success, station.Rack, originalA);
+            FishingDepotSnapshot beforeAmbiguity = null!;
+            await Server.WaitAssertion(() => beforeAmbiguity = Depot.GetSnapshot(SPlayer, station.Bench));
+            await ToggleThroughMultitool(rackB);
+            // Exercise the non-dispatching final publish guard with an actual previously
+            // authorized snapshot and an actual changed link. This is not a timed race injection.
+            await Server.WaitAssertion(() => AssertRedacted(beforeAmbiguity));
+            await Observe(FishingDepotResult.AmbiguousLink, null, null);
+            await ToggleThroughMultitool(station.Rack);
+            await Observe(FishingDepotResult.Success, rackB, originalB);
+
+            // The real workbench row creates the owner's private draft; the rival sees
+            // the same communal rod UID but not the owner's draft or selected rig.
+            await OpenActualAssembly(station);
+            Button row = null!;
+            await Client.WaitAssertion(() =>
+                row = ControlsUnder(GetWindow<FishingDepotWindow>()).OfType<FishingDepotBoardButton>()
+                    .Single(button => button.VisibleInTree && button.Item == netOriginalB));
+            await ClickControl(row);
+            await WaitForDraft(station);
+            await Server.WaitAssertion(() =>
+            {
+                var owner = Depot.GetSnapshot(SPlayer, station.Bench);
+                var other = Depot.GetSnapshot(rival, station.Bench);
+                Assert.That(owner.DraftId, Is.Not.Zero);
+                Assert.That(owner.SelectedRig, Is.EqualTo(SEntMan.GetNetEntity(originalB.Item)));
+                Assert.That(other.DraftId, Is.Zero);
+                Assert.That(other.SelectedRig, Is.Null);
+                Assert.That(other.Inventory.Single(entry => entry.Item == SEntMan.GetNetEntity(originalB.Item)).Availability,
+                    Is.EqualTo(FishingDepotAvailability.ReservedElsewhere));
+                AssertMaterials();
+            });
+            Button cancel = null!;
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                Assert.That(VisibleNamed<RichTextLabel>(window, "FishingDepotStatus").GetMessage(), Does.Contain(rackBName));
+                cancel = ControlsUnder(window).OfType<Button>().Single(button => button.VisibleInTree &&
+                    button.Text == Loc.GetString("fishing-depot-cancel"));
+            });
+            await ClickControl(cancel);
+            await RunTicks(20);
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(Depot.GetSnapshot(SPlayer, station.Bench).DraftId, Is.Zero);
+                SUiSys.CloseUi(station.Bench, Key, SPlayer);
+            });
+            await RunTicks(20);
+            await ToggleThroughMultitool(rackB);
+            await Observe(FishingDepotResult.MissingLink, null, null);
+        }
+        finally
+        {
+            await Server.WaitPost(() =>
+            {
+                if (station != null)
+                    SUiSys.CloseUi(station.Bench, Key, SPlayer);
+                if (tool != default)
+                    SUiSys.CloseUi(tool, NetworkConfiguratorUiKey.Link, SPlayer);
+                if (rivalSession.AttachedEntity == rival)
+                    Server.PlayerMan.SetAttachedEntity(rivalSession, null);
+            });
+            await Client.WaitPost(() =>
+            {
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.LocCultureName, oldCulture);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.ResAutoScaleEnabled, oldAuto);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, oldScale);
+            });
+        }
+
+        async Task ToggleThroughMultitool(EntityUid rack)
+        {
+            // The native configurator resets both pairing endpoints when its UI closes.
+            // Re-select the bench with the actual held item for each operation.
+            await RunTicks(40);
+            await Server.WaitAssertion(() =>
+                Assert.That(HandSys.GetActiveItem(SPlayer), Is.EqualTo(tool)));
+            await Interact(station.Bench, At(station.Grid, 1, 0), awaitDoAfters: false);
+            await Interact(rack, At(station.Grid, 0, rack == station.Rack ? 1 : -1), awaitDoAfters: false);
+            await RunTicks(20);
+            await Pair.RunUntilSynced();
+            await Server.WaitAssertion(() =>
+                Assert.That(SUiSys.IsUiOpen(tool, NetworkConfiguratorUiKey.Link, SPlayer), Is.True));
+            Button source = null!, sink = null!, done = null!;
+            await Client.WaitAssertion(() =>
+            {
+                var menu = GetWindow<NetworkConfiguratorLinkMenu>();
+                Assert.That(menu.UIScale, Is.EqualTo(scale).Within(0.001f));
+                source = ControlsUnder(menu).OfType<Button>()
+                    .Single(button => button.VisibleInTree && button.Text == Loc.GetString("signal-port-name-fishing-tackle-depot-request"));
+                sink = ControlsUnder(menu).OfType<Button>()
+                    .Single(button => button.VisibleInTree && button.Text == Loc.GetString("signal-port-name-fishing-tackle-depot-stock"));
+                Assert.That(source.VisibleInTree && !source.Disabled && sink.VisibleInTree && !sink.Disabled, Is.True);
+            });
+            await ClickControl(source);
+            await ClickControl(sink);
+            await RunTicks(20);
+            await Pair.RunUntilSynced();
+            await Client.WaitAssertion(() =>
+                done = ControlsUnder(GetWindow<NetworkConfiguratorLinkMenu>()).OfType<Button>()
+                    .Single(button => button.VisibleInTree && button.Text == Loc.GetString("signal-port-selector-menu-done")));
+            await ClickControl(done);
+            await RunTicks(20);
+            await Pair.RunUntilSynced();
+            await Server.WaitAssertion(() =>
+                Assert.That(SUiSys.IsUiOpen(tool, NetworkConfiguratorUiKey.Link, SPlayer), Is.False));
+        }
+
+        async Task Observe(FishingDepotResult expected, EntityUid? rack, Rig? current)
+        {
+            await Server.WaitAssertion(() =>
+            {
+                AssertMaterials();
+                foreach (var actor in new[] { SPlayer, rival })
+                {
+                    var snapshot = Depot.GetSnapshot(actor, station.Bench);
+                    Assert.That(snapshot.Status, Is.EqualTo(expected));
+                    Assert.That(snapshot.Depot, Is.EqualTo(rack is { } uid ? SEntMan.GetNetEntity(uid) : (NetEntity?) null));
+                    var expectedName = rack == station.Rack ? rackAName : rack == rackB ? rackBName : null;
+                    Assert.That(snapshot.DepotLiteralName, Is.EqualTo(expectedName));
+                    Assert.That(snapshot.DepotPrototype, Is.EqualTo(rack.HasValue ? "ArcaneFishingTackleLoadingRack" : null));
+                    Assert.That(snapshot.DraftId, Is.Zero);
+                    Assert.That(snapshot.Inventory.Select(entry => entry.Item), Is.EquivalentTo(current == null
+                        ? Array.Empty<NetEntity>()
+                        : current.Parts.Values.Append(current.Item).Select(uid => SEntMan.GetNetEntity(uid))));
+                }
+                Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.RodsContainer).ContainedEntities,
+                    Is.EqualTo(new[] { originalA.Item }));
+                Assert.That(Containers.GetContainer(rackB, FishingDepotSystem.RodsContainer).ContainedEntities,
+                    Is.EqualTo(new[] { originalB.Item }));
+                Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.StockContainer).ContainedEntities,
+                    Is.EquivalentTo(originalA.Parts.Values));
+                Assert.That(Containers.GetContainer(rackB, FishingDepotSystem.StockContainer).ContainedEntities,
+                    Is.EquivalentTo(originalB.Parts.Values));
+            });
+            await OpenActualAssembly(station);
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                Assert.That(window.UIScale, Is.EqualTo(scale).Within(0.001f));
+                var status = VisibleNamed<RichTextLabel>(window, "FishingDepotStatus");
+                var title = VisibleNamed<RichTextLabel>(window, "FishingDepotStockTitle");
+                Assert.That(status.VisibleInTree && status.Width > 0 && status.Height > 0, Is.True);
+                if (expected == FishingDepotResult.Success)
+                {
+                    var name = rack == station.Rack ? rackAName : rackBName;
+                    var other = rack == station.Rack ? rackBName : rackAName;
+                    var label = Loc.GetString("fishing-depot-linked-stock-name", ("name", name));
+                    Assert.That(status.GetMessage(), Does.Contain(label).And.Not.Contain(other));
+                    Assert.That(title.GetMessage(), Does.Contain(label).And.Not.Contain(other));
+                }
+                else
+                {
+                    var label = expected == FishingDepotResult.AmbiguousLink
+                        ? "fishing-depot-ambiguous-link" : "fishing-depot-missing-link";
+                    Assert.That(status.GetMessage(), Does.Contain(Loc.GetString(label)));
+                    Assert.That(status.GetMessage(), Does.Not.Contain(rackAName).And.Not.Contain(rackBName));
+                    Assert.That(title.GetMessage(), Does.Not.Contain(rackAName).And.Not.Contain(rackBName));
+                }
+            });
+            // Real rename while the same BUI is still open, without an inventory generation
+            // change. The periodic private snapshot must update the visible name and retain stock.
+            if (rack == station.Rack && expected == FishingDepotResult.Success)
+            {
+                const string renamed = "native tackle rack renamed Alpha";
+                FishingDepotSnapshot before = null!;
+                await Server.WaitAssertion(() =>
+                {
+                    before = Depot.GetSnapshot(SPlayer, station.Bench);
+                    Server.System<MetaDataSystem>().SetEntityName(station.Rack, renamed);
+                    AssertRedacted(before);
+                });
+                await RunTicks(40);
+                await Pair.RunUntilSynced();
+                await Client.WaitAssertion(() =>
+                {
+                    var window = GetWindow<FishingDepotWindow>();
+                    Assert.That(VisibleNamed<RichTextLabel>(window, "FishingDepotStatus").GetMessage(),
+                        Does.Contain(renamed).And.Not.Contain(rackAName));
+                    Assert.That(VisibleNamed<RichTextLabel>(window, "FishingDepotStockTitle").GetMessage(), Does.Contain(renamed));
+                    Assert.That(ControlsUnder(window).OfType<FishingDepotBoardButton>().Count(button =>
+                        button.VisibleInTree && button.Item != null), Is.EqualTo(1));
+                });
+                await Server.WaitAssertion(() =>
+                {
+                    var current = Depot.GetSnapshot(SPlayer, station.Bench);
+                    Assert.That(current.InventoryGeneration, Is.EqualTo(before.InventoryGeneration));
+                    Assert.That(current.Revision, Is.EqualTo(before.Revision));
+                    Assert.That(current.Inventory.Select(entry => entry.Item), Is.EquivalentTo(before.Inventory.Select(entry => entry.Item)));
+                    Server.System<MetaDataSystem>().SetEntityName(station.Rack, rackAName);
+                    AssertMaterials();
+                });
+            }
+            await Server.WaitAssertion(() => SUiSys.CloseUi(station.Bench, Key, SPlayer));
+            await RunTicks(20);
+        }
+
+        void AssertRedacted(FishingDepotSnapshot stale)
+        {
+            Assert.That(stale.Status, Is.EqualTo(FishingDepotResult.Success));
+            Assert.That(stale.Depot, Is.Not.Null);
+            Assert.That(stale.DepotLiteralName, Is.Not.Null);
+            Assert.That(stale.Inventory, Is.Not.Empty);
+            var current = Depot.RevalidateSnapshotLink(SPlayer, station.Bench, stale);
+            Assert.That(current.Status, Is.EqualTo(FishingDepotResult.Unavailable));
+            Assert.That(current.Depot, Is.Null);
+            Assert.That(current.DepotPrototype, Is.Null);
+            Assert.That(current.DepotLiteralName, Is.Null);
+            Assert.That(current.Inventory, Is.Empty);
+            Assert.That(current.Slots, Is.Empty);
+            AssertMaterials();
+        }
+
+        void AssertMaterials()
+        {
+            var storage = Server.System<SharedMaterialStorageSystem>();
+            Assert.That(storage.GetMaterialAmount(silo, "Steel", localOnly: true), Is.EqualTo(100));
+            Assert.That(storage.GetMaterialAmount(station.Bench, "Steel", localOnly: true), Is.Zero);
+            Assert.That(storage.GetMaterialAmount(station.Bench, "Steel"), Is.EqualTo(100),
+                "The independently linked, powered material silo must remain unchanged.");
         }
     }
 
@@ -1301,7 +1912,7 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
         }
     }
 
-    private Station SpawnStation(EntityUid map, MapId id, Entity<MapGridComponent> grid)
+    private Station SpawnStation(EntityUid map, MapId id, Entity<MapGridComponent> grid, bool linkRack = true)
     {
         var gas = new float[Atmospherics.AdjustedNumberOfGases];
         gas[(int) Gas.Oxygen] = 21.824779f;
@@ -1327,7 +1938,8 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
         Assert.That(ReadyBin(station), Is.TypeOf<Robust.Shared.Containers.Container>());
         Assert.That(SComp<TransformComponent>(rack).Anchored, Is.True);
         Assert.That(Server.System<FishingWorkbenchSystem>().GetInstalledTier(bench), Is.GreaterThanOrEqualTo(1));
-        Assert.That(ToggleRack(station), Is.True);
+        if (linkRack)
+            Assert.That(ToggleRack(station), Is.True);
         return station;
     }
 
@@ -2187,6 +2799,19 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
         Assert.That(ui, Is.TypeOf<FishingDepotBoundUserInterface>());
         return (ReadField<ulong>(ui!, "_binding"), ReadField<uint>(ui!, "_acknowledged"));
     }
+
+    private static IEnumerable<Control> ControlsUnder(Control root)
+    {
+        foreach (var child in root.Children)
+        {
+            yield return child;
+            foreach (var nested in ControlsUnder(child))
+                yield return nested;
+        }
+    }
+
+    private static T VisibleNamed<T>(Control root, string name) where T : Control
+        => ControlsUnder(root).OfType<T>().Single(control => control.VisibleInTree && control.Name == name);
 
     private static T ReadField<T>(object instance, string name)
     {

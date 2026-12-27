@@ -51,4 +51,5 @@ public readonly record struct FishingDepotSlotPreview(
 [Serializable, NetSerializable]
 public sealed record FishingDepotSnapshot(
     FishingDepotResult Status, NetEntity? Depot, ulong InventoryGeneration, ulong DraftId, uint Revision,
-    NetEntity? SelectedRig, FishingDepotEntry[] Inventory, FishingDepotSlotPreview[] Slots, NetEntity? ReadyOutput, ulong ReadyTicket = 0, bool RecoverAtDepot = false);
+    NetEntity? SelectedRig, FishingDepotEntry[] Inventory, FishingDepotSlotPreview[] Slots, NetEntity? ReadyOutput, ulong ReadyTicket = 0, bool RecoverAtDepot = false,
+    string? DepotPrototype = null, string? DepotLiteralName = null);

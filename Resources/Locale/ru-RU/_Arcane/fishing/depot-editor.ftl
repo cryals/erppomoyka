@@ -1,5 +1,6 @@
 fishing-depot-title = Станок для рыболовных снастей
 fishing-depot-linked-stock = Связанный накопитель
+fishing-depot-linked-stock-name = Связанный накопитель: { $name }
 fishing-depot-search = Поиск по накопителю
 fishing-depot-compatible = Только совместимые
 fishing-depot-compatible-row = Подходит · { $stats }
