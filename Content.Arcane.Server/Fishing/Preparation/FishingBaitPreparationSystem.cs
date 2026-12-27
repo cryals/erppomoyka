@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Content.Arcane.Server.Fishing;
 using Content.Arcane.Server.Fishing.Workbench;
 using Content.Arcane.Shared.Bitrunning.Components;
 using Content.Arcane.Shared.Fishing.Workbench;
@@ -32,6 +33,17 @@ using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
 
 namespace Content.Arcane.Server.Fishing.Preparation;
+
+/// <summary>Round-local historical evidence of a real station conversion. Never an admission or owner entitlement.</summary>
+[RegisterComponent, UnsavedComponent, Access(typeof(FishingBaitPreparationSystem))]
+public sealed partial class StationPreparedBaitEvidenceComponent : Component
+{
+    internal StationPreparedBaitEvidence? Evidence;
+}
+
+internal readonly record struct StationPreparedBaitEvidence(Guid Receipt, EntityUid Portion, EntityUid Ingredient,
+    EntProtoId OutputPrototype, EntProtoId InputPrototype, EntityUid Bench, EntityUid Station,
+    EntityUid Map, EntityUid Grid, NetUserId Preparer, EntityUid Mind);
 
 /// <summary>
 /// An opt-in, server-authoritative conversion of one complete, explicitly supported station food slice
@@ -150,7 +162,7 @@ public sealed partial class FishingBaitPreparationSystem : EntitySystem
             // Commit was authorized while the item was held at a functioning station workbench.
             // Place the *same* staged UID at the original user's station tile, even if an
             // input-removal callback changes power or hand selection after the paid conversion.
-            // No admission receipt, source marker, or chemical state is copied to the output.
+            // No admission authority or chemical state is copied to the output.
             if (IsStagedPortion(staged.Value, scope.Recipe) && ReleaseSiteStillExists(scope))
                 _transform.SetCoordinates(staged.Value, scope.OutputCoordinates);
 
@@ -160,6 +172,9 @@ public sealed partial class FishingBaitPreparationSystem : EntitySystem
             if (!released)
                 return false;
 
+            // Evidence is historical only. An evidence callback cannot create another
+            // portion or alter the existing conversion success/ingredient debit.
+            RecordPreparedEvidence(staged.Value, bench, slice, scope);
             if (Alive(user) && TryComp<ActorComponent>(user, out var actor) &&
                 ReferenceEquals(actor.PlayerSession, scope.Session) && actor.PlayerSession.AttachedEntity == user)
             {
@@ -176,10 +191,12 @@ public sealed partial class FishingBaitPreparationSystem : EntitySystem
             // do not fabricate replacement ingredients or an extra bait portion.
             try
             {
-                if (staged is { } output && Alive(output) && !released &&
-                    (!consumed || !IsReleasedPortion(output, scope)))
+                if (staged is { } output && Alive(output) && !released)
                 {
-                    Del(output);
+                    if (!consumed || !IsReleasedPortion(output, scope))
+                        Del(output);
+                    else
+                        RecordPreparedEvidence(output, bench, slice, scope);
                 }
             }
             finally
@@ -189,6 +206,50 @@ public sealed partial class FishingBaitPreparationSystem : EntitySystem
             }
         }
     }
+
+    private void RecordPreparedEvidence(EntityUid portion, EntityUid bench, EntityUid slice, in Preparation scope)
+    {
+        if (!Deleted(slice) || scope.Session.UserId.UserId == Guid.Empty ||
+            !IsCanonicalPreparedPair(scope.Recipe.Input, scope.Recipe.Output) || !IsReleasedPortion(portion, scope) ||
+            HasComp<StationPreparedBaitEvidenceComponent>(portion))
+            return;
+
+        var marker = AddComp<StationPreparedBaitEvidenceComponent>(portion);
+        if (!TryComp<StationPreparedBaitEvidenceComponent>(portion, out var current) ||
+            !ReferenceEquals(marker, current) || current.Evidence != null ||
+            !Deleted(slice) || !IsReleasedPortion(portion, scope))
+            return;
+
+        current.Evidence = new StationPreparedBaitEvidence(Guid.NewGuid(), portion, slice,
+            scope.Recipe.Output, scope.Recipe.Input, bench, scope.Station, scope.Map, scope.Grid,
+            scope.Session.UserId, scope.Mind);
+    }
+
+    /// <summary>Read birth evidence on the same live UID after ordinary storage moves.
+    /// A future admission adapter must separately verify current source/owner/physical custody.</summary>
+    internal bool TryGetPreparedEvidence(EntityUid portion, out StationPreparedBaitEvidence evidence)
+    {
+        evidence = default;
+        if (!Alive(portion) ||
+            !TryComp<StationPreparedBaitEvidenceComponent>(portion, out var marker) ||
+            marker.Evidence is not { } actual || actual.Portion != portion || actual.Receipt == Guid.Empty ||
+            !IsCanonicalPreparedPair(actual.InputPrototype, actual.OutputPrototype) ||
+            MetaData(portion).EntityPrototype?.ID != actual.OutputPrototype.Id ||
+            !HasComp<ItemComponent>(portion) || HasComp<StackComponent>(portion) ||
+            HasComp<ContainerManagerComponent>(portion) || IsDomainMarked(portion) ||
+            HasComp<LoneStarIssuedBaitRuntimeComponent>(portion) || HasComp<AvatarConnectionComponent>(portion) ||
+            !_tags.HasTag(portion, BaitTag) || !HasOnlyTransientAudioChildren(portion))
+            return false;
+
+        evidence = actual;
+        return true;
+    }
+
+    // The output whitelist is the two exact canonical prepared-bait prototypes, not a generic tag.
+    // The transient Audio exception below is only a treatment of genuine pickup/drop child entities.
+    private static bool IsCanonicalPreparedPair(EntProtoId input, EntProtoId output)
+        => (input.Id, output.Id) is ("FoodDoughSlice", "ArcaneFishingBaitDough") or
+            ("FoodBreadPlainSlice", "ArcaneFishingBaitBread");
 
     private static bool SameOfferedActorAndHand(in Preparation offered, in Preparation current)
         => ReferenceEquals(offered.Session, current.Session) && offered.Mind == current.Mind &&

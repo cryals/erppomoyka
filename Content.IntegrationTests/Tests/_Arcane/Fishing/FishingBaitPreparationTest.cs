@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System.Linq;
+using Content.Arcane.Common.Bitrunning.Components;
+using Content.Arcane.Server.Bitrunning.Systems;
+using Content.Arcane.Server.Fishing;
 using Content.Arcane.Server.Fishing.Logistics;
 using Content.Arcane.Shared.Fishing.Logistics;
 using Content.Shared.Chemistry.Reagent;
@@ -27,8 +30,12 @@ using Content.Server.Kitchen.Components;
 using Content.Shared.Kitchen.Components;
 using Content.Server.Station.Systems;
 using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.DeviceLinking;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Inventory;
+using Content.Shared.Storage;
+using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Mind;
 using Content.Shared.Station.Components;
 using Content.Shared.Verbs;
@@ -152,6 +159,7 @@ public sealed class FishingBaitPreparationTest : InteractionTest
             Assert.That(added, Has.Length.EqualTo(1));
             var result = added[0];
             Assert.That(result, Is.Not.EqualTo(ingredient));
+            var evidence = AssertPreparedEvidence(result, ingredient, Bait, "FoodDoughSlice");
             Assert.That(SComp<TransformComponent>(result).GridUid, Is.EqualTo(MapData.Grid.Owner));
             Assert.That(SComp<FishingDepotIngredientComponent>(result).Kind, Is.EqualTo(FishingDepotKind.Bait));
             Assert.That(SEntMan.HasComponent<BitrunningDomainRuntimeComponent>(result), Is.False);
@@ -167,9 +175,43 @@ public sealed class FishingBaitPreparationTest : InteractionTest
             Assert.That(row.Kind, Is.EqualTo(FishingDepotKind.Bait));
             Assert.That(row.Count, Is.EqualTo(1));
             Assert.That(SComp<TransformComponent>(result).ParentUid, Is.EqualTo(_rack));
+            Assert.That(SEntMan.System<FishingBaitPreparationSystem>().TryGetPreparedEvidence(result, out var inRack), Is.True);
+            Assert.That(inRack, Is.EqualTo(evidence));
             Assert.That(depot.TakeRackStock(SPlayer, _rack, result, rows.Generation), Is.EqualTo(FishingDepotResult.Success));
             Assert.That(hands.IsHolding(SPlayer, result), Is.True);
-            Assert.That(hands.TryDrop(SPlayer, result), Is.True);
+            Assert.That(SEntMan.System<FishingBaitPreparationSystem>().TryGetPreparedEvidence(result, out var inHand), Is.True);
+            Assert.That(inHand, Is.EqualTo(evidence));
+
+            // Existing real station pouch prototype as a test storage fixture, not a crafted-pouch claim.
+            var point = SComp<TransformComponent>(SPlayer).Coordinates;
+            var pouch = SSpawnAtPosition("ArcaneFishingBaitBeltBag", point);
+            var inventory = SEntMan.System<InventorySystem>();
+            if (inventory.TryGetSlotEntity(SPlayer, "belt", out _))
+                Assert.That(inventory.TryUnequip(SPlayer, "belt", silent: true), Is.True);
+            Assert.That(inventory.TryEquip(SPlayer, pouch, "belt", silent: true), Is.True);
+            var storage = SEntMan.System<SharedStorageSystem>();
+            Assert.That(storage.Insert(pouch, result, out _, user: SPlayer, playSound: false), Is.True);
+            var native = containers().GetContainer(pouch, StorageComponent.ContainerId);
+            Assert.That(native.ContainedEntities, Is.EquivalentTo(new[] { result }));
+            Assert.That(SEntMan.System<FishingBaitPreparationSystem>().TryGetPreparedEvidence(result, out var inPouch), Is.True);
+            Assert.That(inPouch, Is.EqualTo(evidence));
+            Assert.That(containers().Remove(result, native, destination: point), Is.True);
+            Assert.That(SEntMan.System<FishingBaitPreparationSystem>().TryGetPreparedEvidence(result, out var retrieved), Is.True);
+            Assert.That(retrieved, Is.EqualTo(evidence));
+            Assert.That(SEntMan.Deleted(result), Is.False);
+            // A canonical same-prototype spawn has no conversion evidence, even if it is
+            // stored through honest native station inventory. A blank marker is not a receipt.
+            var unstamped = SSpawnAtPosition(Bait, point);
+            Assert.That(SEntMan.System<FishingBaitPreparationSystem>().TryGetPreparedEvidence(unstamped, out _), Is.False);
+            SEntMan.EnsureComponent<StationPreparedBaitEvidenceComponent>(unstamped);
+            Assert.That(SEntMan.System<FishingBaitPreparationSystem>().TryGetPreparedEvidence(unstamped, out _), Is.False);
+            Assert.That(hands.TryPickup(SPlayer, unstamped), Is.True);
+            Assert.That(storage.Insert(pouch, unstamped, out _, user: SPlayer, playSound: false), Is.True);
+            Assert.That(native.ContainedEntities, Is.EquivalentTo(new[] { unstamped }));
+            Assert.That(SEntMan.System<FishingBaitPreparationSystem>().TryGetPreparedEvidence(unstamped, out _), Is.False);
+            Assert.That(containers().Remove(unstamped, native, destination: point), Is.True);
+            Assert.That(SEntMan.System<FishingBaitPreparationSystem>().TryGetPreparedEvidence(unstamped, out _), Is.False);
+            SEntMan.DeleteEntity(unstamped);
 
             // Actual sliced inputs, not merely artificial portion prototypes.
             var remaining = slices.Where(x => x != ingredient).ToArray();
@@ -196,6 +238,260 @@ public sealed class FishingBaitPreparationTest : InteractionTest
         });
 
         SharedContainerSystem containers() => SEntMan.System<SharedContainerSystem>();
+    }
+
+
+    [Test]
+    public async Task PrivateNonPayingOriginalPublicPouchReturnsBothRealPreparedUids()
+    {
+        await SetupStation();
+        var quantum = SEntMan.System<QuantumServerSystem>();
+        var admission = SEntMan.System<PrivateBaitAdmissionSystem>();
+        var solutions = SEntMan.System<SharedSolutionContainerSystem>();
+        var hands = SEntMan.System<SharedHandsSystem>();
+        var interaction = SEntMan.System<SharedInteractionSystem>();
+        var verbs = SEntMan.System<SharedVerbSystem>();
+        var inventory = SEntMan.System<InventorySystem>();
+        var storage = SEntMan.System<SharedStorageSystem>();
+        var containers = SEntMan.System<SharedContainerSystem>();
+        var prep = SEntMan.System<FishingBaitPreparationSystem>();
+        var body = SPlayer;
+        EntityUid server = default, pod = default, pouch = default, dough = default, knife = default;
+        EntityUid avatar = default, domain = default, domainGrid = default;
+        EntityUid[] stock = [];
+        HashSet<EntityUid> sliceBefore = [];
+        var originals = new List<EntityUid>();
+        var history = new List<StationPreparedBaitEvidence>();
+        BaseContainer native = default!;
+        PrivateBaitObservationTicket ticket = default;
+        try
+        {
+            await Server.WaitAssertion(() =>
+            {
+                var point = SComp<TransformComponent>(body).Coordinates;
+                // Exact public pouch as physical fixture. No claim of crafting or payment here.
+                pouch = SSpawnAtPosition("ArcaneFishingBaitBeltBag", point);
+                if (inventory.TryGetSlotEntity(body, "belt", out _))
+                    Assert.That(inventory.TryUnequip(body, "belt", silent: true), Is.True);
+                Assert.That(inventory.TryEquip(body, pouch, "belt", silent: true), Is.True);
+                native = containers.GetContainer(pouch, StorageComponent.ContainerId);
+                Assert.That(native.ContainedEntities, Is.Empty);
+
+                var flour = SSpawnAtPosition("ReagentContainerFlour", point);
+                var water = SSpawnAtPosition("DrinkWaterBottleFull", point);
+                var mixer = SSpawnAtPosition("LargeBeaker", point);
+                Assert.That(solutions.TryGetSolution(flour, "food", out var flourHolder, out var flourSol), Is.True);
+                Assert.That(solutions.TryGetSolution(water, "drink", out var waterHolder, out var waterSol), Is.True);
+                Assert.That(solutions.TryGetSolution(mixer, "beaker", out var mixerHolder, out var mixerSol), Is.True);
+                Assert.That(flourSol!.Volume, Is.EqualTo((FixedPoint2) 120));
+                Assert.That(waterSol!.Volume, Is.EqualTo((FixedPoint2) 60));
+                var before = Uids("FoodDough");
+                sliceBefore = Uids("FoodDoughSlice");
+                var ft = solutions.SplitSolution(flourHolder!.Value, (FixedPoint2) 15);
+                var wt = solutions.SplitSolution(waterHolder!.Value, (FixedPoint2) 10);
+                Assert.That(ft.GetTotalPrototypeQuantity("Flour"), Is.EqualTo((FixedPoint2) 15));
+                Assert.That(wt.GetTotalPrototypeQuantity("Water"), Is.EqualTo((FixedPoint2) 10));
+                Assert.That(solutions.TryAddSolution(mixerHolder!.Value, ft), Is.True);
+                Assert.That(solutions.TryAddSolution(mixerHolder!.Value, wt), Is.True);
+                Assert.That(flourSol.Volume, Is.EqualTo((FixedPoint2) 105));
+                Assert.That(waterSol.Volume, Is.EqualTo((FixedPoint2) 50));
+                Assert.That(mixerSol!.Volume, Is.EqualTo(FixedPoint2.Zero));
+                dough = Uids("FoodDough").Except(before).Single();
+                knife = Hold("KitchenKnife");
+                Assert.That(interaction.InRangeUnobstructed(body, dough), Is.True);
+                var cut = verbs.GetLocalVerbs(dough, body, typeof(InteractionVerb))
+                    .Single(x => x.Text == Loc.GetString("refined-slice-verb-name"));
+                Assert.That(cut.Disabled, Is.False);
+                verbs.ExecuteVerb(cut, body, dough);
+            });
+
+            var sliced = false;
+            for (var i = 0; i < Pair.SecondsToTicks(5) && !sliced; i++)
+            {
+                await Pair.RunTicksSync(1);
+                await Server.WaitAssertion(() => sliced = SEntMan.Deleted(dough));
+            }
+            Assert.That(sliced, Is.True);
+
+            await Server.WaitAssertion(() =>
+            {
+                var slices = Uids("FoodDoughSlice").Except(sliceBefore).ToArray();
+                Assert.That(slices, Has.Length.EqualTo(8));
+                Assert.That(hands.TryDrop(body, knife), Is.True);
+                foreach (var ingredient in slices.Where(x => interaction.InRangeUnobstructed(body, x)).Take(2))
+                {
+                    Assert.That(hands.TryPickup(body, ingredient), Is.True);
+                    AssertEligibleSlice(ingredient);
+                    var before = BaitUids();
+                    var prepare = GetVerb();
+                    Assert.That(prepare, Is.Not.Null);
+                    verbs.ExecuteVerb(prepare!, body, _bench);
+                    var result = BaitUids().Except(before).Single();
+                    var evidence = AssertPreparedEvidence(result, ingredient, Bait, "FoodDoughSlice");
+                    Assert.That(!originals.Contains(result), Is.True);
+                    Assert.That(hands.TryPickup(body, result), Is.True);
+                    Assert.That(storage.Insert(pouch, result, out _, user: body, playSound: false), Is.True);
+                    Assert.That(hands.IsHolding(body, result), Is.False);
+                    originals.Add(result);
+                    history.Add(evidence);
+                    Assert.That(native.ContainedEntities, Is.EquivalentTo(originals));
+                }
+                Assert.That(originals, Has.Count.EqualTo(2));
+                Assert.That(history.Select(x => x.Receipt).Distinct().Count(), Is.EqualTo(2));
+
+                // Real Quantum load, linked pod, exact source body and connected session. The
+                // server/pod power fixture follows existing native tests; the prep bench was powered.
+                server = SSpawnAtPosition("QuantumServer", MapData.GridCoords.Offset(new Vector2(2, 1)));
+                pod = SSpawnAtPosition("Netpod", MapData.GridCoords.Offset(new Vector2(2, -1)));
+                SEntMan.RemoveComponent<ApcPowerReceiverComponent>(server);
+                SEntMan.RemoveComponent<ApcPowerReceiverComponent>(pod);
+                Assert.That(quantum.TryColdBoot(server, "LoneStarLake"), Is.True);
+                var run = SComp<QuantumServerComponent>(server);
+                domain = run.DomainMapUid!.Value;
+                domainGrid = run.DomainGridUid!.Value;
+                var issued = new List<EntityUid>();
+                var query = SEntMan.AllEntityQueryEnumerator<LoneStarIssuedBaitRuntimeComponent, TransformComponent>();
+                while (query.MoveNext(out var uid, out var marker, out var xform))
+                {
+                    if (xform.GridUid != domainGrid)
+                        continue;
+                    Assert.That(marker.Server, Is.EqualTo(server));
+                    Assert.That(marker.Map, Is.EqualTo(domain));
+                    issued.Add(uid);
+                }
+                stock = issued.ToArray();
+                Assert.That(stock, Has.Length.EqualTo(12));
+                Assert.That(stock.Select(x => SComp<MetaDataComponent>(x).EntityPrototype!.ID),
+                    Is.EquivalentTo(Enumerable.Repeat("ArcaneFishingBaitBread", 6).Concat(Enumerable.Repeat(Bait, 6))));
+                SEntMan.System<SharedDeviceLinkSystem>().SaveLinks(null, server, pod,
+                    [("BitrunningServerSource", "BitrunningNetpodSink")]);
+                Assert.That(SComp<NetpodComponent>(pod).LinkedServer, Is.EqualTo(server));
+                Assert.That(containers.Insert(body, containers.GetContainer(pod, "netpod-body")), Is.True);
+                Assert.That(SComp<NetpodComponent>(pod).Occupant, Is.EqualTo(body));
+            });
+
+            // Old private fixture canonical predicate doesn't accept even legitimate temporary
+            // pickup audio. Wait for actual expiry, don't remove or suppress any child.
+            var settled = false;
+            for (var i = 0; i < Pair.SecondsToTicks(10) && !settled; i++)
+            {
+                await Pair.RunTicksSync(1);
+                await Server.WaitAssertion(() => settled = originals.All(x => SComp<TransformComponent>(x).ChildCount == 0) &&
+                    SComp<TransformComponent>(pouch).ChildCount <= originals.Count + 1);
+            }
+            Assert.That(settled, Is.True);
+
+            await Server.WaitAssertion(() =>
+            {
+                var owner = ServerSession!.UserId;
+                Assert.That(SEntMan.HasComponent<FishingStationBaitPouchComponent>(pouch), Is.True);
+                SEntMan.AddComponent<PrivateBaitAdmissionPouchComponent>(pouch);
+                Assert.That(admission.TrySeedFixturePermit(server, owner), Is.True);
+                // Actual issued stock from the loaded cabin cannot acquire station fixture origin.
+                Assert.That(admission.TrySeedFixtureStationOrigin(server, owner, stock[0]), Is.False);
+                for (var i = 0; i < originals.Count; i++)
+                {
+                    Assert.That(prep.TryGetPreparedEvidence(originals[i], out var evidence), Is.True);
+                    Assert.That(evidence, Is.EqualTo(history[i]));
+                    Assert.That(evidence.Preparer, Is.EqualTo(owner));
+                    Assert.That(admission.TrySeedFixtureStationOrigin(server, owner, originals[i]), Is.True);
+                }
+                Assert.That(admission.TryReserveStationBait(server, pod, body, out ticket), Is.True);
+                Assert.That(admission.TryReadStationBait(server, pod, body, ticket, out var observed), Is.True);
+                Assert.That(observed.Pouch, Is.EqualTo(pouch));
+                Assert.That(observed.Originals, Is.EquivalentTo(originals));
+
+                Assert.That(quantum.TryConnectRunner(server, pod, body), Is.True);
+                avatar = ServerSession!.AttachedEntity!.Value;
+                Assert.That(avatar, Is.Not.EqualTo(body));
+                Assert.That(SComp<AvatarConnectionComponent>(avatar).OriginalBody, Is.EqualTo(body));
+                Assert.That(SComp<QuantumServerComponent>(server).ActiveConnections, Does.Contain(avatar));
+                Assert.That(inventory.TryGetSlotEntity(body, "belt", out var before), Is.True);
+                Assert.That(before, Is.EqualTo(pouch));
+                Assert.That(inventory.TryGetSlotEntity(avatar, "belt", out _), Is.False);
+                Assert.That(admission.TryMoveIntactFixturePouch(server, avatar, ticket, false), Is.EqualTo(PrivateBaitPackedMove.Moved));
+                Assert.That(inventory.TryGetSlotEntity(body, "belt", out _), Is.False);
+                Assert.That(inventory.TryGetSlotEntity(avatar, "belt", out var worn), Is.True);
+                Assert.That(worn, Is.EqualTo(pouch));
+                Assert.That(containers.GetContainer(pouch, StorageComponent.ContainerId), Is.SameAs(native));
+                CheckOriginals(domain, domainGrid);
+                Assert.That(admission.TryMoveIntactFixturePouch(server, avatar, ticket, false), Is.EqualTo(PrivateBaitPackedMove.Blocked));
+                // No domain reinsertion or debit attempted: this is intact, unspent transport only.
+                Assert.That(stock.All(x => SComp<TransformComponent>(x).MapUid == domain), Is.True);
+                Assert.That(quantum.TryRequestDisconnectAvatar(avatar, avatar, false), Is.True);
+            });
+            await Pair.RunTicksSync(Pair.SecondsToTicks(6));
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(ServerSession!.AttachedEntity, Is.EqualTo(body));
+                Assert.That(inventory.TryGetSlotEntity(body, "belt", out var worn), Is.True);
+                Assert.That(worn, Is.EqualTo(pouch));
+                CheckOriginals(MapData.MapUid, MapData.Grid.Owner);
+                Assert.That(admission.TryMoveIntactFixturePouch(server, avatar, ticket, true), Is.EqualTo(PrivateBaitPackedMove.Blocked));
+                Assert.That(stock.All(x => SComp<TransformComponent>(x).MapUid == domain), Is.True);
+                Assert.That(quantum.StopDomain((server, SComp<QuantumServerComponent>(server)), immediate: true), Is.True);
+            });
+            await Pair.RunTicksSync(3);
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(SEntMan.Deleted(domain), Is.True);
+                Assert.That(stock.All(x => SEntMan.Deleted(x)), Is.True);
+                CheckOriginals(MapData.MapUid, MapData.Grid.Owner);
+                for (var i = 0; i < originals.Count; i++)
+                {
+                    Assert.That(prep.TryGetPreparedEvidence(originals[i], out var evidence), Is.True);
+                    Assert.That(evidence, Is.EqualTo(history[i]));
+                }
+            });
+        }
+        finally
+        {
+            await Server.WaitAssertion(() =>
+            {
+                if (SEntMan.TryGetComponent<QuantumServerComponent>(server, out var remaining) && remaining.DomainMapUid != null)
+                    quantum.StopDomain((server, remaining), immediate: true);
+            });
+        }
+
+        void CheckOriginals(EntityUid map, EntityUid grid)
+        {
+            Assert.That(SEntMan.EntityExists(pouch), Is.True);
+            Assert.That(native.ContainedEntities, Is.EquivalentTo(originals));
+            Assert.That(SComp<TransformComponent>(pouch).MapUid, Is.EqualTo(map));
+            Assert.That(SComp<TransformComponent>(pouch).GridUid, Is.EqualTo(grid));
+            foreach (var uid in originals)
+            {
+                Assert.That(SEntMan.EntityExists(uid), Is.True);
+                Assert.That(SEntMan.IsQueuedForDeletion(uid), Is.False);
+                Assert.That(SComp<TransformComponent>(uid).MapUid, Is.EqualTo(map));
+                Assert.That(SComp<TransformComponent>(uid).GridUid, Is.EqualTo(grid));
+                Assert.That(SComp<TransformComponent>(uid).ParentUid, Is.EqualTo(pouch));
+                Assert.That(containers.TryGetContainingContainer(uid, out var current), Is.True);
+                Assert.That(current, Is.SameAs(native));
+                Assert.That(SEntMan.HasComponent<LoneStarIssuedBaitRuntimeComponent>(uid), Is.False);
+            }
+        }
+    }
+
+    private StationPreparedBaitEvidence AssertPreparedEvidence(EntityUid result, EntityUid ingredient,
+        string outputPrototype, string inputPrototype)
+    {
+        var preparation = SEntMan.System<FishingBaitPreparationSystem>();
+        Assert.That(preparation.TryGetPreparedEvidence(result, out var evidence), Is.True);
+        Assert.That(evidence.Receipt, Is.Not.EqualTo(Guid.Empty));
+        Assert.That(evidence.Portion, Is.EqualTo(result));
+        Assert.That(evidence.Ingredient, Is.EqualTo(ingredient));
+        Assert.That(SEntMan.Deleted(ingredient), Is.True);
+        Assert.That(evidence.OutputPrototype.Id, Is.EqualTo(outputPrototype));
+        Assert.That(evidence.InputPrototype.Id, Is.EqualTo(inputPrototype));
+        Assert.That(evidence.Bench, Is.EqualTo(_bench));
+        Assert.That(evidence.Station, Is.EqualTo(_station));
+        Assert.That(evidence.Map, Is.EqualTo(MapData.MapUid));
+        Assert.That(evidence.Grid, Is.EqualTo(MapData.Grid.Owner));
+        Assert.That(evidence.Preparer, Is.EqualTo(ServerSession!.UserId));
+        Assert.That(SEntMan.System<SharedMindSystem>().TryGetMind(SPlayer, out var mind, out _), Is.True);
+        Assert.That(evidence.Mind, Is.EqualTo(mind));
+        return evidence;
     }
 
     private HashSet<EntityUid> Uids(string prototype)
@@ -384,6 +680,7 @@ public sealed class FishingBaitPreparationTest : InteractionTest
             var result = added[0];
             Assert.That(BaitUids(), Is.EquivalentTo(doughBaitBefore));
             Assert.That(result, Is.Not.EqualTo(ingredient));
+            var evidence = AssertPreparedEvidence(result, ingredient, BreadBait, "FoodBreadPlainSlice");
             Assert.That(SComp<TransformComponent>(result).GridUid, Is.EqualTo(MapData.Grid.Owner));
             Assert.That(SComp<FishingDepotIngredientComponent>(result).Kind, Is.EqualTo(FishingDepotKind.Bait));
             Assert.That(SEntMan.HasComponent<BitrunningDomainRuntimeComponent>(result), Is.False);
@@ -398,9 +695,15 @@ public sealed class FishingBaitPreparationTest : InteractionTest
             Assert.That(row.Kind, Is.EqualTo(FishingDepotKind.Bait));
             Assert.That(row.Count, Is.EqualTo(1));
             Assert.That(SComp<TransformComponent>(result).ParentUid, Is.EqualTo(_rack));
+            Assert.That(SEntMan.System<FishingBaitPreparationSystem>().TryGetPreparedEvidence(result, out var inRack), Is.True);
+            Assert.That(inRack, Is.EqualTo(evidence));
             Assert.That(depot.TakeRackStock(SPlayer, _rack, result, rows.Generation), Is.EqualTo(FishingDepotResult.Success));
             Assert.That(hands.IsHolding(SPlayer, result), Is.True);
+            Assert.That(SEntMan.System<FishingBaitPreparationSystem>().TryGetPreparedEvidence(result, out var inHand), Is.True);
+            Assert.That(inHand, Is.EqualTo(evidence));
             Assert.That(hands.TryDrop(SPlayer, result), Is.True);
+            Assert.That(SEntMan.System<FishingBaitPreparationSystem>().TryGetPreparedEvidence(result, out var dropped), Is.True);
+            Assert.That(dropped, Is.EqualTo(evidence));
 
             // Reject other bread variants, ordinary food, a partly eaten slice and a mixed slice.
             var remaining = slices.Where(x => x != ingredient && interaction.InRangeUnobstructed(SPlayer, x)).ToArray();
