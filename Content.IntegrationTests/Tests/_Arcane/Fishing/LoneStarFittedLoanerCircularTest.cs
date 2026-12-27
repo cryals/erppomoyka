@@ -481,6 +481,16 @@ public sealed class LoneStarFittedLoanerCircularTest : GameTest
                 Assert.That(SEntMan.HasComponent<ItemComponent>(caught), Is.True);
                 Assert.That(SEntMan.IsQueuedForDeletion(caught), Is.False);
                 Assert.That(Allowed(expectedWater), Does.Contain(Id(caught)));
+                Assert.That(cycle.TryGetVerifiedCatch(caught, out var witness), Is.True);
+                Assert.That(witness.Fish, Is.EqualTo(caught));
+                Assert.That(witness.Rod, Is.EqualTo(rod));
+                Assert.That(witness.Profile, Is.EqualTo(expectedWater));
+                Assert.That(witness.Domain, Is.EqualTo("LoneStarLake"));
+                Assert.That(witness.ReceiptId, Is.Not.EqualTo(Guid.Empty));
+                Assert.That(witness.Nonce, Is.EqualTo(nonce));
+                Assert.That(witness.User, Is.EqualTo(ServerSession!.UserId));
+                Assert.That(witness.Server, Is.EqualTo(server));
+                Assert.That(witness.Mind, Is.EqualTo(created!.Value.Owner));
                 Assert.That(run.ObjectivePoints, Is.EqualTo(1));
                 hands.TryUseItemInHand(actor);
                 Assert.That(run.ObjectivePoints, Is.EqualTo(1));

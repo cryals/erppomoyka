@@ -32,6 +32,7 @@ bitrunning-training-instructions-overhydrate-stomach = Переполните ж
 bitrunning-training-instructions-none = Этот домен запущен без целей.
 bitrunning-objective-completed = Цель выполнена.
 bitrunning-objective-completed-rewards = Цель выполнена. Начислены очки сервера: +{ $server }, битраннерские очки: +{ $np }.
+bitrunning-objective-completed-server-only = Цель выполнена. Начислены очки сервера: +{ $server }. Личные битраннерские очки не начислены.
 bitrunning-disk-ui-title = Выбор битран-диска
 bitrunning-disk-ui-selected = Применено: { $option }
 bitrunning-disk-popup-already-selected = Выбрано { $option }!

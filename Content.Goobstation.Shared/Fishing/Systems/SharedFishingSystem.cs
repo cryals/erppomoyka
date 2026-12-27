@@ -297,7 +297,12 @@ public abstract partial class SharedFishingSystem : EntitySystem
 
     private bool ThrowFishReward(EntProtoId fishId, EntityCoordinates position, EntityUid target,
         bool verifyAuthoritative = false)
+        => ThrowFishReward(fishId, position, target, out _, verifyAuthoritative);
+
+    private bool ThrowFishReward(EntProtoId fishId, EntityCoordinates position, EntityUid target,
+        out EntityUid? verifiedFish, bool verifyAuthoritative = false)
     {
+        verifiedFish = null;
         // Arcane-Edit-End
         var fish = PredictedSpawnAtPosition(fishId, position);
 
@@ -324,14 +329,25 @@ public abstract partial class SharedFishingSystem : EntitySystem
         // Throw da fish back to the player because it looks funny
         var direction = _transform.GetWorldPosition(target) - _transform.ToWorldPosition(position);
         if (direction == Vector2.Zero)
+        // Arcane-Edit-Start: Preserve the verified UID when no throw is needed.
+        {
+            if (verifyAuthoritative)
+                verifiedFish = fish;
             return true;
+        }
+        // Arcane-Edit-End
 
         var length = direction.Length();
         var distance = Math.Clamp(length, 0.5f, 15f);
         direction *= distance / length;
 
         _throwing.TryThrow(fish, direction, 7f);
-        return !verifyAuthoritative || LiveAward();
+        // Arcane-Edit-Start: Publish the verified UID only after the final live award check.
+        var awarded = !verifyAuthoritative || LiveAward();
+        if (verifyAuthoritative && awarded)
+            verifiedFish = fish;
+        return awarded;
+        // Arcane-Edit-End
     }
 
     /// <summary>

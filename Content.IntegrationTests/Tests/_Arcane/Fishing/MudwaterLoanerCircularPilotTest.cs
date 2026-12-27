@@ -61,6 +61,7 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
         await Pair.CreateTestMap();
         var quantum = SEntMan.System<QuantumServerSystem>();
         var cycle = SEntMan.System<FloatCycleSystem>();
+        var published = SEntMan.System<VerifiedCatchPublicationProbeSystem>();
         var hands = SEntMan.System<SharedHandsSystem>();
         var zones = SEntMan.System<FishingZoneSystem>();
         var transform = SEntMan.System<SharedTransformSystem>();
@@ -72,6 +73,8 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
         EntityUid rod = default;
         EntityUid lure = default;
         EntityUid pod = default, body = default, domainMap = default, stationMap = default;
+        EntityUid heldReward = default;
+        HashSet<EntityUid> stationFish = [];
         Entity<MindComponent>? createdMind = null;
         EntityUid[] mapLoaners = [];
         var minds = SEntMan.System<SharedMindSystem>();
@@ -113,12 +116,14 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
                 Assert.That(SComp<NetpodComponent>(pod).LinkedServer, Is.EqualTo(server));
                 body = SSpawnAtPosition("MobHuman", station.Offset(Vector2.UnitX));
                 stationMap = SComp<TransformComponent>(body).MapUid!.Value;
+                stationFish = FishOnMap(TestMap!.Grid.Owner);
                 minds.TransferTo(mind.Owner, body, mind: mind.Comp);
                 Assert.That(session.AttachedEntity, Is.EqualTo(body));
                 Assert.That(containers.Insert(body, containers.GetContainer(pod, "netpod-body")), Is.True);
                 Assert.That(SComp<NetpodComponent>(pod).Occupant, Is.EqualTo(body));
                 Assert.That(quantum.TryConnectRunner(server, pod, body), Is.True);
                 actor = session.AttachedEntity!.Value;
+                published.Arm(actor);
                 Assert.That(actor, Is.Not.EqualTo(body));
                 Assert.That(SComp<AvatarConnectionComponent>(actor).OriginalBody, Is.EqualTo(body));
                 Assert.That(SComp<AvatarConnectionComponent>(actor).Server, Is.EqualTo(server));
@@ -182,6 +187,7 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
                 Assert.That(SComp<FishingRodComponent>(rod).FishingLure, Is.Null);
                 Assert.That(run.ObjectivePoints, Is.Zero);
                 Assert.That(FishOnMap(grid), Is.EquivalentTo(baseline));
+                Assert.That(published.Observed, Is.Empty);
                 transform.SetCoordinates(actor, origin);
             });
 
@@ -220,6 +226,7 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
                 Assert.That(cycle.GetState(actor), Is.Null);
                 Assert.That(run!.ObjectivePoints, Is.Zero);
                 Assert.That(FishOnMap(grid), Is.EquivalentTo(baseline));
+                Assert.That(published.Observed, Is.Empty, "Naturally settled but denied ordinary lure is not a catch receipt.");
                 SEntMan.EventBus.RaiseLocalEvent(ordinary, new PullFishingLureActionEvent { Performer = actor });
                 Assert.That(hands.TryDrop(actor, ordinary, origin), Is.True);
                 SEntMan.DeleteEntity(ordinary);
@@ -373,8 +380,26 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
                 Assert.That(SEntMan.IsQueuedForDeletion(fish), Is.False);
                 var actual = SComp<MetaDataComponent>(fish).EntityPrototype!.ID;
                 Assert.That(Allowed(expectedWater), Does.Contain(actual));
+                Assert.That(cycle.TryGetVerifiedCatch(fish, out var witness), Is.True);
+                Assert.That(witness.ReceiptId, Is.Not.EqualTo(Guid.Empty));
+                Assert.That(witness.Fish, Is.EqualTo(fish));
+                Assert.That(witness.Prototype.Id, Is.EqualTo(actual));
+                Assert.That(witness.Domain, Is.EqualTo("MudwaterRiver"));
+                Assert.That(witness.Profile, Is.EqualTo(expectedWater));
+                Assert.That(witness.User, Is.EqualTo(session.UserId));
+                Assert.That(witness.Mind, Is.EqualTo(createdMind!.Value.Owner));
+                Assert.That(witness.Actor, Is.EqualTo(actor));
+                Assert.That(witness.Rod, Is.EqualTo(rod));
+                Assert.That(witness.Lure, Is.EqualTo(lure));
+                Assert.That(witness.Nonce, Is.EqualTo(nonce));
+                Assert.That(witness.Server, Is.EqualTo(server));
+                Assert.That(witness.MapUid, Is.EqualTo(domainMap));
+                Assert.That(witness.Map, Is.EqualTo(transform.GetMapCoordinates(actor).MapId));
+                Assert.That(witness.Grid, Is.EqualTo(grid));
+                Assert.That(published.Observed, Is.EquivalentTo(new[] { (witness, true) }));
                 hands.TryUseItemInHand(actor);
                 Assert.That(run.ObjectivePoints, Is.EqualTo(1));
+                Assert.That(published.Observed, Is.EquivalentTo(new[] { (witness, true) }));
             });
             await Pair.RunTicksSync(12);
             await Client.WaitAssertion(() =>
@@ -383,6 +408,8 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
                 Assert.That(presentation.CurrentView, Is.Null);
                 Assert.That(presentation.LastOutcome, Is.EqualTo(FloatOutcome.Landed));
             });
+            // Let the genuine thrown reward finish approaching the bank before ordinary pickup.
+            await Pair.RunTicksSync(Pair.SecondsToTicks(1.5f));
             await Server.WaitAssertion(() =>
             {
                 Assert.That(run!.ObjectivePoints, Is.EqualTo(1));
@@ -391,6 +418,13 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
                 Assert.That(caught, Has.Count.EqualTo(1));
                 Assert.That(SEntMan.EntityExists(lure), Is.False);
                 Assert.That(SComp<FishingRodComponent>(rod).FishingLure, Is.Null);
+                heldReward = caught.Single();
+                Assert.That(SEntMan.System<SharedInteractionSystem>().InRangeUnobstructed(actor, heldReward), Is.True,
+                    "The actual landed fish must be reachable on the bank, not an inaccessible visual reward.");
+                Assert.That(hands.TryPickupAnyHand(actor, heldReward, animate: false), Is.True);
+                Assert.That(hands.IsHolding(actor, heldReward), Is.True);
+                Assert.That(SComp<TransformComponent>(heldReward).MapUid, Is.EqualTo(domainMap));
+                Assert.That(FishOnMap(TestMap!.Grid.Owner), Is.EquivalentTo(stationFish));
                 Assert.That(quantum.TryRequestDisconnectAvatar(actor, actor, false), Is.True);
             });
             await Pair.RunTicksSync(Pair.SecondsToTicks(6f));
@@ -399,6 +433,10 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
                 Assert.That(session.AttachedEntity, Is.EqualTo(body));
                 Assert.That(SComp<TransformComponent>(body).MapUid, Is.EqualTo(stationMap));
                 Assert.That(run!.ActiveConnections, Does.Not.Contain(actor));
+                Assert.That(hands.IsHolding(body, heldReward), Is.False);
+                Assert.That(SEntMan.EntityExists(heldReward), Is.True);
+                Assert.That(SComp<TransformComponent>(heldReward).MapUid, Is.EqualTo(domainMap));
+                Assert.That(FishOnMap(TestMap!.Grid.Owner), Is.EquivalentTo(stationFish));
                 foreach (var original in mapLoaners)
                     Assert.That(SComp<TransformComponent>(original).MapUid, Is.EqualTo(domainMap));
                 Assert.That(quantum.StopDomain((server, run), immediate: true), Is.True);
@@ -408,6 +446,8 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
             {
                 Assert.That(SEntMan.Deleted(domainMap), Is.True);
                 Assert.That(mapLoaners.All(original => SEntMan.Deleted(original)), Is.True);
+                Assert.That(SEntMan.Deleted(heldReward), Is.True);
+                Assert.That(FishOnMap(TestMap!.Grid.Owner), Is.EquivalentTo(stationFish));
             });
         }
         finally

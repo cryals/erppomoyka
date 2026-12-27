@@ -133,7 +133,12 @@ public abstract partial class SharedFishingSystem
 
     private bool AwardSelectedFishingCatch(FishingCatchOutcome outcome, EntityCoordinates position, EntityUid actor,
         bool showJunkPopup = true, bool verifyPhysicalFish = false)
+        => AwardSelectedFishingCatch(outcome, position, actor, out _, showJunkPopup, verifyPhysicalFish);
+
+    private bool AwardSelectedFishingCatch(FishingCatchOutcome outcome, EntityCoordinates position, EntityUid actor,
+        out EntityUid? verifiedFish, bool showJunkPopup = true, bool verifyPhysicalFish = false)
     {
+        verifiedFish = null;
         if (_net.IsClient || TerminatingOrDeleted(actor) || !_transform.IsValid(position) ||
             _transform.GetMapId(position) != _transform.GetMapCoordinates(actor).MapId)
         {
@@ -143,7 +148,7 @@ public abstract partial class SharedFishingSystem
         if (outcome.Kind == FishingCatchKind.Fish)
         {
             if (verifyPhysicalFish)
-                return ThrowFishReward(outcome.Prototype, position, actor, verifyAuthoritative: true);
+                return ThrowFishReward(outcome.Prototype, position, actor, out verifiedFish, verifyAuthoritative: true);
 
             ThrowFishReward(outcome.Prototype, position, actor);
             return true;

@@ -30,12 +30,22 @@ public abstract partial class SharedFishingSystem
         => EndExternalFishingOutcome(rod, lure, actor,
             reward is { } fish ? new FishingCatchOutcome(FishingCatchKind.Fish, fish) : null);
 
+    public bool EndExternalFishing(EntityUid rod, EntityUid lure, EntityUid actor, EntProtoId? reward,
+        out EntityUid? verifiedFish)
+        => EndExternalFishingOutcome(rod, lure, actor,
+            reward is { } fish ? new FishingCatchOutcome(FishingCatchKind.Fish, fish) : null, out verifiedFish);
+
     /// <summary>
     /// Retires the exact external session's lure before saying what was retrieved.
     /// </summary>
     public bool EndExternalFishingOutcome(EntityUid rod, EntityUid lure, EntityUid actor, FishingCatchOutcome? reward)
+        => EndExternalFishingOutcome(rod, lure, actor, reward, out _);
+
+    public bool EndExternalFishingOutcome(EntityUid rod, EntityUid lure, EntityUid actor, FishingCatchOutcome? reward,
+        out EntityUid? verifiedFish)
     // Arcane-End
     {
+        verifiedFish = null;
         if (_net.IsClient || !_rodQuery.TryComp(rod, out var rodComp) || !rodComp.ExternalCycle ||
             rodComp.FishingLure != lure)
         {
@@ -65,7 +75,7 @@ public abstract partial class SharedFishingSystem
 
         // Arcane-Edit-Start
         if (reward is { } outcome && position is { } at)
-            return AwardSelectedFishingCatch(outcome, at, actor, showJunkPopup: false, verifyPhysicalFish: true);
+            return AwardSelectedFishingCatch(outcome, at, actor, out verifiedFish, showJunkPopup: false, verifyPhysicalFish: true);
         // Arcane-Edit-End
 
         return reward == null || position != null;

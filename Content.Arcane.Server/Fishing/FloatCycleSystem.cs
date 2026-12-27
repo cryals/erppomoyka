@@ -945,15 +945,21 @@ public sealed partial class FloatCycleSystem : EntitySystem
         {
             // The HUD is the one B2 terminal result. Report success only after awarding
             // the authoritative outcome; the packet contains a category, not an item or species ID.
-            var awarded = _fishing.EndExternalFishingOutcome(session.Rod, session.Lure, session.Actor, mixed);
+            var awarded = _fishing.EndExternalFishingOutcome(session.Rod, session.Lure, session.Actor, mixed,
+                out var verifiedFish);
             PublishEnd(session, !awarded
                 ? FloatOutcome.Cancelled
                 : mixed.Kind == FishingCatchKind.Junk ? FloatOutcome.JunkLanded : FloatOutcome.Landed);
+            if (awarded && mixed.Kind == FishingCatchKind.Fish && verifiedFish is { } landed)
+                RecordVerifiedCatch(session, mixed.Prototype, landed);
         }
         else
         {
-            var awarded = _fishing.EndExternalFishing(session.Rod, session.Lure, session.Actor, session.Fish);
+            var awarded = _fishing.EndExternalFishing(session.Rod, session.Lure, session.Actor, session.Fish,
+                out var verifiedFish);
             PublishEnd(session, awarded ? FloatOutcome.Landed : FloatOutcome.Cancelled);
+            if (awarded && session.Fish is { } prototype && verifiedFish is { } landed)
+                RecordVerifiedCatch(session, prototype, landed);
         }
     }
 

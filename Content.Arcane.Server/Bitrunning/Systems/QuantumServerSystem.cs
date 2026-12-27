@@ -1001,16 +1001,22 @@ public sealed partial class QuantumServerSystem : EntitySystem
         if (serverReward > 0)
             serverEnt.Comp.Points += serverReward;
 
-        AwardParticipants(serverEnt.Comp, (uint) bitrunningReward);
-
-        var objectiveCompletedText = Loc.GetString("bitrunning-objective-completed-rewards",
-            ("server", serverReward),
-            ("np", bitrunningReward));
+        var creditedByBody = AwardParticipants(serverEnt.Comp, (uint) bitrunningReward);
 
         foreach (var avatar in serverEnt.Comp.ActiveConnections)
         {
             if (!Exists(avatar))
                 continue;
+
+            var credited = TryComp<AvatarConnectionComponent>(avatar, out var connection)
+                && connection.OriginalBody is { } body
+                && creditedByBody.TryGetValue(body, out var amount)
+                ? amount
+                : 0u;
+            var objectiveCompletedText = credited > 0
+                ? Loc.GetString("bitrunning-objective-completed-rewards",
+                    ("server", serverReward), ("np", credited))
+                : Loc.GetString("bitrunning-objective-completed-server-only", ("server", serverReward));
 
             _popup.PopupEntity(objectiveCompletedText, avatar, avatar, PopupType.LargeCaution);
         }
@@ -1023,10 +1029,11 @@ public sealed partial class QuantumServerSystem : EntitySystem
         Dirty(serverEnt);
     }
 
-    private void AwardParticipants(QuantumServerComponent server, uint reward)
+    private Dictionary<EntityUid, uint> AwardParticipants(QuantumServerComponent server, uint reward)
     {
+        var creditedByBody = new Dictionary<EntityUid, uint>();
         if (reward == 0)
-            return;
+            return creditedByBody;
 
         var rewarded = new HashSet<EntityUid>();
 
@@ -1044,8 +1051,13 @@ public sealed partial class QuantumServerSystem : EntitySystem
             if (_bitrunningPoints.GetPointComp(bodyUid) is not { } account)
                 continue;
 
+            var before = account.Comp?.Points ?? 0u;
             _bitrunningPoints.AddPoints(account, reward);
+            if (TryComp<BitrunningPointsComponent>(account.Owner, out var points) && points.Points >= before)
+                creditedByBody[bodyUid] = points.Points - before;
         }
+
+        return creditedByBody;
     }
 
     private bool TryGetCurrentDomain(QuantumServerComponent server, out BitrunningVirtualDomainPrototype? domain)

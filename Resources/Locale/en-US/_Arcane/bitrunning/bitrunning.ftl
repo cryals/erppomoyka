@@ -27,6 +27,7 @@ bitrunning-training-instructions-overhydrate-stomach = Reach overhydrated satiat
 bitrunning-training-instructions-none = This domain is running without objectives.
 bitrunning-objective-completed = Objective completed.
 bitrunning-objective-completed-rewards = Objective completed. Server points: +{ $server }, NP: +{ $np }.
+bitrunning-objective-completed-server-only = Objective completed. Server points: +{ $server }. No personal NP credited.
 
 bitrunning-disk-ui-title = Bitrunning Disk Selection
 bitrunning-disk-ui-selected = Selected: { $option }

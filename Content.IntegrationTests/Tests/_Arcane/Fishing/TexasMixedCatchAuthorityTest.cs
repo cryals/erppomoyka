@@ -557,6 +557,7 @@ public sealed class TexasMixedCatchAuthorityTest : GameTest
         await Pair.CreateTestMap();
         var ctx = new ShoreContext { ExpectedJunk = rewardId };
         var cycle = SEntMan.System<FloatCycleSystem>();
+        var published = SEntMan.System<VerifiedCatchPublicationProbeSystem>();
         var hands = SEntMan.System<SharedHandsSystem>();
         NetEntity castAction = default;
         NetCoordinates castTarget = default;
@@ -567,6 +568,7 @@ public sealed class TexasMixedCatchAuthorityTest : GameTest
             await Server.WaitAssertion(() =>
             {
                 Setup(ctx, profile, new Vector2(7.5f, 10.5f), isMeasuredRod: true);
+                published.Arm(ctx.Actor);
                 Assert.That(SComp<FishingRodComponent>(ctx.Rod).ExternalCycle, Is.True);
                 foreach (var (slot, id) in new[]
                 {
@@ -721,6 +723,7 @@ public sealed class TexasMixedCatchAuthorityTest : GameTest
                     Assert.That(DebrisOnGrid(ctx.Grid), Is.EquivalentTo(ctx.JunkBaseline));
                     Assert.That(FishOnGrid(ctx.Grid), Is.EquivalentTo(ctx.Baseline));
                     Assert.That(SEntMan.System<MixedCatchEventObserver>().Events, Is.Empty);
+                    Assert.That(published.Observed, Is.Empty);
                     var current = cycle.GetState(ctx.Actor);
                     if (scenario == "rollback")
                     {
@@ -809,9 +812,14 @@ public sealed class TexasMixedCatchAuthorityTest : GameTest
                 Assert.That(hands.TryUseItemInHand(ctx.Actor), Is.True);
                 Assert.That(cycle.GetState(ctx.Actor), Is.Null);
                 AssertOneRealOutcome(ctx, junk);
+                Assert.That(published.Observed, Is.Empty, "Junk or private measured outcomes cannot publish a public catch receipt.");
             });
             await Pair.RunTicksSync(Pair.SecondsToTicks(1));
-            await Server.WaitAssertion(() => AssertOneRealOutcome(ctx, junk));
+            await Server.WaitAssertion(() =>
+            {
+                AssertOneRealOutcome(ctx, junk);
+                Assert.That(published.Observed, Is.Empty);
+            });
             await Client.WaitAssertion(() =>
             {
                 var client = CEntMan.System<FloatCycleClientSystem>();
@@ -923,6 +931,7 @@ public sealed class TexasMixedCatchAuthorityTest : GameTest
             Assert.That(SComp<MetaDataComponent>(objects.Single()).EntityPrototype?.ID, Is.EqualTo(ctx.ExpectedJunk));
             Assert.That(observed, Is.Empty, "Debris must not emit the fish event used by score/achievement systems.");
             Assert.That(SEntMan.HasComponent<PAIComponent>(objects.Single()), Is.False);
+            Assert.That(SEntMan.System<FloatCycleSystem>().TryGetVerifiedCatch(objects.Single(), out _), Is.False);
             return;
         }
 
@@ -931,6 +940,8 @@ public sealed class TexasMixedCatchAuthorityTest : GameTest
         var fish = catches.Single();
         Assert.That(SComp<MetaDataComponent>(fish).EntityPrototype?.ID, Is.EqualTo(BankFish));
         Assert.That(observed, Is.EqualTo(new[] { fish }));
+        // This private mixed water is not an authenticated public Lone Star run.
+        Assert.That(SEntMan.System<FloatCycleSystem>().TryGetVerifiedCatch(fish, out _), Is.False);
     }
 
     private HashSet<EntityUid> DebrisOnGrid(EntityUid grid)
