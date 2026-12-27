@@ -1,0 +1,14 @@
+ent-ArcaneFishAmurBitterling = Amur bitterling
+    .desc = A tiny cold-water bitterling, distinct from the European species.
+ent-ArcaneFishArcticGrayling = Arctic grayling
+    .desc = A cold-water grayling with a large sail-like dorsal fin.
+ent-ArcaneFishBaikalOmul = Baikal omul
+    .desc = A silvery schooling whitefish of the salmon family.
+ent-ArcaneFishCommonDace = Common dace
+    .desc = An elongated silver freshwater fish that lives in schools.
+ent-ArcaneFishCommonMinnow = Common minnow
+    .desc = A small schooling fish from cool, well-oxygenated rivers.
+ent-ArcaneFishHumpbackWhitefish = Humpback whitefish
+    .desc = A cold-water whitefish with a raised back.
+ent-ArcaneFishLenok = Lenok
+    .desc = A predatory fish of fast cold-water rivers.

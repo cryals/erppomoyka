@@ -1,0 +1,14 @@
+ent-ArcaneFishAmurBitterling = Амурский горчак
+    .desc = Мелкий холодолюбивый горчак, отличный от европейского вида.
+ent-ArcaneFishArcticGrayling = Сибирский хариус
+    .desc = Холодолюбивый хариус с большим парусовидным спинным плавником.
+ent-ArcaneFishBaikalOmul = Байкальский омуль
+    .desc = Серебристая стайная рыба семейства лососевых.
+ent-ArcaneFishCommonDace = Елец
+    .desc = Удлинённая серебристая стайная пресноводная рыба.
+ent-ArcaneFishCommonMinnow = Гольян обыкновенный
+    .desc = Мелкая стайная рыбка прохладных рек с богатой кислородом водой.
+ent-ArcaneFishHumpbackWhitefish = Пыжьян
+    .desc = Холодолюбивый сиг с высокой спиной.
+ent-ArcaneFishLenok = Ленок
+    .desc = Хищная рыба быстрых холодных рек.

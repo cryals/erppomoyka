@@ -1,0 +1,132 @@
+# Stock-comparator appraisal, slicing and legacy fight adaptations, not measured wiki data.
+# Exact original resident art identifies distinct game species only.
+# No locations, catch availability, forms, domains or odds are registered here.
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseSelengeFish
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/dnipro_selenge_resident_fish.rsi
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/dnipro_selenge_resident_fish.rsi
+
+- type: entity
+  parent: ArcaneBaseSelengeFish
+  id: ArcaneFishAmurBitterling
+  name: Amur bitterling
+  description: A tiny cold-water bitterling, distinct from the European species.
+  components:
+  - type: Sprite
+    state: amur_bitterling
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseSelengeFish
+  id: ArcaneFishArcticGrayling
+  name: Arctic grayling
+  description: A cold-water grayling with a large sail-like dorsal fin.
+  components:
+  - type: Sprite
+    state: arctic_grayling
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseSelengeFish
+  id: ArcaneFishBaikalOmul
+  name: Baikal omul
+  description: A silvery schooling whitefish of the salmon family.
+  components:
+  - type: Sprite
+    state: baikal_omul
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseSelengeFish
+  id: ArcaneFishCommonDace
+  name: Common dace
+  description: An elongated silver freshwater fish that lives in schools.
+  components:
+  - type: Sprite
+    state: common_dace
+  - type: Fish
+    difficulty: 0.026
+  - type: StaticPrice
+    price: 135
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseSelengeFish
+  id: ArcaneFishCommonMinnow
+  name: Common minnow
+  description: A small schooling fish from cool, well-oxygenated rivers.
+  components:
+  - type: Sprite
+    state: common_minnow
+  - type: Fish
+    difficulty: 0.022
+  - type: StaticPrice
+    price: 100
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 1
+
+- type: entity
+  parent: ArcaneBaseSelengeFish
+  id: ArcaneFishHumpbackWhitefish
+  name: Humpback whitefish
+  description: A cold-water whitefish with a raised back.
+  components:
+  - type: Sprite
+    state: humpback_whitefish
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+
+- type: entity
+  parent: ArcaneBaseSelengeFish
+  id: ArcaneFishLenok
+  name: Lenok
+  description: A predatory fish of fast cold-water rivers.
+  components:
+  - type: Sprite
+    state: lenok
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
