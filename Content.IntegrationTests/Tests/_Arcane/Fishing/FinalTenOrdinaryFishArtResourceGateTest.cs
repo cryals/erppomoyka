@@ -17,7 +17,7 @@ using Robust.Shared.Utility;
 
 namespace Content.IntegrationTests.Tests._Arcane.Fishing;
 
-/// <summary>Local QA only: selected final sprite assets must load without enabling any entities or pools.</summary>
+/// <summary>Local QA only: selected final sprite assets must load, with exactly six isolated physical identities and no catch pool exposure.</summary>
 public sealed class FinalTenOrdinaryFishArtResourceGateTest : GameTest
 {
     private static readonly ResPath RelativeRsi = new("_Arcane/Objects/Specific/Fishing/final_ten_ordinary_fish.rsi");
@@ -37,6 +37,16 @@ public sealed class FinalTenOrdinaryFishArtResourceGateTest : GameTest
         "wels_catfish",
     ];
 
+    private static readonly Dictionary<string, string> Admitted = new(StringComparer.Ordinal)
+    {
+        ["ArcaneFishAfricanBigEyeCatfish"] = "african_big_eye_catfish",
+        ["ArcaneFishBurbot"] = "burbot",
+        ["ArcaneFishChinookSalmon"] = "chinook_salmon",
+        ["ArcaneFishCrucianCarp"] = "crucian_carp",
+        ["ArcaneFishFloridaGar"] = "florida_gar",
+        ["ArcaneFishSteelhead"] = "steelhead",
+    };
+
     private static readonly (string File, string Sha256)[] ExactFiles =
     [
         ("african_big_eye_catfish.png", "493D5B4134ABBD53CEB984C3D37BE98CFBD889E0C60C350673BFCB0ECBAF71B0"),
@@ -53,7 +63,7 @@ public sealed class FinalTenOrdinaryFishArtResourceGateTest : GameTest
     ];
 
     [Test]
-    public async Task SelectedArtLoadsWithoutFallbackAndIsNotExposed()
+    public async Task SelectedArtLoadsAndOnlySixIsolatedPhysicalIdentitiesAreBound()
     {
         await Client.WaitAssertion(() =>
         {
@@ -80,20 +90,35 @@ public sealed class FinalTenOrdinaryFishArtResourceGateTest : GameTest
                 Assert.That(state.Frame0.Size, Is.EqualTo(new Vector2i(32, 32)), name);
             }
 
-            // Inspect effective (inherited) base/layer sprite roots as well as item sprites.
+            // Every atlas reference must belong to exactly one of the six approved physical IDs.
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var proto in CProtoMan.EnumeratePrototypes<EntityPrototype>())
             {
-                Assert.That(IsCandidateId(proto.ID), Is.False, proto.ID);
-                Assert.That(PrototypeSpriteHelpers.EnumerateRsiPaths(CProtoMan, proto).Any(IsArtRsi),
-                    Is.False, $"Sprite exposure: {proto.ID}");
-                var data = CProtoMan.GetPrototypeData(proto);
-                if (data.TryGetValue("Item", out var item) &&
-                    item.TryGet<ValueDataNode>("sprite", out var sprite) &&
-                    !string.IsNullOrWhiteSpace(sprite.Value))
+                var admitted = Admitted.TryGetValue(proto.ID, out var expectedState);
+                if (admitted)
                 {
-                    Assert.That(IsArtRsi(new ResPath(sprite.Value)), Is.False, $"Item exposure: {proto.ID}");
+                    Assert.That(proto.Abstract, Is.False, proto.ID);
+                    seen.Add(proto.ID);
+                }
+                Assert.That(IsCandidateId(proto.ID), Is.EqualTo(admitted), proto.ID);
+                Assert.That(PrototypeSpriteHelpers.EnumerateRsiPaths(CProtoMan, proto).Any(IsArtRsi),
+                    Is.EqualTo(admitted), $"Sprite binding: {proto.ID}");
+                var data = CProtoMan.GetPrototypeData(proto);
+                var itemReferencesAtlas = false;
+                if (data.TryGetValue("Item", out var item) &&
+                    item.TryGet<ValueDataNode>("sprite", out var itemSprite) &&
+                    !string.IsNullOrWhiteSpace(itemSprite.Value))
+                    itemReferencesAtlas = IsArtRsi(new ResPath(itemSprite.Value));
+                Assert.That(itemReferencesAtlas, Is.EqualTo(admitted), $"Item binding: {proto.ID}");
+
+                if (admitted)
+                {
+                    Assert.That(data.TryGetValue("Sprite", out var sprite), Is.True, proto.ID);
+                    Assert.That(sprite!.TryGet<ValueDataNode>("state", out var state), Is.True, proto.ID);
+                    Assert.That(state!.Value, Is.EqualTo(expectedState), $"State binding: {proto.ID}");
                 }
             }
+            Assert.That(seen, Is.EquivalentTo(Admitted.Keys));
         });
 
         await Server.WaitAssertion(() =>
@@ -105,12 +130,20 @@ public sealed class FinalTenOrdinaryFishArtResourceGateTest : GameTest
                     Assert.That(IsCandidateId(leaf.Id), Is.False, $"Catch exposure: {source}: {leaf.Id}");
             }
 
+            var admittedServers = new HashSet<string>(StringComparer.Ordinal);
             foreach (var proto in SProtoMan.EnumeratePrototypes<EntityPrototype>())
             {
-                Assert.That(IsCandidateId(proto.ID), Is.False, proto.ID);
+                var admitted = Admitted.ContainsKey(proto.ID);
+                Assert.That(IsCandidateId(proto.ID), Is.EqualTo(admitted), proto.ID);
+                if (admitted)
+                {
+                    Assert.That(proto.Abstract, Is.False, proto.ID);
+                    admittedServers.Add(proto.ID);
+                }
                 if (proto.TryComp<FishingSpotComponent>(out var spot, SEntMan.ComponentFactory))
                     AssertNoCandidate(spot.FishList, proto.ID);
             }
+            Assert.That(admittedServers, Is.EquivalentTo(Admitted.Keys));
             foreach (var table in SProtoMan.EnumeratePrototypes<EntityTablePrototype>())
                 AssertNoCandidate(table.Table, table.ID);
             var live = SEntMan.AllEntityQueryEnumerator<FishingSpotComponent>();

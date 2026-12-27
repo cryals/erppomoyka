@@ -406,6 +406,18 @@ public sealed class LoneStarBankGuideTest : GameTest
                         Assert.That(rackText, Does.Contain(ru ? "100 м этой плетёнки" : "100 m of this braid"));
                         Assert.That(rackText, Does.Contain(ru ? "ограниченная адаптация SS14" : "limited SS14 adaptation"));
                         Assert.That(rackText, Does.Contain(ru ? "Другие поплавочные комбинации с этой плетёнкой не поддерживаются" : "Other float reel and blank combinations with this braid are unsupported"));
+                        Assert.That(rackText, Does.Contain(ru ? "рыболовном станке (100 стали, 200 стекла, 100 пластика)" : "dedicated fishing workbench (100 Steel, 200 Glass, 100 Plastic)"));
+                        Assert.That(rackText, Does.Contain(ru ? "AllRound 3,30 м" : "AllRound 3.30 m"));
+                        Assert.That(rackText, Does.Contain(ru ? "20–70 г" : "20–70 g"));
+                        Assert.That(rackText, Does.Contain(ru ? "1,50–4,00 кгс" : "1.50–4.00 kgf"));
+                        Assert.That(rackText, Does.Contain(ru ? "донная ловля пока недоступна" : "bottom fishing remains unavailable"));
+                        Assert.That(rackText, Does.Contain(ru ? "только в специализированном рыболовном станке" : "exclusively in the dedicated fishing workbench"));
+                        Assert.That(rackText, Does.Contain(ru ? "ультралайтовый спиннинговый бланк (100 стали, 100 стекла, 100 пластика)" : "ultralight spinning blank (100 Steel, 100 Glass, 100 Plastic)"));
+                        Assert.That(rackText, Does.Contain(ru ? "серебристую колебалку (100 стали)" : "silver-finish casting spoon (100 Steel)"));
+                        Assert.That(rackText, Does.Contain(ru ? "Elemental 2,00 м" : "Elemental 2.00 m"));
+                        Assert.That(rackText, Does.Contain(ru ? "тест заброса 2–9 г" : "casting weight 2–9 g"));
+                        Assert.That(rackText, Does.Contain(ru ? "7 г, 5 см, встроенный крючок № 1/0" : "7 g, 5 cm, integral hook #1/0"));
+                        Assert.That(rackText, Does.Contain(ru ? "заброс и ловля спиннингом пока не включены" : "spinning casts and fishing are not yet enabled"));
                         Assert.That(rackText, Does.Contain(ru
                             ? "не открывает допуск для личных снастей ни в одном из этих доменов"
                             : "does not enable personal equipment in either domain"));

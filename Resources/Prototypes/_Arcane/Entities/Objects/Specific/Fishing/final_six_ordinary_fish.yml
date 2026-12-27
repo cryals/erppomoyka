@@ -1,0 +1,123 @@
+# Stock-comparator appraisal, slicing and legacy fight adaptations, not measured wiki data.
+# Exact original resident art identifies distinct game species only.
+# No locations, catch availability, forms, domains or odds are registered here.
+# Source weights up to 70 kg are documentary only; physical scale/gear remain HOLD.
+
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseFinalSixOrdinaryFish
+- type: entity
+  parent: ArcaneBaseFinalSixOrdinaryFish
+  id: ArcaneFishAfricanBigEyeCatfish
+  name: African big eye catfish
+  description: A small African catfish with prominent eyes and barbels.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/final_ten_ordinary_fish.rsi
+    state: african_big_eye_catfish
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/final_ten_ordinary_fish.rsi
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+- type: entity
+  parent: ArcaneBaseFinalSixOrdinaryFish
+  id: ArcaneFishBurbot
+  name: Burbot
+  description: An elongated freshwater fish with a mottled body and a single chin barbel.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/final_ten_ordinary_fish.rsi
+    state: burbot
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/final_ten_ordinary_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+- type: entity
+  parent: ArcaneBaseFinalSixOrdinaryFish
+  id: ArcaneFishChinookSalmon
+  name: Chinook salmon
+  description: A salmon with a strong body and dark spots on the back and tail.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/final_ten_ordinary_fish.rsi
+    state: chinook_salmon
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/final_ten_ordinary_fish.rsi
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+- type: entity
+  parent: ArcaneBaseFinalSixOrdinaryFish
+  id: ArcaneFishCrucianCarp
+  name: Crucian carp
+  description: A deep-bodied carp with a golden bronze sheen.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/final_ten_ordinary_fish.rsi
+    state: crucian_carp
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/final_ten_ordinary_fish.rsi
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+- type: entity
+  parent: ArcaneBaseFinalSixOrdinaryFish
+  id: ArcaneFishFloridaGar
+  name: Florida gar
+  description: A slender spotted gar with an elongated jaw and hard scales.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/final_ten_ordinary_fish.rsi
+    state: florida_gar
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/final_ten_ordinary_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+- type: entity
+  parent: ArcaneBaseFinalSixOrdinaryFish
+  id: ArcaneFishSteelhead
+  name: Steelhead
+  description: A silvery sea-run form of rainbow trout, named separately in the source catalogue.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/final_ten_ordinary_fish.rsi
+    state: steelhead
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/final_ten_ordinary_fish.rsi
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2

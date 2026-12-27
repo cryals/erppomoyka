@@ -80,7 +80,7 @@
   parent: [ BaseItem ]
   id: ArcaneFishingBodyFeeder
   name: feeder rod blank
-  description: A heavy bottom-fishing blank with a short quiver tip.
+  description: A medium feeder blank with a sensitive quiver tip for bottom rigs. Rated for 20-70 g casting load and 1.50-4.00 kgf line test at 3.30 m; the blank alone does not enable bottom fishing.
   components:
   - type: Sprite
     sprite: _Arcane/Objects/Specific/Fishing/modular_rod_bases.rsi
@@ -600,6 +600,25 @@
     minimumBodyGrade: 2
     mountedSprite: _Arcane/Objects/Specific/Fishing/presentation_gear.rsi
     mountedState: attach_spoon_willow
+
+# Reference: regular Casting Spoon, Silver, 7 g / 5 cm / hook #1/0, pinned Wiki Spoons.md.
+# This is a physical assembly part only: the Spin fishing cycle is not enabled.
+- type: entity
+  parent: [ ArcaneFishingTackleBase ]
+  id: ArcaneFishingTackleCastingSpoonSilver7g
+  name: silver-finish casting spoon (7 g)
+  description: "A silver-finish spinning spoon, 5 cm long, with an integral #1/0 hook. Reference weight: 7 g. It fits spinning tackle but does not enable the current float fishing cycle."
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/casting_spoon_silver_7g.rsi
+    layers:
+    - state: part_casting_spoon_silver_7g
+  - type: FishingTackle
+    slot: Terminal
+    techniques: [ Spin ]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/casting_spoon_silver_7g.rsi
+    mountedState: attach_casting_spoon_silver_7g
 
 - type: entity
   parent: [ ArcaneFishingTackleBase ]

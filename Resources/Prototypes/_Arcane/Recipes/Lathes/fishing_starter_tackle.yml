@@ -133,3 +133,43 @@
   materials:
     Plastic: 100
     Cloth: 100
+
+# SS14 station-material adaptation: extra glass for medium blank and quiver-tip construction.
+# Source AllRound 3.30 m ratings are unchanged; material units are not source price or mass.
+- type: latheRecipe
+  id: ArcaneFishingBodyFeeder
+  result: ArcaneFishingBodyFeeder
+  categories:
+  - Service
+  completetime: 6
+  applyMaterialDiscount: false
+  materials:
+    Steel: 100
+    Glass: 200
+    Plastic: 100
+
+# SS14 station-material adaptation, using the existing advanced blank comparator.
+# Elemental 2.00 m is a measured spinning blank, not an enabled Spin fishing cycle.
+- type: latheRecipe
+  id: ArcaneFishingBodyUltralight
+  result: ArcaneFishingBodyUltralight
+  categories:
+  - Service
+  completetime: 4
+  applyMaterialDiscount: false
+  materials:
+    Steel: 100
+    Glass: 100
+    Plastic: 100
+
+# SS14 station-material adaptation: steel spoon with a silver finish and integral hook.
+# The pinned 7 g lure rating is not a station material cost.
+- type: latheRecipe
+  id: ArcaneFishingTackleCastingSpoonSilver7g
+  result: ArcaneFishingTackleCastingSpoonSilver7g
+  categories:
+  - Service
+  completetime: 2
+  applyMaterialDiscount: false
+  materials:
+    Steel: 100
