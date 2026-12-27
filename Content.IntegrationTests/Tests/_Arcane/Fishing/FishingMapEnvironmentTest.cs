@@ -12,10 +12,13 @@ using Content.Server.Atmos.EntitySystems;
 using Content.Shared.Atmos;
 using Content.Shared.DeviceLinking;
 using Content.Shared.Light.Components;
+using Content.Shared.Light.EntitySystems;
+using Content.Shared.Maps;
 using Content.Shared.Mind;
 using Content.Shared.StatusEffectNew;
 using Content.Shared.StatusEffectNew.Components;
 using Content.Shared.Weather;
+using Robust.Shared.Audio;
 using Robust.Shared.Containers;
 using Robust.Shared.Enums;
 using Robust.Shared.Map;
@@ -184,6 +187,10 @@ public sealed class FishingMapEnvironmentTest : GameTest
                 if (tile.Tile.IsEmpty || !precipitation.CanWeatherAffect((viewerGrid.Value, grid, roof), tile))
                     return false;
             }
+            // Match on each connected client's actual replicated grid/roof, not a local mock.
+            if (!FishingDockWeatherWitness.Matches(entities, IoCManager.Resolve<ITileDefinitionManager>(),
+                    viewerGrid.Value, grid, roof, missouri: false, out _))
+                return false;
             var weather = entities.System<StatusEffectsSystem>();
             if (weather.TryGetStatusEffect(clientMap.Value, "WeatherSnowfallLight", out _))
                 return false; // Station weather must not be a local status on this domain map.
@@ -261,6 +268,11 @@ public sealed class FishingMapEnvironmentTest : GameTest
                 netMap = SEntMan.GetNetEntity(domainMap);
                 netGrid = SEntMan.GetNetEntity(actualGrid);
                 var precipitation = SEntMan.System<SharedWeatherSystem>();
+                // Test the same native predicate used by the client precipitation stencil.
+                var defs = Server.ResolveDependency<ITileDefinitionManager>();
+                FishingDockWeatherWitness.AssertWoodInherited(defs);
+                Assert.That(FishingDockWeatherWitness.Matches(SEntMan, defs, actualGrid, grid, roof,
+                    missouri: false, out var dockMismatch), Is.True, dockMismatch);
                 foreach (var cell in sheltered)
                 {
                     var tile = mapSystem.GetTileRef(actualGrid, grid, cell);
@@ -674,5 +686,112 @@ public sealed partial class FishingEnvironmentWeatherRaceProbeSystem : EntitySys
         Assert.That(_effects.TryAddStatusEffect(probe.Owner, args.Effect, out var foreign, TimeSpan.FromMinutes(3)), Is.True);
         probe.Comp.Foreign = foreign!.Value;
         probe.Comp.End = Comp<StatusEffectComponent>(probe.Comp.Foreign).EndEffectTime;
+    }
+}
+
+/// <summary>
+/// Actual mapped dock IDs, original cabin examples and the stencil's native
+/// weather eligibility predicate. Does not assert a rendered rain screenshot.
+/// </summary>
+internal static class FishingDockWeatherWitness
+{
+    private const string Large = "ArcaneFishingExposedDockPlanks";
+    private const string Small = "ArcaneFishingExposedDockBoards";
+    private static readonly Vector2i[] TexasLarge =
+    [
+        new(4, 13), new(4, 14), new(5, 13), new(5, 14), new(6, 13), new(6, 14),
+        new(7, 13), new(7, 14), new(8, 13), new(8, 14), new(9, 13), new(9, 14),
+        new(10, 12), new(10, 13), new(10, 14), new(11, 12), new(11, 13), new(11, 14),
+    ];
+    private static readonly Vector2i[] MissouriLarge =
+    [
+        new(17, 13), new(17, 14), new(18, 13), new(18, 14), new(19, 14), new(20, 13),
+        new(20, 14), new(21, 13), new(21, 14), new(22, 13), new(22, 14), new(23, 13),
+        new(23, 14), new(24, 13), new(25, 13), new(25, 14), new(26, 13), new(26, 14),
+        new(26, 19), new(27, 13), new(27, 14), new(28, 14), new(28, 19), new(29, 13),
+        new(29, 14), new(29, 19), new(30, 13), new(30, 14), new(31, 13), new(31, 14),
+    ];
+    private static readonly Vector2i[] MissouriSmall =
+    [
+        new(19, 13), new(24, 14), new(27, 19), new(28, 13),
+    ];
+
+    internal static void AssertWoodInherited(ITileDefinitionManager defs)
+    {
+        foreach (var (stockId, exposedId) in new[] { ("FloorWoodLarge", Large), ("FloorWood", Small) })
+        {
+            var stock = (ContentTileDefinition) defs[stockId];
+            var exposed = (ContentTileDefinition) defs[exposedId];
+            Assert.That(stock.Weather, Is.False);
+            Assert.That(exposed.Weather, Is.True);
+            Assert.That(exposed.Name, Is.EqualTo(stock.Name));
+            Assert.That(exposed.Sprite, Is.EqualTo(stock.Sprite));
+            Assert.That(exposed.Variants, Is.EqualTo(stock.Variants));
+            Assert.That(exposed.ItemDropPrototypeName, Is.EqualTo(stock.ItemDropPrototypeName));
+            Assert.That(exposed.BaseTurf, Is.EqualTo(stock.BaseTurf));
+            Assert.That(exposed.CanCrowbar, Is.EqualTo(stock.CanCrowbar));
+            Assert.That(exposed.Friction, Is.EqualTo(stock.Friction));
+            Assert.That(exposed.Mass, Is.EqualTo(stock.Mass));
+            Assert.That(exposed.MapAtmosphere, Is.EqualTo(stock.MapAtmosphere));
+            Assert.That(exposed.Sturdy, Is.EqualTo(stock.Sturdy));
+            Assert.That(exposed.HeatCapacity, Is.EqualTo(stock.HeatCapacity));
+            Assert.That(exposed.ThermalConductivity, Is.EqualTo(stock.ThermalConductivity));
+            Assert.That(exposed.FootstepSounds, Is.TypeOf<SoundCollectionSpecifier>());
+            Assert.That(((SoundCollectionSpecifier) exposed.FootstepSounds!).Collection,
+                Is.EqualTo(((SoundCollectionSpecifier) stock.FootstepSounds!).Collection));
+            Assert.That(exposed.BarestepSounds, Is.TypeOf<SoundCollectionSpecifier>());
+            Assert.That(((SoundCollectionSpecifier) exposed.BarestepSounds!).Collection,
+                Is.EqualTo(((SoundCollectionSpecifier) stock.BarestepSounds!).Collection));
+        }
+    }
+
+    internal static bool Matches(IEntityManager entities, ITileDefinitionManager defs, EntityUid gridId,
+        MapGridComponent grid, RoofComponent roof, bool missouri, out string mismatch)
+    {
+        var map = entities.System<SharedMapSystem>();
+        var roofs = entities.System<SharedRoofSystem>();
+        var weather = entities.System<SharedWeatherSystem>();
+
+        bool Check(Vector2i cell, string tileId, bool sheltered)
+        {
+            var tile = map.GetTileRef(gridId, grid, cell);
+            return !tile.Tile.IsEmpty && defs[tile.Tile.TypeId].ID == tileId &&
+                   roofs.IsRooved((gridId, grid, roof), cell) == sheltered &&
+                   weather.CanWeatherAffect((gridId, grid, roof), tile) == !sheltered;
+        }
+
+        foreach (var cell in missouri ? MissouriLarge : TexasLarge)
+        {
+            if (Check(cell, Large, false))
+                continue;
+            mismatch = $"Exposed large dock plank {cell}";
+            return false;
+        }
+        if (missouri)
+        {
+            foreach (var cell in MissouriSmall)
+            {
+                if (Check(cell, Small, false))
+                    continue;
+                mismatch = $"Exposed narrow dock board {cell}";
+                return false;
+            }
+        }
+
+        // Interior wood examples must remain the original tile IDs, and
+        // physical roof and stencil must agree independently of that ID.
+        (Vector2i Cell, string Stock)[] cabin = missouri
+            ? [(new(3, 21), "FloorWood"), (new(2, 17), "FloorWoodDark"), (new(3, 19), "FloorWoodLight")]
+            : [(new(3, 18), "FloorWood"), (new(9, 20), "FloorWoodLarge"),
+                (new(10, 20), "FloorWoodLarge"), (new(11, 20), "FloorWoodLarge")];
+        foreach (var (cell, stock) in cabin)
+        {
+            if (Check(cell, stock, true))
+                continue;
+            mismatch = $"Original sheltered cabin floor {cell} ({stock})";
+            return false;
+        }
+        mismatch = string.Empty;
+        return true;
     }
 }

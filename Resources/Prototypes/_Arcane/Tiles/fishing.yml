@@ -1,0 +1,6 @@
+# Exposed dock planks use the same wood sprite, footsteps and floor drop as indoor planks.
+# Only this mapped tile accepts outdoor weather; indoor FloorWoodLarge is unchanged.
+- type: tile
+  id: ArcaneFishingExposedDockPlanks
+  parent: FloorWoodLarge
+  weather: true

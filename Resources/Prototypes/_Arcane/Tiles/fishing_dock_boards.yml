@@ -1,0 +1,5 @@
+# Exposed narrow dock boards keep the original indoor wood art and movement properties.
+- type: tile
+  id: ArcaneFishingExposedDockBoards
+  parent: FloorWood
+  weather: true

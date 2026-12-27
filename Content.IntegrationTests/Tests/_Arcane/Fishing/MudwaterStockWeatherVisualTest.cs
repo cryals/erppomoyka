@@ -150,6 +150,10 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
                 if (tile.Tile.IsEmpty || !precipitation.CanWeatherAffect((viewerGrid.Value, grid, roof), tile))
                     return false;
             }
+            // Match on each connected client's actual replicated grid/roof, not a local mock.
+            if (!FishingDockWeatherWitness.Matches(entities, IoCManager.Resolve<ITileDefinitionManager>(),
+                    viewerGrid.Value, grid, roof, missouri: true, out _))
+                return false;
             var weather = entities.System<StatusEffectsSystem>();
             if (weather.TryGetStatusEffect(clientMap.Value, "WeatherSnowfallLight", out _))
                 return false; // Station weather must not be a local status on this domain map.
@@ -287,6 +291,11 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
                 netMap = SEntMan.GetNetEntity(domainMap);
                 netGrid = SEntMan.GetNetEntity(actualGrid);
                 var precipitation = SEntMan.System<SharedWeatherSystem>();
+                // Test the same native predicate used by the client precipitation stencil.
+                var defs = Server.ResolveDependency<ITileDefinitionManager>();
+                FishingDockWeatherWitness.AssertWoodInherited(defs);
+                Assert.That(FishingDockWeatherWitness.Matches(SEntMan, defs, actualGrid, grid, roof,
+                    missouri: true, out var dockMismatch), Is.True, dockMismatch);
                 foreach (var cell in sheltered)
                 {
                     var tile = mapSystem.GetTileRef(actualGrid, grid, cell);
