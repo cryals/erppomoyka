@@ -213,11 +213,11 @@ public sealed class LoneStarLakeTest : GameTest
                 var providers = SEntMan.AllEntityQueryEnumerator<ApcPowerProviderComponent, TransformComponent, MetaDataComponent>();
                 while (providers.MoveNext(out _, out var candidate, out var xform, out var metadata))
                 {
-                    if (xform.GridUid != grid || metadata.EntityPrototype?.ID != "DebugAPCRecharging")
+                    if (xform.GridUid != grid || metadata.EntityPrototype?.ID != "APCBasic")
                         continue;
 
                     Assert.That(provider, Is.Null);
-                    Assert.That(xform.Coordinates, Is.EqualTo(At(grid, 6.5f, 26.5f)));
+                    Assert.That(xform.Coordinates, Is.EqualTo(At(grid, 9.5f, 18.5f)));
                     provider = candidate;
                 }
                 Assert.That(provider?.Net, Is.Not.Null);

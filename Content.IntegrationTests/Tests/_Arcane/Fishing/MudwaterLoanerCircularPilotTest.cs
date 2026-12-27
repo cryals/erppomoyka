@@ -561,10 +561,10 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
                 var providers = SEntMan.AllEntityQueryEnumerator<ApcPowerProviderComponent, TransformComponent, MetaDataComponent>();
                 while (providers.MoveNext(out _, out var candidate, out var xform, out var metadata))
                 {
-                    if (xform.GridUid != grid || metadata.EntityPrototype?.ID != "DebugAPCRecharging")
+                    if (xform.GridUid != grid || metadata.EntityPrototype?.ID != "APCBasic")
                         continue;
                     Assert.That(provider, Is.Null);
-                    Assert.That(xform.Coordinates, Is.EqualTo(At(grid, 4.5f, 29.5f)));
+                    Assert.That(xform.Coordinates, Is.EqualTo(At(grid, 8.5f, 25.5f)));
                     provider = candidate;
                 }
                 Assert.That(provider?.Net, Is.Not.Null);
