@@ -315,6 +315,34 @@ public sealed class LoneStarBankGuideTest : GameTest
                             Does.Contain(ru ? "Приготовить наживку из теста" : "Prepare dough bait"));
                         var rackText = string.Concat(rackPage.OfType<RichTextLabel>().SelectMany(label => label.Nodes)
                             .Where(node => node.IsPlainText).Select(node => node.Value.StringValue));
+                        // Actual parsed bilingual instructions for the published station inventory:
+                        // exact receiver, no automatic swap, configured binding, and one live rack.
+                        Assert.That(rackText, Does.Contain(loc.GetString("ui-options-function-swap-hands")));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "без автоматической смены рук" : "without automatically switching hands"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "закрой стойку и нажми клавишу действия" : "close the rack and press the key shown in the confirmation"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "Если клавиша не назначена" : "If no key is assigned"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "100% и 175%" : "100% and 175%"));
+                        Assert.That(rackText, Does.Contain(ru ? "Связанный накопитель:" : "Linked stock:"));
+                        Assert.That(rackText, Does.Contain(loc.GetString("fishing-depot-missing-link")));
+                        Assert.That(rackText, Does.Contain(loc.GetString("fishing-depot-ambiguous-link")));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "имя и содержимое прежней стойки скрываются" : "the former rack's name and stock are hidden"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "Смена рыболовной стойки не отключает силос" : "Changing the tackle rack does not disconnect the material silo"));
+                        Assert.That(rackText, Does.Contain(ru ? "от 1 до 10" : "1–10"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "расход материалов на всю партию и недостающее количество"
+                            : "required materials for the entire batch and any shortage"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "общий доступный запас станка и подключённого силоса" : "combined available stock in the bench and linked silo"));
+                        Assert.That(rackText, Does.Contain(loc.GetString("fishing-depot-tab-assembly")));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "Если другое окно получило фокус или станок стал недоступен, фокус не перехватывается"
+                            : "If another window takes focus, or the bench becomes unavailable, it will not take focus back"));
                         var prepScope = ru
                             ? "на основной сетке зарегистрированной станции, с закрытой сервисной панелью"
                             : "on the registered station's main grid, with its maintenance panel closed";
@@ -361,6 +389,21 @@ public sealed class LoneStarBankGuideTest : GameTest
                         Assert.That(rackText, Does.Contain(ru
                             ? "не повышает предел лески 0,90 кгс"
                             : "does not raise the 0.90 kgf line limit"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "безынерционную катушку с задним фрикционом (100 стали, 100 пластика)"
+                            : "rear-drag spinning reel (100 Steel, 100 Plastic)"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "монофильную леску 0,18 мм (100 пластика)" : "0.18 mm monofilament line (100 Plastic)"));
+                        Assert.That(rackText, Does.Contain("Callisto XSR 1400"));
+                        Assert.That(rackText, Does.Contain(ru ? "2,00 кгс" : "2.00 kgf"));
+                        Assert.That(rackText, Does.Contain(ru ? "70 см за оборот ручки" : "70 cm per handle revolution"));
+                        Assert.That(rackText, Does.Contain(ru ? "5,8:1" : "5.8:1"));
+                        Assert.That(rackText, Does.Contain(ru ? "1,40 кгс" : "1.40 kgf"));
+                        Assert.That(rackText, Does.Contain(ru ? "в этой паре на шпуле помещается 75 м" : "paired loaded capacity is 75 m"));
+                        Assert.That(rackText, Does.Contain(ru ? "их ёмкость не измерена" : "their capacity is not rated"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "не открывает допуск для личных снастей ни в одном из этих доменов"
+                            : "does not enable personal equipment in either domain"));
                         Assert.That(loc.GetString("fishing-depot-sort-drag"), Is.EqualTo(ru ? "Макс. фрикцион" : "Max. drag"));
                         Assert.That(loc.GetString("fishing-depot-comparison-help"), Does.Contain(ru ? "1 тайл ≈ 2 м" : "1 tile ≈ 2 m"));
                     }

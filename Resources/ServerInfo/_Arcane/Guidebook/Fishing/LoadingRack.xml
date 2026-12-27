@@ -15,13 +15,19 @@ The tackle loading rack holds modular fishing rigs, rod blanks and tackle, and e
 
 Interact with the rack to open its physical inventory. Search or filter by item type; enable the available-only filter to hide items reserved for an assembly. Select an item to inspect it. Choose [bold]Take in hand[/bold], or drag the item from the list to the hand panel. Keep a hand free. To deposit the item in the active hand, use [bold]Store held item[/bold] or drag that item from the hand panel to the list.
 
-Tab and Shift+Tab move keyboard focus; Enter activates a focused action. If stock or your held item changes, make a fresh selection. Reserved items cannot be removed while a workbench assembly is using them.
+A normal successful pickup confirmation names the item and whether it was delivered to the active or another hand. If the active hand is occupied and another is free, the rack can deliver there without automatically switching hands. Store held item always refers to the current active hand.
+
+To make the retrieved item active, close the rack and press the key shown in the confirmation for [bold]Swap hands[/bold]. The hint follows your current binding, not a fixed key. If no key is assigned, set it in the controls settings first. Switch again if necessary, open the rack, check the Active hand panel, then use Store held item to return the same item. The gameplay binding can be blocked while a rack control holds keyboard focus.
+
+Tab and Shift+Tab move keyboard focus; Enter activates a focused action. Up/Down selects neighboring rows in the list or changes a focused filter or sort choice. Focus the details panel and use Up/Down to scroll it. These controls are the same at 100% and 175% UI scale. If stock or your held item changes, make a fresh selection. Reserved items cannot be removed while a workbench assembly is using them.
 
 ## Connect a workbench
 
-The tackle rack and the material silo are separate devices. On the same station grid, use a multitool to connect the workbench's Fishing depot request port to one rack's Fishing depot stock port. An additional rack link is ambiguous.
+The tackle rack and the material silo are separate devices. On the same station grid, use a multitool on the workbench, then the intended rack, and connect the workbench's Fishing depot request port to that rack's Fishing depot stock port.
 
-The bench can take raw materials directly. If using a material silo, separately connect the bench through the silo window's Machines list. This link is for raw materials, not rods or tackle. Keep the bench anchored, powered and its maintenance panel closed.
+The assembly window identifies the one available rack by its name under [bold]Linked stock:[/bold]. If the name changes, the window updates it. If the link is missing or ambiguous, the former rack's name and stock are hidden. The status shows No depot is linked or Multiple depots are linked. To remove an unwanted link, select that same port pair again with the multitool; leave exactly one valid rack linked.
+
+The bench can take raw materials directly. If using a material silo, separately connect the bench through the silo window's Machines list. This link is for raw materials, not rods or tackle. Changing the tackle rack does not disconnect the material silo. Keep the bench anchored, powered and its maintenance panel closed.
 
 ## Prepare dough bait
 
@@ -47,13 +53,17 @@ Put the rig and parts in the linked rack. Right-click the workbench and choose [
 
 Use [bold]Assemble and dispense[/bold] to complete the valid assembly, then [bold]Collect rig[/bold] with a free hand. The completed rod is the original physical rod, not a separate copy. A cancelled draft releases its reservations.
 
-Use the Recipes tab to inspect actual unlocked fabrication designs and required materials. Finish or cancel an open draft before using the separate catalogue.
+Use the Recipes tab to inspect actual unlocked fabrication designs and required materials. Finish or cancel an open draft before using the separate catalogue. Enter a quantity of 1–10; a blank or invalid quantity cannot queue a recipe. The recipe tooltip shows the required materials for the entire batch and any shortage, using the combined available stock in the bench and linked silo. A disabled recipe cannot be queued until the requirements are met.
+
+In the catalogue, Tab and Shift+Tab move focus, Enter activates the focused option, and Up/Down changes the focused category. When you intentionally close the catalogue opened from the same workbench’s rod assembly, the still-available assembly returns to the Rod assembly tab, with keyboard focus on that tab. If another window takes focus, or the bench becomes unavailable, it will not take focus back.
 
 ## Advanced tackle and ratings
 
-Scan three separate fish at a research console and purchase advanced fishing equipment research for 5,000 general research points. A linked workbench or Service TechFab can fabricate the telescopic blank (100 Steel, 100 Glass, 100 Plastic) pencil float (100 Plastic), and fine spinning reel (100 Steel, 100 Plastic). The pencil float is a compatible alternative to the pear float; its different shape does not itself mean a higher bite chance.
+Scan three separate fish at a research console and purchase advanced fishing equipment research for 5,000 general research points. A linked workbench or Service TechFab can fabricate the telescopic blank (100 Steel, 100 Glass, 100 Plastic), pencil float (100 Plastic), fine spinning reel (100 Steel, 100 Plastic), rear-drag spinning reel (100 Steel, 100 Plastic), and 0.18 mm monofilament line (100 Plastic). The pencil float is a compatible alternative to the pear float; its different shape does not itself mean a higher bite chance.
 
 The fine spinning reel (Callisto XS 1000) is for compatible grade-2 or higher float and spinning blanks, with maximum drag 2.20 kgf, pickup 60 cm per handle revolution and 5.3:1 gear ratio. It holds 100 m of the starter 0.12 mm mono line. Replacing the starter reel does not raise the 0.90 kgf line limit.
+
+The rear-drag spinning reel (Callisto XSR 1400) and 0.18 mm monofilament are another compatible pair for grade-2 or higher float blanks, such as the telescopic blank. Maximum drag: 2.00 kgf; pickup: 70 cm per handle revolution; ratio: 5.8:1. The line's breaking load is 1.40 kgf and the paired loaded capacity is 75 m. Other unmeasured reel/line combinations may fit the slots, but their capacity is not rated; do not treat an unknown capacity as a cast distance. The physical rod uses its actual mounted parts after assembly, not merely the preview.
 
 Starter mono line: 0.12 mm diameter and 0.90 kgf breaking load. Starter reel: maximum drag 1.25 kgf and pickup 50 cm per handle revolution. Maximum drag is the rated value, not the current setting. The weaker of the blank and line determines the break limit. The reel can release line before that limit when drag is set lower. This is a load, not fish weight.
 
@@ -63,5 +73,5 @@ For fishing, 1 tile is approximately 2 m. Line capacity and in-game casting dist
 
 The workbench's completed output is not public inventory in the rack. Only its authorised owner can collect it. If the original link is unavailable, interact with the original rack and use the Collect the assembled rod interaction. Do not start a second assembly instead. If the output is occupied and collection is unavailable, report the blockage.
 
-The rack is a station stock device, not a route to export virtual-domain equipment. To fish in the current Lone Star domain, use its existing basic loaner or fitted domain float rig; assembling a station rig does not enable that rig in the domain.
+The rack is a station stock device, not a route to export virtual-domain equipment. In Lone Star, use its existing basic loaner or fitted domain float rig; in Mudwater, use its own basic loaner. Assembling a station rig does not enable personal equipment in either domain.
 </Document>
