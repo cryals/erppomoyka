@@ -60,6 +60,14 @@ public sealed partial class LatheMenu : FancyWindow
         };
         AmountLineEdit.OnTextChanged += _ =>
         {
+            // Arcane-Start: Preserve the workbench's invalid input as entered.
+            // Do not clamp it or turn zero/empty into a one-item request.
+            if (_fishingKeyboard)
+            {
+                PopulateRecipes();
+                return;
+            }
+            // Arcane-End
             if (int.TryParse(AmountLineEdit.Text, out var amount))
             {
                 if (amount > LatheSystem.MaxItemsPerRequest)
@@ -134,10 +142,20 @@ public sealed partial class LatheMenu : FancyWindow
             }
         }
 
-        if (!int.TryParse(AmountLineEdit.Text, out var quantity) || quantity <= 0)
+        // Arcane-Edit-Start: This workbench has its own existing native batch
+        // admission limit. Other lathes keep their original quantity fallback.
+        int quantity;
+        var validQuantity = true;
+        if (_fishingKeyboard)
+            validQuantity = TryGetFishingBatchQuantity(out quantity);
+        else if (!int.TryParse(AmountLineEdit.Text, out quantity) || quantity <= 0)
             quantity = 1;
 
-        RecipeCount.Text = Loc.GetString("lathe-menu-recipe-count", ("count", recipesToShow.Count));
+        RecipeCount.Text = !validQuantity ? FishingBatchRangeText()
+            : _fishingKeyboard ? Loc.GetString("fishing-workbench-batch-recipe-count",
+                ("count", recipesToShow.Count), ("maximum", FishingWorkbenchBatchLimits.MaximumQuantity))
+            : Loc.GetString("lathe-menu-recipe-count", ("count", recipesToShow.Count));
+        // Arcane-Edit-End
 
         var sortedRecipesToShow = recipesToShow.OrderBy(x => x.Name);
 
@@ -152,7 +170,7 @@ public sealed partial class LatheMenu : FancyWindow
         foreach (var recipe in sortedRecipesToShow)
         {
             // Trauma - added alertLevel
-            var canProduce = _lathe.CanProduce((Entity, lathe), recipe.Proto, materials, quantity, alertLevel: AlertLevel);
+            var canProduce = validQuantity && _lathe.CanProduce((Entity, lathe), recipe.Proto, materials, quantity, alertLevel: AlertLevel); // Arcane-Edit: _lathe.CanProduce > validQuantity && _lathe.CanProduce
             var tooltipFunction = () => GenerateTooltipText(recipe.Proto);
 
             if (idx >= oldChildCount)
@@ -160,6 +178,15 @@ public sealed partial class LatheMenu : FancyWindow
                 var control = new RecipeControl(_lathe, recipe.Proto, tooltipFunction, canProduce, GetRecipeDisplayControl(recipe.Proto), recipe.Name);
                 control.OnButtonPressed += s =>
                 {
+                    // Arcane-Start: Do not silently submit one or exceed the
+                    // workbench limit when a stale control is activated.
+                    if (_fishingKeyboard)
+                    {
+                        if (TryGetFishingBatchQuantity(out var fishingAmount))
+                            RecipeQueueAction?.Invoke(s, fishingAmount);
+                        return;
+                    }
+                    // Arcane-End
                     if (!int.TryParse(AmountLineEdit.Text, out var amount) || amount <= 0)
                         amount = 1;
                     RecipeQueueAction?.Invoke(s, amount);
@@ -205,6 +232,13 @@ public sealed partial class LatheMenu : FancyWindow
     {
         StringBuilder sb = new();
 
+        // Arcane-Start: The native workbench tooltip describes the selected
+        // batch, not a misleading single item; invalid batch has no cost.
+        var batchQuantity = 1;
+        if (_fishingKeyboard && !TryGetFishingBatchQuantity(out batchQuantity))
+            return FishingBatchRangeText();
+        // Arcane-End
+
         // Arcane-Start
         if (prototype.RequiredAlerts is { Count: > 0 } alerts)
         {
@@ -223,6 +257,10 @@ public sealed partial class LatheMenu : FancyWindow
                 continue;
 
             var adjustedAmount = SharedLatheSystem.AdjustMaterial(amount, prototype.ApplyMaterialDiscount, multiplier);
+            // Arcane-Start
+            if (_fishingKeyboard)
+                adjustedAmount = checked(adjustedAmount * batchQuantity);
+            // Arcane-End
             var sheetVolume = _materialStorage.GetSheetVolume(proto);
 
             var unit = Loc.GetString(proto.Unit);

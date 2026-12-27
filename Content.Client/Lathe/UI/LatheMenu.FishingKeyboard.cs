@@ -24,6 +24,13 @@ public sealed partial class LatheMenu
     private ProtoId<LatheRecipePrototype>? _fishingCurrent;
     private Dictionary<ProtoId<MaterialPrototype>, int>? _fishingRecipeMaterials;
 
+    private bool TryGetFishingBatchQuantity(out int amount)
+        => int.TryParse(AmountLineEdit.Text, out amount)
+            && amount >= 1 && amount <= FishingWorkbenchBatchLimits.MaximumQuantity;
+
+    private static string FishingBatchRangeText()
+        => Loc.GetString("fishing-workbench-batch-range", ("maximum", FishingWorkbenchBatchLimits.MaximumQuantity));
+
     private void RememberFishingRecipeMaterials(Dictionary<ProtoId<MaterialPrototype>, int> materials)
     {
         if (_fishingKeyboard)
@@ -53,6 +60,8 @@ public sealed partial class LatheMenu
             return;
 
         _fishingKeyboard = true;
+        AmountLineEdit.PlaceHolder = FishingBatchRangeText();
+        AmountLineEdit.ToolTip = FishingBatchRangeText();
         WireFishingNavigation(SearchBar);
         WireFishingNavigation(AmountLineEdit);
 

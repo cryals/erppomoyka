@@ -18,7 +18,6 @@ public sealed partial class FishingWorkbenchSystem : EntitySystem
 {
     private static readonly ProtoId<MachinePartPrototype> Servo = "Servo";
     private static readonly ProtoId<MachinePartPrototype> MatterBin = "MatterBin";
-    private const int MaxBatchSize = 10;
 
     [Dependency] private PowerReceiverSystem _power = default!;
     [Dependency] private SharedWiresSystem _wires = default!;
@@ -35,7 +34,7 @@ public sealed partial class FishingWorkbenchSystem : EntitySystem
 
     private void OnBeforeQueue(Entity<FishingWorkbenchComponent> bench, ref BeforeLatheQueueEvent args)
     {
-        if (args.Cancelled || args.RequestedQuantity <= 0 || args.RequestedQuantity > MaxBatchSize ||
+        if (args.Cancelled || args.RequestedQuantity <= 0 || args.RequestedQuantity > FishingWorkbenchBatchLimits.MaximumQuantity ||
             args.Recipe.ApplyMaterialDiscount || !CanOperate(bench))
         {
             args.Cancelled = true;
