@@ -5,6 +5,11 @@ using JetBrains.Annotations;
 using Robust.Client.UserInterface;
 using Robust.Shared.Prototypes;
 
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
+
 namespace Content.Client.Implants.UI;
 
 [UsedImplicitly]
@@ -14,6 +19,7 @@ public sealed class ChameleonControllerBoundUserInterface : BoundUserInterface
 
     [ViewVariables]
     private ChameleonControllerMenu? _menu;
+    private SwkChameleonWindow? _swk; // Arcane
 
     public ChameleonControllerBoundUserInterface(EntityUid owner, Enum uiKey) : base(owner, uiKey)
     {
@@ -24,7 +30,27 @@ public sealed class ChameleonControllerBoundUserInterface : BoundUserInterface
     {
         base.Open();
 
-        _menu = this.CreateWindow<ChameleonControllerMenu>();
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            _swk = this.OpenSwk<SwkChameleonWindow>(() => OpenLegacy(true));
+            _swk.OnJobSelected += OnJobSelected;
+            _swk.LoadOutfits();
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        _swk = null;
+        // Arcane-End
+        // Arcane-Edit-Start
+        _menu = fallback
+            ? this.CreateFallbackWindow<ChameleonControllerMenu>()
+            : this.CreateWindow<ChameleonControllerMenu>();
+        // Arcane-Edit-End
         _menu.OnJobSelected += OnJobSelected;
     }
 
@@ -38,8 +64,14 @@ public sealed class ChameleonControllerBoundUserInterface : BoundUserInterface
 
         SendMessage(new ChameleonControllerSelectedOutfitMessage(outfit));
 
-        if (!_delay.TryGetDelayInfo((Owner, useDelayComp), out var delay) || _menu == null)
+        if (!_delay.TryGetDelayInfo((Owner, useDelayComp), out var delay)) // Arcane-Edit: legacy menu only > both menus
             return;
+
+        // Arcane-Start
+        _swk?.LockFor(delay.Length);
+        if (_menu == null)
+            return;
+        // Arcane-End
 
         _menu._lockedUntil = DateTime.Now.Add(delay.Length);
         _menu.UpdateGrid(true);

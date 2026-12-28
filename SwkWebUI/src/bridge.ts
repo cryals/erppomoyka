@@ -145,7 +145,7 @@ export function getInitialViewFromQuery(): string {
 export function registerBridgeReceiver(onEnvelope: (envelope: SwkBridgeEnvelope) => void): () => void {
   const w = window as unknown as {
     __swkReceive?: (raw: string) => void;
-    __swkRequestPaintAck?: () => void;
+    __swkRequestPaintAck?: (generation: number) => void;
   };
 
   w.__swkReceive = (raw: string) => {
@@ -157,10 +157,10 @@ export function registerBridgeReceiver(onEnvelope: (envelope: SwkBridgeEnvelope)
     }
   };
 
-  w.__swkRequestPaintAck = () => {
+  w.__swkRequestPaintAck = (generation) => {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        sendAction('__painted');
+        sendAction('__painted', { generation });
       });
     });
   };

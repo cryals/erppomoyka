@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Label, Progress } from '@swk/components';
+import { Alert, Button, Label, Progress, Section } from '@swk/components';
 import { sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 
@@ -48,7 +48,7 @@ export function ApcView({ data, lang }: { data: ApcState; lang: SwkLang }) {
         </Alert>
       )}
 
-      <div className="swk-panel">
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between">
           <div className="swk-stack" style={{ gap: 2 }}>
             <span className="swk-panel__title">{tr(lang, 'apcBreaker')}</span>
@@ -70,7 +70,7 @@ export function ApcView({ data, lang }: { data: ApcState; lang: SwkLang }) {
             {optimisticBreaker ? tr(lang, 'apcBreakerOn') : tr(lang, 'apcBreakerOff')}
           </Button>
         </div>
-      </div>
+      </Section>
 
       <div className="swk-kpi-grid">
         <div className="swk-kpi">
@@ -90,7 +90,7 @@ export function ApcView({ data, lang }: { data: ApcState; lang: SwkLang }) {
         </div>
       </div>
 
-      <div className="swk-panel">
+      <Section size="xsmall" className="swk-panel">
         <Progress
           value={chargePct}
           max={100}
@@ -99,7 +99,7 @@ export function ApcView({ data, lang }: { data: ApcState; lang: SwkLang }) {
           label={tr(lang, 'apcCharge')}
           showValue
         />
-      </div>
+      </Section>
     </div>
   );
 }

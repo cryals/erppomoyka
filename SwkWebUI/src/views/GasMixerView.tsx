@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, ButtonGroup, Input, Label, Range } from '@swk/components';
+import { Button, ButtonGroup, Input, Label, Range, Section } from '@swk/components';
 import { sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 
@@ -59,7 +59,7 @@ export function GasMixerView({ data, lang }: { data: GasMixerState; lang: SwkLan
 
   return (
     <div className="swk-stack" style={{ gap: 8 }}>
-      <div className="swk-panel" style={{ gap: 8 }}>
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between">
           <div className="swk-row" style={{ gap: 8 }}>
             <span className="swk-panel__title">{tr(lang, 'atmosOutputPressure')}</span>
@@ -120,9 +120,9 @@ export function GasMixerView({ data, lang }: { data: GasMixerState; lang: SwkLan
             </Button>
           </ButtonGroup>
         </div>
-      </div>
+      </Section>
 
-      <div className="swk-panel" style={{ gap: 8 }}>
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between">
           <span className="swk-panel__title">{tr(lang, 'atmosMixRatio')}</span>
           <div className="swk-row" style={{ gap: 10 }}>
@@ -164,7 +164,7 @@ export function GasMixerView({ data, lang }: { data: GasMixerState; lang: SwkLan
             100 / 0
           </Button>
         </ButtonGroup>
-      </div>
+      </Section>
     </div>
   );
 }

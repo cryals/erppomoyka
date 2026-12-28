@@ -1,0 +1,171 @@
+// SPACE-WEB-KIT — S&box Razor Panels Compatibility Helpers
+// Rules enforced across all component stylesheets (1:1 Web & S&box parity):
+// 1. Flexbox-only layout inside components (display: flex / inline-flex — matches S&box Yoga).
+// 2. Never use `box-shadow: inset` (unsupported by S&box Panel CSS parser).
+// 3. Never pass CSS-wide keywords (`inherit`, `initial`, `unset`, `revert`) to transition or box-shadow.
+// 4. Support both native pseudo-classes (:hover, :active, :focus) and explicit state classes (.swk-is-*).
+// 5. Chamfered thin 1px borders use 2-layer polygon clip-path on web; maps 1:1 to `border-shape: polygon(...)` + `border: 1px solid` in S&box.
+// 6. Use standard combined `transform` + `transform-origin` and shorthand `transition`/`animation` with native `cubic-bezier(...)`.
+
+// Refined, subtle Focus treatment (no harsh detached 2px outline box)
+// Outer box-shadow only — 100% S&box compatible.
+@mixin swk-focus-ring {
+  outline: none;
+  border-color: var(--swk-focus-border);
+  box-shadow: 0 0 0 2px var(--swk-focus-halo);
+}
+
+// Refined Focus treatment for chamfered polygon controls (follows 45deg perimeter cleanly;
+// in S&box `filter: drop-shadow(...)` follows `border-shape: polygon(...)`).
+@mixin swk-focus-polygon {
+  outline: none;
+  filter: drop-shadow(0 0 3px var(--swk-focus-halo));
+}
+
+@mixin swk-transition($props...) {
+  transition-property: $props;
+  transition-duration: var(--swk-motion-effects-fast-duration);
+  transition-timing-function: var(--swk-motion-effects-fast-curve);
+}
+
+// M3 Expressive Spatial Motion (overshoot allowed: transform, width, height, flex-grow, border-radius)
+@mixin swk-motion-spatial($speed: fast, $props...) {
+  transition-property: $props;
+  transition-duration: var(--swk-motion-spatial-#{$speed}-duration);
+  transition-timing-function: var(--swk-motion-spatial-#{$speed}-curve);
+}
+
+// M3 Expressive Effects Motion (damping 1.0, ZERO overshoot: color, background, border, opacity, shadow)
+@mixin swk-motion-effects($speed: fast, $props...) {
+  transition-property: $props;
+  transition-duration: var(--swk-motion-effects-#{$speed}-duration);
+  transition-timing-function: var(--swk-motion-effects-#{$speed}-curve);
+}
+
+// Staggered item entrance (PR #102 & M3E sequence — zero delay in reduced/off automatically).
+// Uses `backwards` (not `both`) so finished entrance never blocks :hover / :active transforms or traps stacking contexts!
+@mixin swk-m3-stagger-item {
+  animation-name: swk-m3-item-in;
+  animation-duration: var(--swk-motion-spatial-fast-duration);
+  animation-timing-function: var(--swk-motion-spatial-fast-curve);
+  animation-delay: calc(var(--swk-stagger-i, 0) * var(--swk-motion-stagger-step, 26ms));
+  animation-fill-mode: backwards;
+}
+
+// SS14-style diagonal chamfer polygons (45deg top-right and/or bottom-left cut).
+// S&box equivalent: border-shape: polygon(...);
+@mixin swk-chamfer-both($cut) {
+  clip-path: polygon(
+    0 0,
+    calc(100% - #{$cut}) 0,
+    100% #{$cut},
+    100% 100%,
+    #{$cut} 100%,
+    0 calc(100% - #{$cut})
+  );
+}
+
+// Bottom-left chamfer only (SS14 OpenRight: first in horizontal group, last in vertical group, Slidenav prev)
+@mixin swk-chamfer-open-right($cut) {
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 100%,
+    #{$cut} 100%,
+    0 calc(100% - #{$cut})
+  );
+}
+
+// Top-right chamfer only (SS14 OpenLeft: last in horizontal group, first in vertical group, Slidenav next)
+@mixin swk-chamfer-open-left($cut) {
+  clip-path: polygon(
+    0 0,
+    calc(100% - #{$cut}) 0,
+    100% #{$cut},
+    100% 100%,
+    0 100%
+  );
+}
+
+@mixin swk-chamfer-none {
+  clip-path: none;
+}
+
+// Reusable 2-layer crisp 1px SS14 chamfered perimeter frame (works across all 45deg cuts).
+// Inner cut computes directly from --_sf-cut so @property chamfer morphing keeps the 1px border razor-locked!
+@mixin swk-chamfer-frame-base($mode: both) {
+  position: relative;
+  z-index: 0;
+  border: 0;
+  background-color: transparent;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    background-color: var(--_sf-border);
+    pointer-events: none;
+    transition:
+      background-color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve),
+      border-radius var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve);
+
+    @if $mode == both {
+      @include swk-chamfer-both(var(--_sf-cut));
+    } @else if $mode == bl {
+      @include swk-chamfer-open-right(var(--_sf-cut));
+    } @else if $mode == tr {
+      @include swk-chamfer-open-left(var(--_sf-cut));
+    } @else {
+      clip-path: none;
+    }
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    background-color: var(--_sf-bg);
+    pointer-events: none;
+    transition:
+      background-color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve),
+      border-radius var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve);
+
+    @if $mode == both {
+      @include swk-chamfer-both(max(0px, calc(var(--_sf-cut) - 0.6px)));
+    } @else if $mode == bl {
+      @include swk-chamfer-open-right(max(0px, calc(var(--_sf-cut) - 0.6px)));
+    } @else if $mode == tr {
+      @include swk-chamfer-open-left(max(0px, calc(var(--_sf-cut) - 0.6px)));
+    } @else {
+      clip-path: none;
+    }
+  }
+}
+
+@mixin swk-chamfer-set-corners($mode) {
+  &::before {
+    @if $mode == both {
+      @include swk-chamfer-both(var(--_sf-cut));
+    } @else if $mode == bl {
+      @include swk-chamfer-open-right(var(--_sf-cut));
+    } @else if $mode == tr {
+      @include swk-chamfer-open-left(var(--_sf-cut));
+    } @else {
+      clip-path: none;
+    }
+  }
+
+  &::after {
+    @if $mode == both {
+      @include swk-chamfer-both(max(0px, calc(var(--_sf-cut) - 0.6px)));
+    } @else if $mode == bl {
+      @include swk-chamfer-open-right(max(0px, calc(var(--_sf-cut) - 0.6px)));
+    } @else if $mode == tr {
+      @include swk-chamfer-open-left(max(0px, calc(var(--_sf-cut) - 0.6px)));
+    } @else {
+      clip-path: none;
+    }
+  }
+}

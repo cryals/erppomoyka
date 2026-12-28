@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, ButtonGroup, Label, Search } from '@swk/components';
+import { Alert, Button, ButtonGroup, Label, Search, Section, Placeholder } from '@swk/components';
 import { sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 
@@ -75,7 +75,7 @@ export function AccessConfigView({ data, lang }: { data: AccessConfigState; lang
   return (
     <div className="swk-stack" style={{ gap: 8, height: '100%', minHeight: 0 }}>
       {data.mode === 'overrider' && (
-        <div className="swk-panel" style={{ gap: 6 }}>
+        <Section size="xsmall" className="swk-panel">
           {data.showPrivilegedIdGrid && (
             <div className="swk-row swk-row--between" style={{ gap: 8 }}>
               <div className="swk-row" style={{ gap: 6, minWidth: 0 }}>
@@ -113,10 +113,10 @@ export function AccessConfigView({ data, lang }: { data: AccessConfigState; lang
               <strong>{data.missingHeader}</strong> {data.missingText}
             </Alert>
           )}
-        </div>
+        </Section>
       )}
 
-      <div className="swk-panel" style={{ gap: 6, flex: 1, minHeight: 0 }}>
+      <Section size="xsmall" className="swk-panel swk-grow">
         <div className="swk-row swk-row--between" style={{ gap: 8 }}>
           <div className="swk-row" style={{ gap: 6 }}>
             <span className="swk-panel__title">{tr(lang, 'accessLevels')}</span>
@@ -135,7 +135,7 @@ export function AccessConfigView({ data, lang }: { data: AccessConfigState; lang
         </div>
 
         <Search
-          className="swk-search--full"
+          className="swk-v-search-full"
           placeholder={tr(lang, 'searchPlaceholder')}
           value={query}
           onChange={setQuery}
@@ -143,29 +143,26 @@ export function AccessConfigView({ data, lang }: { data: AccessConfigState; lang
 
         <div className="swk-access__grid">
           {filteredLevels.length === 0 ? (
-            <div className="swk-empty" style={{ gridColumn: '1 / -1' }}>
-              {tr(lang, 'empty')}
-            </div>
+            <Placeholder className="swk-v-empty-grid" title={tr(lang, 'empty')} />
           ) : (
             filteredLevels.map((level) => {
               const active = selectedSet.has(level.id);
               return (
-                <button
+                <Button
                   key={level.id}
-                  type="button"
+                  size="small"
                   disabled={level.disabled}
-                  className={`swk-access__chip${active ? ' is-selected' : ''}`}
+                  selected={active}
                   onClick={() => toggleLevel(level.id)}
                   title={level.name}
                 >
-                  <span className="swk-access__dot" />
-                  <span className="swk-access__name">{level.name}</span>
-                </button>
+                  {level.name}
+                </Button>
               );
             })
           )}
         </div>
-      </div>
+      </Section>
     </div>
   );
 }

@@ -40,6 +40,18 @@ public sealed partial class SimpleRadialMenu : RadialMenu
 
     public void SetButtons(IEnumerable<RadialMenuOptionBase> models, SimpleRadialMenuSettings? settings = null)
     {
+        // Arcane-Start
+        if (TrySetWebButtons(models, settings))
+            return;
+
+        SetNativeButtons(models, settings);
+    }
+
+    private void SetNativeButtons(IEnumerable<RadialMenuOptionBase> models, SimpleRadialMenuSettings? settings)
+    {
+        ContextualButton.Visible = true;
+        MenuOuterAreaButton.Visible = true;
+        // Arcane-End
         ClearExistingChildrenRadialButtons();
 
         var sprites = _entManager.System<SpriteSystem>();

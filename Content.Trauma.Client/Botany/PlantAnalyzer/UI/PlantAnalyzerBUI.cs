@@ -4,6 +4,8 @@ using Content.Trauma.Shared.Botany.PlantAnalyzer;
 // Arcane-Start
 using Content.Arcane.Client.Botany;
 using Content.Arcane.Shared.Botany;
+using Content.Client._Arcane.SwkWebUI;
+using Content.Trauma.Client._Arcane.Scanners;
 // Arcane-End
 
 namespace Content.Trauma.Client.Botany.PlantAnalyzer.UI;
@@ -12,13 +14,34 @@ public sealed partial class PlantAnalyzerBUI(EntityUid owner, Enum key) : BoundU
 {
     [ViewVariables]
     private PlantAnalyzerWindow? _window;
-    private PlantAnalyzerReportControl? _arcaneReport; // Arcane
+    // Arcane-Start
+    private PlantAnalyzerReportControl? _arcaneReport;
+    private SwkPlantAnalyzerWindow? _web;
+    // Arcane-End
 
     protected override void Open()
     {
         base.Open();
 
-        _window = this.CreateWindow<PlantAnalyzerWindow>();
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            _web = this.OpenSwk<SwkPlantAnalyzerWindow>(() => OpenLegacy(true));
+            _web.SetMode += mode => SendPredictedMessage(new PlantAnalyzerSetMode(mode));
+            _web.SelectGene += (index, bank) => SendPredictedMessage(new PlantAnalyzerSetGeneIndex(index, bank));
+            _web.Delete += () => SendPredictedMessage(new PlantAnalyzerDeleteDatabankEntry());
+            _web.Refresh(Owner, State as PlantAnalyzerReportState);
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        _web = null;
+        // Arcane-End
+        _window = fallback ? this.CreateFallbackWindow<PlantAnalyzerWindow>() : this.CreateWindow<PlantAnalyzerWindow>(); // Arcane-Edit: CreateWindow > fallback-aware creation
         // Arcane-Start
         _arcaneReport = new PlantAnalyzerReportControl();
         _window.AddScanSummary(_arcaneReport);
@@ -38,7 +61,10 @@ public sealed partial class PlantAnalyzerBUI(EntityUid owner, Enum key) : BoundU
     {
         base.UpdateState(state);
         if (state is PlantAnalyzerReportState report)
+        {
+            _web?.Refresh(Owner, report);
             _arcaneReport?.UpdateState(report);
+        }
     }
     // Arcane-End
 }

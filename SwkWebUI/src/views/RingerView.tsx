@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Label } from '@swk/components';
+import { Button, ButtonGroup, Label, Section } from '@swk/components';
 import { sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 
@@ -44,8 +44,8 @@ export function RingerView({ data, lang }: { data: RingerState; lang: SwkLang })
   return (
     <div className="swk-stack" style={{ gap: 8 }}>
       {/* 6-Note Sequence */}
-      <div className="swk-panel" style={{ gap: 8 }}>
-        <div className="swk-row swk-row--between">
+      <Section size="xsmall" className="swk-panel">
+        <div className="swk-row swk-row--between swk-row--wrap">
           <span className="swk-panel__title">{tr(lang, 'ringerMelody')}</span>
           <div className="swk-row" style={{ gap: 6 }}>
             {data.active && (
@@ -61,47 +61,42 @@ export function RingerView({ data, lang }: { data: RingerState; lang: SwkLang })
           </div>
         </div>
 
-        <div className="swk-ringer__slots">
-          {notes.map((n, idx) => (
-            <button
-              key={idx}
-              type="button"
-              className={`swk-ringer__slot${activeSlot === idx ? ' is-selected' : ''}`}
-              onClick={() => setActiveSlot(idx)}
-            >
-              <span className="swk-ringer__slot-idx">#{idx + 1}</span>
-              <span className="swk-ringer__slot-note swk-mono">{n}</span>
-            </button>
+        <ButtonGroup fullWidth>
+          {notes.map((note, idx) => (
+            <Button key={idx} size="medium" selected={activeSlot === idx} onClick={() => setActiveSlot(idx)}>
+              <span className="swk-ringer__note">
+                <small>#{idx + 1}</small>
+                <span className="swk-mono">{note}</span>
+              </span>
+            </Button>
           ))}
-        </div>
-      </div>
+        </ButtonGroup>
+      </Section>
 
       {/* Piano Note Pad */}
-      <div className="swk-panel" style={{ gap: 8 }}>
+      <Section size="xsmall" className="swk-panel">
         <span className="swk-panel__title">
           {tr(lang, 'ringerPickNote')} (#{activeSlot + 1})
         </span>
-        <div className="swk-ringer__keys">
-          {ALL_NOTES.map((note) => {
-            const sharp = note.includes('#');
-            const selected = notes[activeSlot] === note;
-            return (
-              <button
+        {[ALL_NOTES.slice(0, 6), ALL_NOTES.slice(6)].map((row) => (
+          <ButtonGroup key={row[0]} fullWidth>
+            {row.map((note) => (
+              <Button
                 key={note}
-                type="button"
-                className={`swk-ringer__key swk-mono${sharp ? ' is-sharp' : ''}${selected ? ' is-selected' : ''}`}
+                size="small"
+                variant={note.includes('#') ? 'secondary' : 'default'}
+                selected={notes[activeSlot] === note}
                 onClick={() => pickNote(note)}
               >
                 {note}
-              </button>
-            );
-          })}
-        </div>
+              </Button>
+            ))}
+          </ButtonGroup>
+        ))}
 
-        <div className="swk-grid-2">
+        <ButtonGroup fullWidth>
           <Button
             size="small"
-            fullWidth
             icon="play_arrow"
             disabled={data.active}
             onClick={() => sendAction('test')}
@@ -110,10 +105,9 @@ export function RingerView({ data, lang }: { data: RingerState; lang: SwkLang })
           </Button>
           <Button
             size="small"
-            fullWidth
             variant="primary"
             icon="save"
-            disabled={saving}
+            loading={saving}
             onClick={() => {
               setSaving(true);
               sendAction('set', { notes });
@@ -121,8 +115,8 @@ export function RingerView({ data, lang }: { data: RingerState; lang: SwkLang })
           >
             {tr(lang, 'ringerSave')}
           </Button>
-        </div>
-      </div>
+        </ButtonGroup>
+      </Section>
     </div>
   );
 }

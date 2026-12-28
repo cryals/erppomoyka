@@ -2,6 +2,10 @@ using System.IO;
 using Content.Shared.Fax;
 using JetBrains.Annotations;
 using Robust.Client.UserInterface;
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
 
 namespace Content.Client.Fax.UI;
 
@@ -23,12 +27,40 @@ public sealed partial class FaxBoundUi : BoundUserInterface
     {
         base.Open();
 
-        _window = this.CreateWindow<FaxWindow>();
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            _swk = this.OpenSwk<SwkFaxWindow>(() => OpenLegacy(true));
+            _swk.File += OnFileButtonPressed;
+            _swk.Send += OnSendButtonPressed;
+            _swk.Copy += OnCopyButtonPressed;
+            _swk.Refresh += OnRefreshButtonPressed;
+            _swk.SelectPeer += OnPeerSelected;
+            if (_latest != null)
+                _swk.UpdateFax(_latest);
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private SwkFaxWindow? _swk;
+    private FaxUiState? _latest;
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        _swk = null;
+        // Arcane-End
+        _window = fallback ? this.CreateFallbackWindow<FaxWindow>() : this.CreateWindow<FaxWindow>(); // Arcane-Edit: CreateWindow > fallback-aware creation
         _window.FileButtonPressed += OnFileButtonPressed;
         _window.CopyButtonPressed += OnCopyButtonPressed;
         _window.SendButtonPressed += OnSendButtonPressed;
         _window.RefreshButtonPressed += OnRefreshButtonPressed;
         _window.PeerSelected += OnPeerSelected;
+        // Arcane-Start
+        if (_latest != null)
+            _window.UpdateState(_latest);
+        // Arcane-End
     }
 
     private async void OnFileButtonPressed()
@@ -41,7 +73,7 @@ public sealed partial class FaxBoundUi : BoundUserInterface
         await using var file = await _fileDialogManager.OpenFile(filters, FileAccess.Read);
         _dialogIsOpen = false;
 
-        if (_window == null || _window.Disposed || file == null)
+        if (file == null || !HasOpenWindow()) // Arcane-Edit: native window only > active window
         {
             return;
         }
@@ -64,11 +96,17 @@ public sealed partial class FaxBoundUi : BoundUserInterface
             }
         }
 
+        // Arcane-Start
+        if (!HasOpenWindow())
+            return;
+        // Arcane-End
         SendMessage(new FaxFileMessage(
             label?[..Math.Min(label.Length, FaxFileMessageValidation.MaxLabelSize)],
             content[..Math.Min(content.Length, FaxFileMessageValidation.MaxContentSize)],
-            _window.OfficePaper));
+            _swk?.OfficePaper ?? _window!.OfficePaper)); // Arcane-Edit: _window.OfficePaper > active window paper stock
     }
+
+    private bool HasOpenWindow() => _swk?.IsOpen == true || _window?.IsOpen == true; // Arcane
 
     private void OnSendButtonPressed()
     {
@@ -94,9 +132,13 @@ public sealed partial class FaxBoundUi : BoundUserInterface
     {
         base.UpdateState(state);
 
-        if (_window == null || state is not FaxUiState cast)
+        if (state is not FaxUiState cast) // Arcane-Edit: native window guard > state guard
             return;
 
-        _window.UpdateState(cast);
+        // Arcane-Edit-Start
+        _latest = cast;
+        _swk?.UpdateFax(cast);
+        _window?.UpdateState(cast);
+        // Arcane-Edit-End
     }
 }

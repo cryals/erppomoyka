@@ -4,7 +4,11 @@ using Content.Shared.MassMedia.Components;
 using Robust.Client.UserInterface;
 using Robust.Shared.Utility;
 
-using Content.Shared._Arcane.MassMedia; // Arcane
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+using Content.Shared._Arcane.MassMedia;
+// Arcane-End
 
 namespace Content.Client.MassMedia.Ui;
 
@@ -23,7 +27,28 @@ public sealed partial class NewsWriterBoundUserInterface : BoundUserInterface //
     {
         base.Open();
 
-        _menu = this.CreateWindow<NewsWriterMenu>();
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            _swk = this.OpenSwk<SwkNewsWriterWindow>(() => OpenLegacy(true));
+            _swk.Command += SendMessage;
+            if (_latest != null)
+                _swk.UpdateNews(_latest);
+            SendMessage(new NewsWriterArticlesRequestMessage());
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private SwkNewsWriterWindow? _swk;
+    private NewsWriterBoundUserInterfaceState? _latest;
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        _swk = null;
+        // Arcane-End
+        _menu = fallback ? this.CreateFallbackWindow<NewsWriterMenu>() : this.CreateWindow<NewsWriterMenu>(); // Arcane-Edit: CreateWindow > fallback-aware creation
         _menu.DiscussionRequested += request => SendMessage(new NewsWriterDiscussionMessage(request)); // Arcane
 
         _menu.ArticleEditorPanel.PublishButtonPressed += OnPublishButtonPressed;
@@ -41,6 +66,10 @@ public sealed partial class NewsWriterBoundUserInterface : BoundUserInterface //
         if (state is not NewsWriterBoundUserInterfaceState cast)
             return;
 
+        // Arcane-Start
+        _latest = cast;
+        _swk?.UpdateNews(cast);
+        // Arcane-End
         _menu?.UpdateUI(cast.Articles, cast.PublishEnabled, cast.NextPublish, cast.DraftTitle, cast.DraftContent);
     }
 

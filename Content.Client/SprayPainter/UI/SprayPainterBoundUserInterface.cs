@@ -4,6 +4,10 @@ using Content.Shared.SprayPainter.Components;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Prototypes;
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
 
 namespace Content.Client.SprayPainter.UI;
 
@@ -19,9 +23,27 @@ public sealed class SprayPainterBoundUserInterface(EntityUid owner, Enum uiKey) 
     {
         base.Open();
 
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            _swk = this.OpenSwk<SwkSprayWindow>(() => OpenLegacy(true));
+            _swk.Send += message => SendPredictedMessage(message);
+            Update();
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private SwkSprayWindow? _swk;
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        _swk = null;
+        // Arcane-End
         if (_window == null)
         {
-            _window = this.CreateWindow<SprayPainterWindow>();
+            _window = fallback ? this.CreateFallbackWindow<SprayPainterWindow>() : this.CreateWindow<SprayPainterWindow>(); // Arcane-Edit: CreateWindow > fallback-aware creation
 
             _window.OnSpritePicked += OnSpritePicked;
             _window.OnSetPipeColor += OnSetPipeColor;
@@ -43,6 +65,13 @@ public sealed class SprayPainterBoundUserInterface(EntityUid owner, Enum uiKey) 
 
     public override void Update()
     {
+        // Arcane-Start
+        if (_swk != null && EntMan.TryGetComponent<SprayPainterComponent>(Owner, out var current))
+        {
+            _swk.Refresh(EntMan.System<SprayPainterSystem>(), current);
+            return;
+        }
+        // Arcane-End
         if (_window == null)
             return;
 

@@ -1,5 +1,7 @@
 using System.Numerics;
+using Content.Client.Examine;
 using Content.Shared.Wires;
+using Robust.Client.UserInterface.Controls;
 
 namespace Content.Client._Arcane.SwkWebUI.Windows;
 
@@ -12,14 +14,29 @@ public sealed class SwkWiresWindow : SwkWindow
     public SwkWiresWindow() : base("wires", new Vector2(490, 380), new Vector2(430, 310))
     {
         Title = Loc.GetString("wires-menu-name-label");
+        HelpButton.Visible = true;
+        HelpButton.Disabled = false;
+        HelpButton.OnPressed += _ =>
+        {
+            var label = new RichTextLabel { MaxWidth = 400 };
+            label.SetMessage(Loc.GetString("wires-menu-help-popup"));
+            var popup = new Popup();
+            popup.AddChild(new PanelContainer
+            {
+                StyleClasses = { ExamineSystem.StyleClassEntityTooltip },
+                Children = { label },
+            });
+            popup.OpenAtMouse();
+        };
     }
 
     public void Populate(WiresBoundUserInterfaceState state)
     {
         _lastState = state;
-        Title = string.IsNullOrWhiteSpace(state.BoardName)
+        var name = string.IsNullOrWhiteSpace(state.BoardName)
             ? Loc.GetString("wires-menu-name-label")
             : state.BoardName;
+        Title = string.IsNullOrWhiteSpace(state.SerialNumber) ? name : $"{name}  {state.SerialNumber}";
         PushState();
     }
 
@@ -34,8 +51,7 @@ public sealed class SwkWiresWindow : SwkWindow
             .Prop("type", "state")
             .Prop("view", "wires")
             .Property("data").StartObject()
-                .Prop("boardName", state.BoardName)
-                .Prop("serialNumber", state.SerialNumber)
+                .Prop("wireSeed", state.WireSeed)
                 .Property("statuses").StartArray();
 
         foreach (var status in state.Statuses)
@@ -91,7 +107,7 @@ public sealed class SwkWiresWindow : SwkWindow
     protected override void HandleAction(string action, SwkJsonNode payload)
     {
         var id = payload.GetInt("id", -1);
-        if (id < 0)
+        if (!IsOpen || _lastState == null || !Array.Exists(_lastState.WiresList, wire => wire.Id == id))
             return;
 
         switch (action)

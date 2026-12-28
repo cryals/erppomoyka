@@ -1,4 +1,4 @@
-import { Button, Label, Progress } from '@swk/components';
+import { Button, ButtonGroup, Label, Progress, Section } from '@swk/components';
 import { sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 
@@ -25,7 +25,7 @@ export function DisposalUnitView({ data, lang }: { data: DisposalUnitState; lang
   return (
     <div className="swk-stack" style={{ gap: 8 }}>
       {/* Status & Pressure */}
-      <div className="swk-panel" style={{ gap: 8 }}>
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between" style={{ gap: 8 }}>
           <div className="swk-row" style={{ gap: 6 }}>
             <span className="swk-panel__title">{tr(lang, 'dispState')}</span>
@@ -36,7 +36,7 @@ export function DisposalUnitView({ data, lang }: { data: DisposalUnitState; lang
           <Button
             size="small"
             variant={data.powered ? 'primary' : 'default'}
-            className={data.powered ? 'swk-btn--positive-fill' : undefined}
+            selected={data.powered}
             icon="power_settings_new"
             onClick={() => sendAction('power')}
           >
@@ -58,14 +58,13 @@ export function DisposalUnitView({ data, lang }: { data: DisposalUnitState; lang
             size="medium"
           />
         </div>
-      </div>
+      </Section>
 
       {/* Controls */}
-      <div className="swk-panel" style={{ gap: 8 }}>
-        <div className="swk-grid-2">
+      <Section size="xsmall" className="swk-panel">
+        <ButtonGroup fullWidth>
           <Button
             size="small"
-            fullWidth
             variant={data.engaged ? 'danger' : 'primary'}
             selected={data.engaged}
             icon={data.engaged ? 'sync' : 'delete_sweep'}
@@ -75,13 +74,12 @@ export function DisposalUnitView({ data, lang }: { data: DisposalUnitState; lang
           </Button>
           <Button
             size="small"
-            fullWidth
             icon="eject"
             onClick={() => sendAction('eject')}
           >
             {tr(lang, 'dispEject')}
           </Button>
-        </div>
+        </ButtonGroup>
 
         {data.routingVisible && (
           <Button
@@ -94,7 +92,7 @@ export function DisposalUnitView({ data, lang }: { data: DisposalUnitState; lang
             {tr(lang, 'dispRouting')}
           </Button>
         )}
-      </div>
+      </Section>
     </div>
   );
 }

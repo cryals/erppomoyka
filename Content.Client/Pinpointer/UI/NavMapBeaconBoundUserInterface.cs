@@ -1,6 +1,10 @@
 using Content.Shared.Pinpointer;
 using JetBrains.Annotations;
 using Robust.Client.UserInterface;
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
 
 namespace Content.Client.Pinpointer.UI;
 
@@ -17,7 +21,22 @@ public sealed class NavMapBeaconBoundUserInterface : BoundUserInterface
     protected override void Open()
     {
         base.Open();
-        _window = this.CreateWindow<NavMapBeaconWindow>();
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled() && EntMan.TryGetComponent<NavMapBeaconComponent>(Owner, out var component))
+        {
+            var swk = this.OpenSwk<SwkNavMapBeaconWindow>(() => OpenLegacy(true));
+            swk.SetBeacon(component);
+            swk.OnApply += message => SendMessage(message);
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        // Arcane-End
+        _window = fallback ? this.CreateFallbackWindow<NavMapBeaconWindow>() : this.CreateWindow<NavMapBeaconWindow>(); // Arcane-Edit: CreateWindow > fallback-aware creation
 
         if (EntMan.TryGetComponent(Owner, out NavMapBeaconComponent? beacon))
         {

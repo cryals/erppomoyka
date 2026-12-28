@@ -1,9 +1,16 @@
 import { useMemo, useState } from 'react';
-import { Alert, Badge, Button, ButtonGroup, Input, Label, Search } from '@swk/components';
-import { sendAction, type SwkLang } from '../bridge';
+import { Alert, Badge, Button, ButtonGroup, Input, Label, Search, Section, Placeholder } from '@swk/components';
+import { useSprites } from '../App';
+import { entitySpriteUrl, protoSpriteUrl, sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 
-export interface LatheMaterialEntry {
+interface LatheSprite {
+  spriteKey?: string;
+  product?: string;
+}
+
+export interface LatheMaterialEntry extends LatheSprite {
+  amountText: string;
   id: string;
   name: string;
   sheets: number;
@@ -12,7 +19,7 @@ export interface LatheMaterialEntry {
   canEject: boolean;
 }
 
-export interface LatheRecipeEntry {
+export interface LatheRecipeEntry extends LatheSprite {
   id: string;
   name: string;
   description: string;
@@ -22,7 +29,7 @@ export interface LatheRecipeEntry {
   requiredAlerts: string;
 }
 
-export interface LatheQueueEntry {
+export interface LatheQueueEntry extends LatheSprite {
   index: number;
   name: string;
   printed: number;
@@ -46,6 +53,16 @@ export interface LatheState {
 }
 
 export function LatheView({ data, lang }: { data: LatheState; lang: SwkLang }) {
+  const sprites = useSprites();
+  const renderSprite = ({ spriteKey, product }: LatheSprite) => {
+    const src = spriteKey && sprites.entities[spriteKey]
+      ? entitySpriteUrl(spriteKey, sprites.entities[spriteKey])
+      : product && sprites.protos[product]
+        ? protoSpriteUrl(product, sprites.protos[product])
+        : null;
+    return src && <img className="swk-sprite-img" src={src} width={32} height={32} alt="" />;
+  };
+
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('__all__');
   const [amountText, setAmountText] = useState(String(data.defaultAmount || 1));
@@ -56,9 +73,15 @@ export function LatheView({ data, lang }: { data: LatheState; lang: SwkLang }) {
     return Math.min(data.maxAmount || 50, parsed);
   }, [amountText, data.maxAmount]);
 
+  // Both locales mark only the missing quantity. Keep markup out of search and native tooltips.
+  const recipes = useMemo(() => data.recipes.map((recipe) => {
+    const parts = recipe.costSummary.split(/\[color=red\](.*?)\[\/color\]/gi);
+    return { ...recipe, costSummary: parts.join(''), parts };
+  }), [data.recipes]);
+
   const filteredRecipes = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return data.recipes.filter((r) => {
+    return recipes.filter((r) => {
       if (selectedCategory !== '__all__' && !r.categories.includes(selectedCategory)) {
         return false;
       }
@@ -67,7 +90,7 @@ export function LatheView({ data, lang }: { data: LatheState; lang: SwkLang }) {
       }
       return true;
     });
-  }, [data.recipes, query, selectedCategory]);
+  }, [recipes, query, selectedCategory]);
 
   const applyAmount = (nextNum: number) => {
     const clamped = Math.max(1, Math.min(data.maxAmount || 50, nextNum));
@@ -85,9 +108,9 @@ export function LatheView({ data, lang }: { data: LatheState; lang: SwkLang }) {
   };
 
   return (
-    <div className="swk-split swk-split--lathe">
+    <div className="swk-split swk-split--lathe swk-v-catalog">
       {/* Left column: Search, Qty stepper, Categories, Recipes */}
-      <div className="swk-panel">
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row">
           <Search
             value={query}
@@ -97,15 +120,6 @@ export function LatheView({ data, lang }: { data: LatheState; lang: SwkLang }) {
           />
           <div className="swk-lathe-qty">
             <span className="swk-item__sub swk-nowrap">{tr(lang, 'latheAmount')}:</span>
-            <ButtonGroup>
-              <Button
-                size="small"
-                icon="remove"
-                ariaLabel="-"
-                disabled={amount <= 1}
-                onClick={() => applyAmount(amount - 1)}
-              />
-            </ButtonGroup>
             <div className="swk-lathe-qty__input">
               <Input
                 size="small"
@@ -117,6 +131,13 @@ export function LatheView({ data, lang }: { data: LatheState; lang: SwkLang }) {
             <ButtonGroup>
               <Button
                 size="small"
+                icon="remove"
+                ariaLabel="-"
+                disabled={amount <= 1}
+                onClick={() => applyAmount(amount - 1)}
+              />
+              <Button
+                size="small"
                 icon="add"
                 ariaLabel="+"
                 disabled={amount >= (data.maxAmount || 50)}
@@ -126,50 +147,61 @@ export function LatheView({ data, lang }: { data: LatheState; lang: SwkLang }) {
           </div>
         </div>
 
-        <div className="swk-filter-pills">
-          <Button
-            size="small"
-            variant={selectedCategory === '__all__' ? 'primary' : 'default'}
-            selected={selectedCategory === '__all__'}
-            onClick={() => setSelectedCategory('__all__')}
-          >
-            {tr(lang, 'latheAllCategories')}
-          </Button>
-          {data.categories.map((cat) => (
+        <div
+          className="swk-v-rail"
+          onWheel={(event) => {
+            const rail = event.currentTarget;
+            if (!event.deltaX && rail.scrollWidth > rail.clientWidth) rail.scrollLeft += event.deltaY;
+          }}
+        >
+          <ButtonGroup>
             <Button
-              key={cat.id}
               size="small"
-              variant={selectedCategory === cat.id ? 'primary' : 'default'}
-              selected={selectedCategory === cat.id}
-              onClick={() => setSelectedCategory(cat.id)}
+              variant={selectedCategory === '__all__' ? 'primary' : 'default'}
+              selected={selectedCategory === '__all__'}
+              onClick={() => setSelectedCategory('__all__')}
             >
-              {cat.name}
+              {tr(lang, 'latheAllCategories')}
             </Button>
-          ))}
+            {data.categories.map((cat) => (
+              <Button
+                key={cat.id}
+                size="small"
+                variant={selectedCategory === cat.id ? 'primary' : 'default'}
+                selected={selectedCategory === cat.id}
+                onClick={() => setSelectedCategory(cat.id)}
+              >
+                {cat.name}
+              </Button>
+            ))}
+          </ButtonGroup>
         </div>
 
         <div className="swk-row swk-row--between">
           <span className="swk-panel__title">{tr(lang, 'latheRecipes')}</span>
-          <Badge size="small" variant="secondary">
+          <Badge variant="secondary">
             {filteredRecipes.length}
           </Badge>
         </div>
 
-        <div className="swk-list swk-panel--scroll swk-grow">
+        <div className="swk-v-list swk-panel--scroll swk-grow">
           {filteredRecipes.length === 0 ? (
-            <div className="swk-empty">{tr(lang, 'empty')}</div>
+            <Placeholder title={tr(lang, 'empty')} />
           ) : (
             filteredRecipes.map((recipe) => (
               <div
                 key={recipe.id}
-                className={['swk-item', !recipe.canProduce && 'swk-item--disabled']
-                  .filter(Boolean)
-                  .join(' ')}
-                title={recipe.description || recipe.costSummary}
+                className="swk-item"
+                title={[recipe.name, recipe.requiredAlerts, recipe.costSummary, recipe.description].filter(Boolean).join('\n')}
               >
+                {renderSprite(recipe)}
                 <div className="swk-item__meta">
                   <span className="swk-item__name">{recipe.name}</span>
-                  <span className="swk-item__sub swk-mono">{recipe.costSummary}</span>
+                  <span className="swk-item__sub">
+                    {recipe.parts.map((part, i) => i % 2
+                      ? <strong key={i} className="swk-v-lathe__missing">{part}</strong>
+                      : part)}
+                  </span>
                   {recipe.requiredAlerts && (
                     <span className="swk-item__sub" style={{ color: 'var(--swk-warning-border)' }}>
                       {recipe.requiredAlerts}
@@ -189,12 +221,12 @@ export function LatheView({ data, lang }: { data: LatheState; lang: SwkLang }) {
             ))
           )}
         </div>
-      </div>
+      </Section>
 
       {/* Right column: Actions, Fabricating, Queue, Materials */}
       <div className="swk-stack" style={{ minHeight: 0 }}>
         {(data.hasDynamicPacks || data.hasMiningPoints) && (
-          <div className="swk-panel">
+          <Section size="xsmall" className="swk-panel">
             <div className="swk-row swk-row--wrap swk-row--between">
               {data.hasDynamicPacks && (
                 <Button
@@ -222,10 +254,10 @@ export function LatheView({ data, lang }: { data: LatheState; lang: SwkLang }) {
                 </div>
               )}
             </div>
-          </div>
+          </Section>
         )}
 
-        <div className="swk-panel">
+        <Section size="xsmall" className="swk-panel">
           <div className="swk-row swk-row--between">
             <span className="swk-panel__title">{tr(lang, 'latheFabricating')}</span>
             {data.currentlyProducing ? (
@@ -253,9 +285,9 @@ export function LatheView({ data, lang }: { data: LatheState; lang: SwkLang }) {
           ) : (
             <span className="swk-item__sub">{tr(lang, 'latheIdle')}</span>
           )}
-        </div>
+        </Section>
 
-        <div className="swk-panel swk-grow" style={{ flex: 1 }}>
+        <Section size="xsmall" className="swk-panel swk-grow">
           <div className="swk-row swk-row--between">
             <div className="swk-row">
               <span className="swk-panel__title">{tr(lang, 'latheQueue')}</span>
@@ -275,12 +307,13 @@ export function LatheView({ data, lang }: { data: LatheState; lang: SwkLang }) {
             )}
           </div>
 
-          <div className="swk-list swk-panel--scroll swk-grow">
+          <div className="swk-v-list swk-panel--scroll swk-grow">
             {data.queue.length === 0 ? (
-              <div className="swk-empty">{tr(lang, 'latheQueueEmpty')}</div>
+              <Placeholder title={tr(lang, 'latheQueueEmpty')} />
             ) : (
               data.queue.map((q) => (
-                <div key={`${q.index}-${q.name}`} className="swk-item">
+                <div key={`${q.index}-${q.name}`} className="swk-item" title={q.name}>
+                  {renderSprite(q)}
                   <div className="swk-item__meta">
                     <span className="swk-item__name">
                       {q.index + 1}. {q.name}
@@ -318,50 +351,66 @@ export function LatheView({ data, lang }: { data: LatheState; lang: SwkLang }) {
               ))
             )}
           </div>
-        </div>
+        </Section>
 
-        <div className="swk-panel" style={{ maxHeight: 220 }}>
-          <div className="swk-row swk-row--between">
-            <span className="swk-panel__title">{tr(lang, 'latheMaterials')}</span>
-            {data.siloLinked && (
-              <Label size="small" variant="success" icon="hub">
-                {tr(lang, 'latheSiloLinked')}
-              </Label>
-            )}
-          </div>
-
-          <div className="swk-list swk-panel--scroll">
-            {data.materials.length === 0 ? (
-              <Alert variant="default">{tr(lang, 'latheNoMaterials')}</Alert>
-            ) : (
-              data.materials.map((mat) => (
-                <div key={mat.id} className="swk-item">
-                  <div className="swk-item__meta">
-                    <span className="swk-item__name">{mat.name}</span>
-                    <span className="swk-item__sub swk-mono">
-                      {mat.sheets.toFixed(1)} {mat.unit}
-                    </span>
-                  </div>
-                  {mat.canEject && (
-                    <ButtonGroup>
-                      {[1, 5, 10].map((sheets) => (
-                        <Button
-                          key={sheets}
-                          size="small"
-                          disabled={mat.maxEject < sheets}
-                          onClick={() => sendAction('ejectMaterial', { material: mat.id, sheets })}
-                        >
-                          -{sheets}
-                        </Button>
-                      ))}
-                    </ButtonGroup>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+        <MaterialPanel data={data} title={tr(lang, 'latheMaterials')} lang={lang} compact />
       </div>
     </div>
+  );
+}
+
+export function MaterialPanel({ data, title, lang, compact }: {
+  data: Pick<LatheState, 'materials' | 'siloLinked'>;
+  title: string;
+  lang: SwkLang;
+  compact?: boolean;
+}) {
+  const sprites = useSprites();
+  return (
+    <Section size="xsmall" className={compact ? 'swk-panel swk-v-materials' : 'swk-panel'}>
+      <div className="swk-row swk-row--between">
+        <span className="swk-panel__title">{title}</span>
+        {data.siloLinked && (
+          <Label size="small" variant="success" icon="hub">
+            {tr(lang, 'latheSiloLinked')}
+          </Label>
+        )}
+      </div>
+
+      <div className="swk-v-list swk-panel--scroll">
+        {data.materials.length === 0 ? (
+          <Alert variant="default">{tr(lang, 'latheNoMaterials')}</Alert>
+        ) : (
+          data.materials.map((mat) => (
+            <div key={mat.id} className="swk-item" title={mat.name}>
+              {mat.spriteKey && sprites.entities[mat.spriteKey] && (
+                <img className="swk-sprite-img" src={entitySpriteUrl(mat.spriteKey, sprites.entities[mat.spriteKey])} width={32} height={32} alt="" />
+              )}
+              <div className="swk-item__meta">
+                <span className="swk-item__name">{mat.name}</span>
+                <span className="swk-item__sub swk-mono">
+                  {mat.amountText}
+                </span>
+              </div>
+              {mat.canEject && (
+                <ButtonGroup>
+                  {[1, 5, 10].map((sheets) => (
+                    <Button
+                      key={sheets}
+                      title={`${mat.name}: ${sheets} ${mat.unit}`}
+                      size="small"
+                      disabled={mat.maxEject < sheets}
+                      onClick={() => sendAction('ejectMaterial', { material: mat.id, sheets })}
+                    >
+                      -{sheets}
+                    </Button>
+                  ))}
+                </ButtonGroup>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+    </Section>
   );
 }

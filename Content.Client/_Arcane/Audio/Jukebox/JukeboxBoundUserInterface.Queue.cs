@@ -23,9 +23,11 @@ public sealed partial class JukeboxBoundUserInterface
         switch (message)
         {
             case JukeboxQueueMoveRejectedMessage:
+                _swk?.Rejected();
                 _menu?.ShowQueueMoveRejected();
                 break;
             case JukeboxVolumeRejectedMessage volume:
+                _swk?.SetVolume(volume.Volume);
                 _menu?.SetVolumeSlider(volume.Volume);
                 break;
         }
@@ -35,6 +37,10 @@ public sealed partial class JukeboxBoundUserInterface
     {
         base.UpdateState(state);
         if (state is JukeboxQueueState queue)
+        {
+            _queue = queue;
+            _swk?.SetQueue(queue);
             _menu?.SetQueue(queue);
+        }
     }
 }

@@ -1,12 +1,14 @@
 using Content.Arcane.Client.Recruitment.UI;
 using Content.Arcane.Shared.Recruitment;
 using Content.Arcane.Shared.Recruitment.Events;
+using Content.Client._Arcane.SwkWebUI;
 
 namespace Content.Arcane.Client.Recruitment;
 
 public sealed class RecruitmentConfirmationSystem : EntitySystem
 {
     private RecruitmentConfirmationWindow? _window;
+    private SwkRecruitmentConfirmationWindow? _swk;
     private EntityUid? _scanner;
 
     public override void Initialize()
@@ -31,13 +33,38 @@ public sealed class RecruitmentConfirmationSystem : EntitySystem
         CloseWindow();
 
         _scanner = scanner.Value;
-        _window = new RecruitmentConfirmationWindow();
-        _window.UpdateState(new RecruitmentConfirmationBuiState
+        var state = new RecruitmentConfirmationBuiState
         {
             OrganizationName = ev.OrganizationName,
             ImplantName = ev.ImplantName,
-        });
+        };
 
+        if (!SwkWebUiSupport.IsSwkEnabled())
+        {
+            OpenLegacy(state);
+            return;
+        }
+
+        var window = new SwkRecruitmentConfirmationWindow();
+        _swk = window;
+        window.OnResponse += SendResponse;
+        window.OnClose += OnWindowClosed;
+        window.OnFallbackToLegacy += () =>
+        {
+            if (_swk != window)
+                return;
+
+            CloseSwk();
+            OpenLegacy(state);
+        };
+        window.OpenCentered();
+        window.UpdateState(state);
+    }
+
+    private void OpenLegacy(RecruitmentConfirmationBuiState state)
+    {
+        _window = new RecruitmentConfirmationWindow();
+        _window.UpdateState(state);
         _window.OnAcceptPressed += OnAcceptPressed;
         _window.OnDeclinePressed += OnDeclinePressed;
         _window.OnClose += OnWindowClosed;
@@ -79,8 +106,21 @@ public sealed class RecruitmentConfirmationSystem : EntitySystem
         CloseWindow();
     }
 
+    private void CloseSwk()
+    {
+        if (_swk == null)
+            return;
+
+        _swk.OnResponse -= SendResponse;
+        _swk.OnClose -= OnWindowClosed;
+        _swk.Close();
+        _swk = null;
+    }
+
     private void CloseWindow()
     {
+        CloseSwk();
+        _scanner = null;
         if (_window == null)
             return;
 
@@ -89,6 +129,5 @@ public sealed class RecruitmentConfirmationSystem : EntitySystem
         _window.OnClose -= OnWindowClosed;
         _window.Dispose();
         _window = null;
-        _scanner = null;
     }
 }

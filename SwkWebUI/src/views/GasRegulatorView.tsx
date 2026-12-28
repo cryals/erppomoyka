@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, ButtonGroup, Input, Progress } from '@swk/components';
+import { Button, ButtonGroup, Input, Progress, Section } from '@swk/components';
 import { entitySpriteUrl, sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 import { useSprites } from '../App';
@@ -50,7 +50,7 @@ export function GasRegulatorView({ data, lang }: { data: GasRegulatorState; lang
   return (
     <div className="swk-stack" style={{ gap: 8 }}>
       {/* Live Pipe Telemetry Diagram (mirrors SS14 Outlet -> Regulator Sprite -> Inlet) */}
-      <div className="swk-panel swk-reg__diagram">
+      <Section size="xsmall" className="swk-panel swk-reg__diagram">
         <div className="swk-reg__end">
           <span className="swk-panel__title">{tr(lang, 'regOutlet')}</span>
           <span className="swk-mono swk-reg__val">{Math.round(data.outletPressure)} kPa</span>
@@ -86,10 +86,10 @@ export function GasRegulatorView({ data, lang }: { data: GasRegulatorState; lang
           <span className="swk-panel__title">{tr(lang, 'regInlet')}</span>
           <span className="swk-mono swk-reg__val">{Math.round(data.inletPressure)} kPa</span>
         </div>
-      </div>
+      </Section>
 
       {/* Threshold Controls */}
-      <div className="swk-panel" style={{ gap: 8 }}>
+      <Section size="xsmall" className="swk-panel">
         <span className="swk-panel__title">{tr(lang, 'regThresholdControl')}</span>
 
         <form
@@ -125,15 +125,15 @@ export function GasRegulatorView({ data, lang }: { data: GasRegulatorState; lang
           <Button size="small" onClick={() => nudge(1000)}>+1000</Button>
         </ButtonGroup>
 
-        <div className="swk-grid-2">
-          <Button size="small" fullWidth onClick={() => submitValue(0)}>
+        <ButtonGroup fullWidth>
+          <Button size="small" onClick={() => submitValue(0)}>
             0 kPa
           </Button>
-          <Button size="small" fullWidth onClick={() => submitValue(Math.round(data.inletPressure))}>
+          <Button size="small" onClick={() => submitValue(Math.round(data.inletPressure))}>
             {tr(lang, 'regSetCurrent')} ({Math.round(data.inletPressure)} kPa)
           </Button>
-        </div>
-      </div>
+        </ButtonGroup>
+      </Section>
     </div>
   );
 }

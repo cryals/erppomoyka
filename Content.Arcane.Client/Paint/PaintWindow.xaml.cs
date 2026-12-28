@@ -59,6 +59,7 @@ public sealed partial class PaintWindow : FancyWindow
         {
             ColorPicker.Color = value;
             UpdateSwatch();
+            UpdateWebTools();
         }
     }
 
@@ -105,23 +106,32 @@ public sealed partial class PaintWindow : FancyWindow
 
         UpdateSize();
         SetTool(null, false, Color.Black);
+        MountWebTools();
     }
 
     public void SetFinished(bool finished, string? title, string? artist)
     {
+        var changed = _finished != finished;
         _finished = finished;
         EditPanel.Visible = !finished;
         FinishedLabel.Visible = finished;
         Canvas.Interactive = HasTool && !finished;
 
         if (!finished)
+        {
+            if (changed)
+                UpdateWebTools();
             return;
+        }
 
         Canvas.EndStroke();
-        FinishedLabel.SetMessage(FormattedMessage.FromMarkupOrThrow(Loc.GetString("paint-window-finished",
+        var message = FormattedMessage.FromMarkupOrThrow(Loc.GetString("paint-window-finished",
             ("title", FormattedMessage.EscapeText(title ?? Loc.GetString("paint-untitled"))),
-            ("artist", FormattedMessage.EscapeText(artist ?? Loc.GetString("paint-unknown-artist"))))));
+            ("artist", FormattedMessage.EscapeText(artist ?? Loc.GetString("paint-unknown-artist")))));
+        FinishedLabel.SetMessage(message);
+        _signature = message.ToString();
         StatusLabel.Text = string.Empty;
+        UpdateWebTools();
     }
 
     private static Button CreateIconButton(string icon, string tooltip, ButtonGroup group)
@@ -170,6 +180,7 @@ public sealed partial class PaintWindow : FancyWindow
         {
             Canvas.EndStroke();
             StatusLabel.Text = _finished ? string.Empty : Loc.GetString("paint-window-no-tool");
+            UpdateWebTools();
             return;
         }
 
@@ -190,6 +201,7 @@ public sealed partial class PaintWindow : FancyWindow
         StatusLabel.Text = string.Empty;
         UpdateSize();
         UpdateSwatch();
+        UpdateWebTools();
     }
 
     private void SelectTool(PaintWindowTool tool)

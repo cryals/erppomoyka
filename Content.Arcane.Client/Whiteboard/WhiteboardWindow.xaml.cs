@@ -84,6 +84,7 @@ public sealed partial class WhiteboardWindow : FancyWindow
         }
 
         RefreshText();
+        MountWebTools();
     }
 
     private (Button, Label, string) AddTool(Tool tool, string edge, string key, string texture)
@@ -233,19 +234,21 @@ public sealed partial class WhiteboardWindow : FancyWindow
         foreach (var button in _swatches)
             button.Disabled = !_editable;
 
-        Picker.Visible = _editable && ColorTool.Pressed;
+        Picker.Visible = _webTools == null && _editable && ColorTool.Pressed;
         ModeText.Text = Loc.GetString(!_editable ? "whiteboard-window-view" : _tool switch
         {
             Tool.Eraser => "whiteboard-window-erase",
             Tool.Eyedropper => "whiteboard-window-sample",
             _ => "whiteboard-window-draw",
         });
+        UpdateWebTools();
     }
 
     internal void SetImageSize(Vector2i size)
     {
         Canvas.ImageSize = size;
         ResolutionText.Text = Loc.GetString("whiteboard-window-resolution", ("width", size.X), ("height", size.Y));
+        UpdateWebTools();
     }
 
     protected override void FrameUpdate(FrameEventArgs args)

@@ -12,6 +12,10 @@ using Robust.Client.GameObjects;
 using Robust.Client.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
 
 namespace Content.Client.Cargo.BUI
 {
@@ -51,6 +55,30 @@ namespace Content.Client.Cargo.BUI
         {
             base.Open();
 
+            // Arcane-Start
+            if (SwkWebUiSupport.IsSwkEnabled())
+            {
+                _swk = this.OpenSwk<SwkCargoWindow>(OpenLegacy);
+                _swk.Title = EntMan.GetComponent<MetaDataComponent>(Owner).EntityName;
+                _swk.Send += message => SendMessage(message);
+                _swk.Destination += dest => SendPredictedMessage(new CargoConsoleSetDestinationMessage(dest));
+                _swk.Approve += ApproveOrder;
+                _swk.Cancel += RemoveOrder;
+                if (_latest != null)
+                    UpdateState(_latest);
+                return;
+            }
+
+            OpenLegacy();
+        }
+
+        private SwkCargoWindow? _swk;
+        private CargoConsoleInterfaceState? _latest;
+
+        private void OpenLegacy()
+        {
+            _swk = null;
+            // Arcane-End
             var spriteSystem = EntMan.System<SpriteSystem>();
             var dependencies = IoCManager.Instance!;
             _menu = new CargoConsoleMenu(Owner, EntMan, dependencies.Resolve<IPrototypeManager>(), spriteSystem);
@@ -108,6 +136,10 @@ namespace Content.Client.Cargo.BUI
             _menu.OnSetDestination += dest => SendPredictedMessage(new CargoConsoleSetDestinationMessage(dest)); // Trauma
 
             _menu.OpenCentered();
+            // Arcane-Start
+            if (_latest != null)
+                UpdateState(_latest);
+            // Arcane-End
         }
 
         private void Populate(List<CargoOrderData> orders)
@@ -134,6 +166,16 @@ namespace Content.Client.Cargo.BUI
             BankBalance = _cargoSystem.GetBalanceFromAccount(station, orderConsole.Account);
 
             AccountName = cState.Name;
+            // Arcane-Start
+            _latest = cState;
+            if (_swk != null)
+            {
+                var player = IoCManager.Resolve<IPlayerManager>().LocalEntity;
+                var requester = EntMan.EntityExists(player) ? _identity.GetIdentityShortInfo(player.Value, Owner) : null;
+                _swk.ShowConsole(Owner, station, cState, requester ?? Loc.GetString("cargo-console-paper-approver-default"));
+                return;
+            }
+            // Arcane-End
 
             if (_menu == null)
                 return;

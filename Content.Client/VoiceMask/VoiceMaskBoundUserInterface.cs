@@ -6,6 +6,11 @@ using Content.Shared.VoiceMask;
 using Robust.Client.UserInterface;
 using Robust.Shared.Prototypes;
 
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
+
 namespace Content.Client.VoiceMask;
 
 public sealed partial class VoiceMaskBoundUserInterface : BoundUserInterface
@@ -15,6 +20,11 @@ public sealed partial class VoiceMaskBoundUserInterface : BoundUserInterface
     [ViewVariables]
     private VoiceMaskNameChangeWindow? _window;
 
+    // Arcane-Start
+    private SwkVoiceMaskWindow? _swk;
+    private VoiceMaskBuiState? _state;
+    // Arcane-End
+
     public VoiceMaskBoundUserInterface(EntityUid owner, Enum uiKey) : base(owner, uiKey)
     {
     }
@@ -23,7 +33,33 @@ public sealed partial class VoiceMaskBoundUserInterface : BoundUserInterface
     {
         base.Open();
 
-        _window = this.CreateWindow<VoiceMaskNameChangeWindow>();
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            _swk = this.OpenSwk<SwkVoiceMaskWindow>(() => OpenLegacy(true));
+            _swk.LoadOptions(_protomanager);
+            _swk.OnNameChange += OnNameSelected;
+            _swk.OnVerbChange += verb => SendMessage(new VoiceMaskChangeVerbMessage(verb));
+            _swk.OnJobIconChanged += id => SendMessage(new VoiceMaskChangeJobIconMessage(id));
+            _swk.OnToggle += OnToggle;
+            _swk.OnAccentToggle += OnAccentToggle;
+            if (_state != null)
+                _swk.SetState(_state);
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        _swk = null;
+        // Arcane-End
+        // Arcane-Edit-Start
+        _window = fallback
+            ? this.CreateFallbackWindow<VoiceMaskNameChangeWindow>()
+            : this.CreateWindow<VoiceMaskNameChangeWindow>();
+        // Arcane-Edit-End
         _window.ReloadVerbs(_protomanager);
         _window.AddVerbs();
 
@@ -37,6 +73,10 @@ public sealed partial class VoiceMaskBoundUserInterface : BoundUserInterface
         _window.OnVerbChange += verb => SendMessage(new VoiceMaskChangeVerbMessage(verb));
         _window.OnToggle += OnToggle;
         _window.OnAccentToggle += OnAccentToggle;
+        // Arcane-Start
+        if (_state != null)
+            UpdateState(_state);
+        // Arcane-End
     }
 
     private void OnNameSelected(string name)
@@ -56,6 +96,14 @@ public sealed partial class VoiceMaskBoundUserInterface : BoundUserInterface
 
     protected override void UpdateState(BoundUserInterfaceState state)
     {
+        // Arcane-Start
+        if (state is VoiceMaskBuiState current)
+        {
+            _state = current;
+            _swk?.SetState(current);
+        }
+        // Arcane-End
+
         if (state is not VoiceMaskBuiState cast || _window == null)
         {
             return;
@@ -70,5 +118,6 @@ public sealed partial class VoiceMaskBoundUserInterface : BoundUserInterface
         base.Dispose(disposing);
 
         _window?.Close();
+        _swk?.Close(); // Arcane
     }
 }

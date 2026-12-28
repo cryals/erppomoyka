@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, ButtonGroup, Input, Label, Progress, Range } from '@swk/components';
+import { Button, ButtonGroup, Input, Label, Progress, Range, Section, Text } from '@swk/components';
 import { entitySpriteUrl, sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 import { useSprites } from '../App';
@@ -107,7 +107,7 @@ export function GasCanisterView({ data, lang }: { data: GasCanisterState; lang: 
   return (
     <div className="swk-stack" style={{ height: '100%' }}>
       {/* Top Canister Telemetry & Valve */}
-      <div className="swk-panel">
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between" style={{ gap: 10 }}>
           <div className="swk-row" style={{ gap: 10, minWidth: 0 }}>
             <div className="swk-sprite-box" style={{ width: 52, height: 52 }}>
@@ -147,10 +147,10 @@ export function GasCanisterView({ data, lang }: { data: GasCanisterState; lang: 
             text={data.canisterPressureText}
           />
         </div>
-      </div>
+      </Section>
 
       {/* Release Regulator & Valve */}
-      <div className="swk-panel">
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between">
           <span className="swk-panel__title">{tr(lang, 'canRegulator')}</span>
           <ButtonGroup>
@@ -216,10 +216,10 @@ export function GasCanisterView({ data, lang }: { data: GasCanisterState; lang: 
             </Button>
           </ButtonGroup>
         </div>
-      </div>
+      </Section>
 
       {/* Holding Tank */}
-      <div className="swk-panel swk-grow" style={{ justifyContent: 'space-between' }}>
+      <Section size="xsmall" className="swk-panel swk-grow swk-v-spread">
         <div className="swk-row swk-row--between">
           <span className="swk-panel__title">{tr(lang, 'canHoldingTank')}</span>
           <Button
@@ -260,9 +260,9 @@ export function GasCanisterView({ data, lang }: { data: GasCanisterState; lang: 
             </div>
           </div>
         ) : (
-          <div className="swk-empty">{data.tankLabel}</div>
+          <Text as="div" variant="muted" align="center">{data.tankLabel}</Text>
         )}
-      </div>
+      </Section>
     </div>
   );
 }

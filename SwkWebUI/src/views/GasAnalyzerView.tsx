@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import {
   Alert,
   Label,
+  Text,
   Tab,
   Table,
   type TabItem,
   type TableColumn,
+  Section,
 } from '@swk/components';
 import { entitySpriteUrl, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
@@ -244,7 +246,7 @@ function GasMixSection({
 
       {/* Donut on the LEFT + Table on the RIGHT */}
       {mix.gases.length === 0 ? (
-        <div className="swk-empty">{tr(lang, 'gasVacuum')}</div>
+        <Text as="div" variant="muted" align="center">{tr(lang, 'gasVacuum')}</Text>
       ) : compact ? (
         <div className="swk-stack">
           <div style={{ display: 'flex', justifyContent: 'center' }}>
@@ -293,9 +295,9 @@ export function GasAnalyzerView({ data, lang }: { data: GasAnalyzerState; lang: 
 
   if (!hasDevice) {
     return data.environment ? (
-      <div className="swk-panel">
+      <Section size="xsmall" className="swk-panel">
         <GasMixSection mix={data.environment} lang={lang} />
-      </div>
+      </Section>
     ) : null;
   }
 
@@ -315,12 +317,7 @@ export function GasAnalyzerView({ data, lang }: { data: GasAnalyzerState; lang: 
             <span className="swk-gas-head__title">{data.deviceName}</span>
           </div>
         )}
-        <div
-          className="swk-split"
-          style={{
-            gridTemplateColumns: `repeat(${Math.min(data.deviceMixes.length, 3)}, minmax(0, 1fr))`,
-          }}
-        >
+        <div className="swk-v-gas-mixes">
           {data.deviceMixes.map((mix, idx) => (
             <GasMixSection
               key={`${mix.name}-${idx}`}

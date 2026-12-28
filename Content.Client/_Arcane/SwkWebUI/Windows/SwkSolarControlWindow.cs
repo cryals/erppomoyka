@@ -15,7 +15,7 @@ public sealed partial class SwkSolarControlWindow : SwkWindow
 
     public event Action<Angle, Angle>? OnAdjust;
 
-    public SwkSolarControlWindow() : base("solar_control", new Vector2(630, 395), new Vector2(570, 375))
+    public SwkSolarControlWindow() : base("solar_control", new Vector2(660, 450), new Vector2(620, 420))
     {
         IoCManager.InjectDependencies(this);
         Title = Loc.GetString("solar-control-window-title");
@@ -39,6 +39,9 @@ public sealed partial class SwkSolarControlWindow : SwkWindow
             .Prop("type", "state")
             .Prop("view", "solar_control")
             .Property("data").StartObject()
+                .Prop("confirmHint", Loc.GetString("solar-control-window-press-enter-to-confirm"))
+                .Prop("watts", Loc.GetString("solar-control-window-watts"))
+                .Prop("velocityUnit", Loc.GetString("solar-control-window-degrees-per-minute"))
                 .Prop("title", Title ?? string.Empty)
                 .Prop("seq", _stateSeq)
                 .Prop("outputPower", MathF.Floor(_lastState.OutputPower))

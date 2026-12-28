@@ -146,7 +146,7 @@ public sealed partial class FancyResearchConsoleMenu : FancyWindow
         foreach (var balance in state.PointBalances)
         {
             amountMsg.PushNewline();
-            var type = GetLocalizedPointType(balance.Type);
+            var type = GetLocalizedPointType(balance.Type, _loc);
             amountMsg.AddMarkupOrThrow($"[color=lightgreen]{type}[/color]: {balance.Amount}");
         }
         // Arcane-End
@@ -196,16 +196,16 @@ public sealed partial class FancyResearchConsoleMenu : FancyWindow
     }
 
     // Arcane-Start
-    private string GetLocalizedPointType(string type)
+    internal static string GetLocalizedPointType(string type, ILocalizationManager loc)
     {
         var key = $"research-point-type-{type.ToLowerInvariant()}";
-        return _loc.TryGetString(key, out var localized) ? localized : type;
+        return loc.TryGetString(key, out var localized) ? localized : type;
     }
 
-    private string GetLocalizedLogCategory(string category)
+    internal static string GetLocalizedLogCategory(string category, ILocalizationManager loc)
     {
         var key = NormalizeLogCategoryKey(category);
-        return _loc.TryGetString(key, out var localized) ? localized : category;
+        return loc.TryGetString(key, out var localized) ? localized : category;
     }
 
     private static string NormalizeLogCategoryKey(string category)
@@ -273,7 +273,7 @@ public sealed partial class FancyResearchConsoleMenu : FancyWindow
                 if (!logsMessage.IsEmpty)
                     logsMessage.PushNewline();
 
-                var category = GetLocalizedLogCategory(log.Category);
+                var category = GetLocalizedLogCategory(log.Category, _loc);
                 logsMessage.AddMarkupOrThrow($"[color=gray]{FormattedMessage.EscapeText(category)}[/color] ");
                 logsMessage.AddText(log.Message);
             }
@@ -283,18 +283,19 @@ public sealed partial class FancyResearchConsoleMenu : FancyWindow
         _journalWindow.SetLogsMessage(logsMessage);
     }
 
+    internal static string ExperimentStateText(ResearchExperimentState state) => state switch
+    {
+        ResearchExperimentState.Active => Loc.GetString("research-console-experiment-state-active"),
+        ResearchExperimentState.Available => Loc.GetString("research-console-experiment-state-available"),
+        ResearchExperimentState.Completed => Loc.GetString("research-console-experiment-state-completed"),
+        ResearchExperimentState.Skipped => Loc.GetString("research-console-experiment-state-skipped"),
+        _ => Loc.GetString("research-console-experiment-state-unavailable"),
+    };
+
     private Control BuildExperimentEntry(ResearchExperimentPrototype proto, ResearchConsoleExperimentData experiment)
     {
-        var stateText = experiment.State switch
-        {
-            ResearchExperimentState.Active => Loc.GetString("research-console-experiment-state-active"),
-            ResearchExperimentState.Available => Loc.GetString("research-console-experiment-state-available"),
-            ResearchExperimentState.Completed => Loc.GetString("research-console-experiment-state-completed"),
-            ResearchExperimentState.Skipped => Loc.GetString("research-console-experiment-state-skipped"),
-            _ => Loc.GetString("research-console-experiment-state-unavailable"),
-        };
-
-        var rewardText = GetExperimentRewardSummary(proto);
+        var stateText = ExperimentStateText(experiment.State);
+        var rewardText = GetExperimentRewardSummary(proto, _prototype, _loc);
 
         var stateLabel = new RichTextLabel
         {
@@ -353,17 +354,18 @@ public sealed partial class FancyResearchConsoleMenu : FancyWindow
         };
     }
 
-    private string GetExperimentRewardSummary(ResearchExperimentPrototype experiment)
+    internal static string GetExperimentRewardSummary(ResearchExperimentPrototype experiment,
+        IPrototypeManager prototypes, ILocalizationManager loc)
     {
         var parts = new List<string>();
         var reward = experiment.Reward;
 
         if (reward.ResearchPoints != 0)
-            parts.Add(Loc.GetString("research-console-experiment-reward-points", ("type", GetLocalizedPointType("general")), ("amount", reward.ResearchPoints)));
+            parts.Add(Loc.GetString("research-console-experiment-reward-points", ("type", GetLocalizedPointType("general", loc)), ("amount", reward.ResearchPoints)));
 
         foreach (var pointReward in reward.PointRewards)
         {
-            var pointType = GetLocalizedPointType(pointReward.Type);
+            var pointType = GetLocalizedPointType(pointReward.Type, loc);
             parts.Add(Loc.GetString("research-console-experiment-reward-points", ("type", pointType), ("amount", pointReward.Amount)));
         }
 
@@ -374,7 +376,7 @@ public sealed partial class FancyResearchConsoleMenu : FancyWindow
             parts.Add(Loc.GetString("research-console-experiment-reward-percent-discount", ("percent", MathF.Round(reward.PercentageDiscount * 100f, 1))));
 
         var discountedTechnologies = new List<string>();
-        foreach (var technology in _prototype.EnumeratePrototypes<TechnologyPrototype>())
+        foreach (var technology in prototypes.EnumeratePrototypes<TechnologyPrototype>())
         {
             if (!technology.DiscountExperimentCosts.TryGetValue(experiment.ID, out var discount) || discount <= 0)
                 continue;
@@ -397,7 +399,7 @@ public sealed partial class FancyResearchConsoleMenu : FancyWindow
             parts.Add(Loc.GetString("research-console-experiment-reward-reveal-technologies", ("count", reward.RevealTechnologies.Count)));
 
         var technologiesUnlockedByCompletion = new List<string>();
-        foreach (var technology in _prototype.EnumeratePrototypes<TechnologyPrototype>())
+        foreach (var technology in prototypes.EnumeratePrototypes<TechnologyPrototype>())
         {
             if (!technology.RequiredExperiments.Contains(experiment.ID))
                 continue;

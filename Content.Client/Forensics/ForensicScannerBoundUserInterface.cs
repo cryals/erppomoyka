@@ -2,6 +2,10 @@ using Content.Shared.Forensics;
 using Content.Shared.Forensics.Components;
 using JetBrains.Annotations;
 using Robust.Client.UserInterface;
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
 
 namespace Content.Client.Forensics;
 
@@ -13,7 +17,26 @@ public sealed partial class ForensicScannerBoundUserInterface(EntityUid owner, E
     protected override void Open()
     {
         base.Open();
-        _window = this.CreateWindow<ForensicScannerMenu>();
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            _web = this.OpenSwk<SwkForensicScannerWindow>(() => OpenLegacy(true));
+            _web.Print += Print;
+            _web.Clear += Clear;
+            Update();
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private SwkForensicScannerWindow? _web;
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        _web = null;
+        // Arcane-End
+        _window = fallback ? this.CreateFallbackWindow<ForensicScannerMenu>() : this.CreateWindow<ForensicScannerMenu>(); // Arcane-Edit: CreateWindow > fallback-aware creation
         _window.Print.OnPressed += _ => Print();
         _window.Clear.OnPressed += _ => Clear();
 
@@ -34,12 +57,13 @@ public sealed partial class ForensicScannerBoundUserInterface(EntityUid owner, E
     {
         base.Update();
 
-        if (_window == null)
+        if (_window == null && _web == null) // Arcane-Edit: native > both modes
             return;
 
         if (!EntMan.TryGetComponent(Owner, out ForensicScannerComponent? scanner))
             return;
 
-        _window.Update(scanner);
+        _web?.Refresh(scanner); // Arcane
+        _window?.Update(scanner); // Arcane-Edit: Update > null-safe Update
     }
 }

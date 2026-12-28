@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, ButtonGroup, Input, Label, Range } from '@swk/components';
+import { Button, ButtonGroup, Input, Label, Range, Section } from '@swk/components';
 import { sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 
@@ -64,7 +64,7 @@ export function GasFilterView({ data, lang }: { data: GasFilterState; lang: SwkL
 
   return (
     <div className="swk-stack" style={{ gap: 8, height: '100%' }}>
-      <div className="swk-panel" style={{ gap: 8 }}>
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between">
           <div className="swk-row" style={{ gap: 8 }}>
             <span className="swk-panel__title">{tr(lang, 'atmosTransferRate')}</span>
@@ -125,9 +125,9 @@ export function GasFilterView({ data, lang }: { data: GasFilterState; lang: SwkL
             </Button>
           </ButtonGroup>
         </div>
-      </div>
+      </Section>
 
-      <div className="swk-panel swk-grow" style={{ gap: 8 }}>
+      <Section size="xsmall" className="swk-panel swk-grow">
         <div className="swk-row swk-row--between">
           <span className="swk-panel__title">{tr(lang, 'atmosFilteredGas')}</span>
           <Button
@@ -144,20 +144,23 @@ export function GasFilterView({ data, lang }: { data: GasFilterState; lang: SwkL
           {data.gases.map((gas) => {
             const selected = optGasId === gas.id;
             return (
-              <button
+              <Button
                 key={gas.id}
-                type="button"
-                className={`swk-gf__chip ${selected ? 'is-selected' : ''}`}
+                size="small"
+                selected={selected}
+                title={gas.name}
                 onClick={() => selectGas(gas.id)}
               >
-                <span className="swk-gf__swatch" style={{ backgroundColor: gas.color }} />
-                <span className="swk-gf__name">{gas.name}</span>
-                {gas.abbr && <span className="swk-gf__abbr swk-mono">{gas.abbr}</span>}
-              </button>
+                <span className="swk-row">
+                  <span className="swk-gf__swatch" style={{ backgroundColor: gas.color }} />
+                  <span className="swk-gf__name">{gas.name}</span>
+                  {gas.abbr && <span className="swk-gf__abbr swk-mono">{gas.abbr}</span>}
+                </span>
+              </Button>
             );
           })}
         </div>
-      </div>
+      </Section>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, ButtonGroup, Label, Progress, Range } from '@swk/components';
+import { Alert, Button, ButtonGroup, Label, Progress, Range, Section } from '@swk/components';
 import { entitySpriteUrl, sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 import { useSprites } from '../App';
@@ -65,7 +65,7 @@ export function PortableGeneratorView({ data, lang }: { data: PortableGeneratorS
       )}
 
       {/* Header: Sprite + Status + Start/Stop */}
-      <div className="swk-panel">
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between" style={{ gap: 10 }}>
           <div className="swk-row" style={{ gap: 10, minWidth: 0 }}>
             <div className="swk-sprite-box" style={{ width: 52, height: 52 }}>
@@ -111,7 +111,6 @@ export function PortableGeneratorView({ data, lang }: { data: PortableGeneratorS
               <Button
                 size="small"
                 variant="primary"
-                className="swk-btn--positive-fill"
                 icon="play_arrow"
                 onClick={() => sendAction('start')}
               >
@@ -120,10 +119,10 @@ export function PortableGeneratorView({ data, lang }: { data: PortableGeneratorS
             )
           )}
         </div>
-      </div>
+      </Section>
 
       {/* Target Power Output */}
-      <div className="swk-panel" style={{ gap: 8 }}>
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between">
           <span className="swk-panel__title">{tr(lang, 'genTargetPower')}</span>
           <span className="swk-mono">
@@ -158,11 +157,11 @@ export function PortableGeneratorView({ data, lang }: { data: PortableGeneratorS
             MAX
           </Button>
         </ButtonGroup>
-      </div>
+      </Section>
 
       {/* Fuel + Output Voltage */}
       <div className="swk-grid-2">
-        <div className="swk-panel" style={{ gap: 6 }}>
+        <Section size="xsmall" className="swk-panel">
           <div className="swk-row swk-row--between">
             <span className="swk-panel__title">{tr(lang, 'genFuel')}</span>
             <span className="swk-mono">
@@ -184,9 +183,9 @@ export function PortableGeneratorView({ data, lang }: { data: PortableGeneratorS
           >
             {tr(lang, 'chemEjectBeaker')}
           </Button>
-        </div>
+        </Section>
 
-        <div className="swk-panel" style={{ gap: 6, justifyContent: 'space-between' }}>
+        <Section size="xsmall" className="swk-panel swk-v-spread">
           <span className="swk-panel__title">{tr(lang, 'genOutputVoltage')}</span>
           {data.canSwitchVoltage ? (
             <>
@@ -204,7 +203,7 @@ export function PortableGeneratorView({ data, lang }: { data: PortableGeneratorS
           ) : (
             <span className="swk-item__sub">{data.networkStatsText}</span>
           )}
-        </div>
+        </Section>
       </div>
     </div>
   );

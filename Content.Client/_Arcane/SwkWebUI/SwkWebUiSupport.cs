@@ -17,6 +17,24 @@ public static class SwkWebUiSupport
     public static readonly ResPath EntryHtmlPath = new("/SwkWebUI/index.html");
 
     /// <summary>
+    /// Opens a WebUI window and transfers close handling to its legacy replacement if CEF fails.
+    /// </summary>
+    public static T OpenSwk<T>(this BoundUserInterface owner, Action fallback) where T : SwkWindow, new()
+    {
+        var window = owner.CreateWindow<T>();
+        window.OnFallbackToLegacy += () =>
+        {
+            if (!window.IsOpen)
+                return;
+
+            window.OnClose -= owner.Close;
+            window.Close();
+            fallback();
+        };
+        return window;
+    }
+
+    /// <summary>
     /// Opens a legacy fallback window for a BoundUserInterface that already registered a SWK window,
     /// avoiding a duplicate UserInterfaceSystem.RegisterControl assertion.
     /// </summary>

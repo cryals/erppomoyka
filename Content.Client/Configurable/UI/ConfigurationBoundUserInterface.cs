@@ -3,6 +3,11 @@ using System.Text.RegularExpressions;
 using Content.Shared.Configurable;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+// Arcane-Start
+using System.Linq;
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
 using static Content.Shared.Configurable.ConfigurationComponent;
 
 namespace Content.Client.Configurable.UI
@@ -16,17 +21,57 @@ namespace Content.Client.Configurable.UI
         {
         }
 
+        // Arcane-Start
+        private SwkSettingsWindow? _swk;
+        private Regex? _validation;
+        // Arcane-End
+
         protected override void Open()
         {
             base.Open();
-            _menu = this.CreateWindow<ConfigurationMenu>();
+            // Arcane-Start
+            if (SwkWebUiSupport.IsSwkEnabled())
+            {
+                _swk = this.OpenSwk<SwkSettingsWindow>(() => OpenLegacy(true));
+                _swk.Validate = value => _validation?.IsMatch(value) != false;
+                _swk.Submitted += values =>
+                {
+                    SendConfiguration(values);
+                    _swk?.Close();
+                };
+                if (EntMan.TryGetComponent<ConfigurationComponent>(Owner, out var current))
+                    Refresh((Owner, current));
+                return;
+            }
+
+            OpenLegacy();
+        }
+
+        private void OpenLegacy(bool fallback = false)
+        {
+            // Arcane-End
+            _menu = fallback ? this.CreateFallbackWindow<ConfigurationMenu>() : this.CreateWindow<ConfigurationMenu>(); // Arcane-Edit: CreateWindow > fallback-aware creation
             _menu.OnConfiguration += SendConfiguration;
+            // Arcane-Start
+            _swk = null;
+            _menu.Validation = _validation;
+            // Arcane-End
             if (EntMan.TryGetComponent(Owner, out ConfigurationComponent? component))
                 Refresh((Owner, component));
         }
 
         public void Refresh(Entity<ConfigurationComponent> entity)
         {
+            // Arcane-Start
+            if (_swk != null)
+            {
+                _validation ??= entity.Comp.Validation;
+                _swk.Configure(Loc.GetString("configuration-menu-device-title"),
+                    entity.Comp.Config.Select(pair => new SwkSettingsWindow.Field(pair.Key, pair.Key, pair.Value ?? "")).ToArray(),
+                    Loc.GetString("configuration-menu-confirm"));
+                return;
+            }
+            // Arcane-End
             if (_menu == null)
                 return;
 
@@ -73,13 +118,17 @@ namespace Content.Client.Configurable.UI
         protected override void ReceiveMessage(BoundUserInterfaceMessage message)
         {
             base.ReceiveMessage(message);
+            // Arcane-Start
+            if (message is ValidationUpdateMessage update)
+                _validation = new Regex(update.ValidationString, RegexOptions.Compiled);
+            // Arcane-End
 
             if (_menu == null)
                 return;
 
-            if (message is ValidationUpdateMessage msg)
+            if (message is ValidationUpdateMessage) // Arcane-Edit: remove unused binding > type check
             {
-                _menu.Validation = new Regex(msg.ValidationString, RegexOptions.Compiled);
+                _menu.Validation = _validation; // Arcane-Edit: new Regex > shared validation
             }
         }
 

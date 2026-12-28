@@ -89,24 +89,24 @@ public sealed partial class SwkSkeletonOverlay : Control
             ? Color.FromHex("#f2f4f8")
             : isCyan
                 ? Color.FromHex("#131619")
-                : Color.FromHex("#13151d");
+                : Color.FromHex("#1e1e22");
 
         var surface = isLight
             ? Color.FromHex("#e3e7f0")
             : isCyan
                 ? Color.FromHex("#1a1e23")
-                : Color.FromHex("#1a1d27");
+                : Color.FromHex("#25252a");
 
         var pulse = 0.5f + 0.5f * MathF.Sin(_shimmerPhase);
         var shimmer = isLight
             ? Color.InterpolateBetween(Color.FromHex("#d5dbe8"), Color.FromHex("#eceff6"), pulse)
             : isCyan
                 ? Color.InterpolateBetween(Color.FromHex("#222830"), Color.FromHex("#2c3540"), pulse)
-                : Color.InterpolateBetween(Color.FromHex("#222634"), Color.FromHex("#2e3447"), pulse);
+                : Color.InterpolateBetween(Color.FromHex("#30313c"), Color.FromHex("#464966"), pulse);
 
         var border = isLight
             ? Color.FromHex("#c6cddc")
-            : Color.FromHex("#2a3144");
+            : Color.FromHex(isCyan ? "#2a3144" : "#46485a");
 
         handle.DrawRect(size, canvas.WithAlpha(_alpha));
 

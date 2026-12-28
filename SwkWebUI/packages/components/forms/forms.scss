@@ -1,0 +1,847 @@
+@use '../../design-system/scss/sbox-compat' as sbox;
+
+// Visually hidden accessible input for custom SS14 Checkbox & Radio
+.swk-sr-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.swk-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+
+  &--horizontal {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 14px;
+
+    .swk-form-label {
+      width: 130px;
+      padding-top: 7px;
+      flex-shrink: 0;
+    }
+  }
+}
+
+.swk-form-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--swk-text-secondary);
+}
+
+.swk-form-control-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.swk-form-msg {
+  font-size: 11.5px;
+  color: var(--swk-text-muted);
+  transition: color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+
+  &--error {
+    color: var(--swk-danger-border);
+    animation: swk-m3-fade-in var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+  }
+}
+
+// Text Input (SS14 LineEdit + TGUI Input)
+.swk-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--swk-default-border);
+  border-radius: var(--swk-control-radius, 2px);
+  background-color: var(--swk-bg-inset);
+  color: var(--swk-text-primary);
+  transition:
+    border-color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve),
+    background-color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve),
+    box-shadow var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+
+  &:hover:not(.is-disabled):not(:focus-within) {
+    border-color: var(--swk-default-border-hover);
+  }
+
+  &:focus-within {
+    @include sbox.swk-focus-ring;
+
+    .swk-input__icon {
+      color: var(--swk-focus-border);
+      transform: scale(1.06);
+    }
+  }
+
+  &--small {
+    height: 26px;
+    padding: 0 8px;
+  }
+
+  &--large {
+    height: 38px;
+    padding: 0 12px;
+  }
+
+  &--success {
+    border-color: var(--swk-positive-border);
+  }
+
+  &--danger {
+    border-color: var(--swk-danger-border);
+  }
+
+  &.is-disabled {
+    opacity: 0.6;
+    background-color: var(--swk-disabled-bg);
+  }
+}
+
+.swk-input__icon {
+  color: var(--swk-text-muted);
+  transition:
+    transform var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+}
+
+.swk-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--swk-text-primary);
+  font-size: 13px;
+  outline: none;
+
+  &::placeholder {
+    color: var(--swk-text-muted);
+  }
+}
+
+.swk-textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--swk-default-border);
+  border-radius: var(--swk-control-radius, 2px);
+  background-color: var(--swk-bg-inset);
+  color: var(--swk-text-primary);
+  font-size: 13px;
+  line-height: 1.45;
+  resize: vertical;
+  transition:
+    border-color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve),
+    box-shadow var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+
+  &:hover:not(:disabled):not(:focus) {
+    border-color: var(--swk-default-border-hover);
+  }
+
+  &:focus {
+    @include sbox.swk-focus-ring;
+  }
+
+  &--success {
+    border-color: var(--swk-positive-border);
+  }
+
+  &--danger {
+    border-color: var(--swk-danger-border);
+  }
+}
+
+// Custom SS14 OptionButton / Select (M3E enter/exit presence + smooth rotating arrow + staggered options)
+.swk-select {
+  position: relative;
+  display: inline-flex;
+  width: 100%;
+
+  &--small .swk-select__trigger {
+    height: 26px;
+    font-size: 12px;
+  }
+
+  &--large .swk-select__trigger {
+    height: 38px;
+    font-size: 14px;
+  }
+
+  &.is-disabled {
+    opacity: 0.55;
+  }
+}
+
+.swk-select__trigger {
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid var(--swk-default-border);
+  border-radius: var(--swk-control-radius, 2px);
+  background-color: var(--swk-default-bg);
+  color: var(--swk-text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    border-radius var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    background-color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve),
+    border-color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve),
+    box-shadow var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+
+  &:active:not(:disabled) {
+    border-radius: var(--swk-motion-morph-radius-press, 6px);
+    transform: scale(0.98);
+  }
+
+  &:hover:not(:disabled) {
+    background-color: var(--swk-default-hover);
+    border-color: var(--swk-default-border-hover);
+  }
+
+  &:focus-visible {
+    @include sbox.swk-focus-ring;
+  }
+
+  .swk-select.is-open & {
+    border-color: var(--swk-focus-border);
+    box-shadow: 0 0 0 2px var(--swk-focus-halo);
+  }
+}
+
+.swk-select__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.swk-select__arrow {
+  color: var(--swk-text-secondary);
+  flex-shrink: 0;
+  transition:
+    transform var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+
+  .swk-select.is-open & {
+    color: var(--swk-focus-border);
+    transform: rotate(180deg);
+  }
+}
+
+.swk-select__menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 50;
+  padding: 4px;
+  border: 1px solid var(--swk-border-strong);
+  border-radius: var(--swk-control-radius, 2px);
+  background-color: var(--swk-bg-elevated);
+  box-shadow: var(--swk-shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transform-origin: top center;
+  animation:
+    swk-m3-surface-in-down var(--swk-motion-spatial-default-duration) var(--swk-motion-spatial-default-curve) both,
+    swk-m3-fade-in var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve) both;
+
+  &.swk-is-exiting {
+    pointer-events: none;
+    animation:
+      swk-m3-surface-out-down var(--swk-motion-exit-fast-duration) var(--swk-motion-exit-curve) forwards,
+      swk-m3-fade-out var(--swk-motion-exit-fast-duration) var(--swk-motion-exit-curve) forwards;
+  }
+}
+
+.swk-select__option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--swk-text-secondary);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  @include sbox.swk-m3-stagger-item;
+  transition:
+    transform var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    border-radius var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    background-color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve),
+    color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+
+  .swk-select__menu.swk-is-exiting & {
+    animation: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background-color: var(--swk-bg-subtle);
+      color: var(--swk-text-primary);
+      transform: translateX(var(--swk-motion-icon-nudge, 2px));
+    }
+  }
+
+  &:active {
+    border-radius: var(--swk-motion-morph-radius-press, 6px);
+    transform: scale(0.975);
+  }
+
+  &.is-selected {
+    background-color: var(--swk-primary-tint);
+    color: var(--swk-text-primary);
+    font-weight: 600;
+  }
+}
+
+.swk-select__check {
+  color: var(--swk-highlight-border);
+  animation: swk-m3-pop-in var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve) both;
+}
+
+// Authentic SS14 Checkbox (Bidirectional M3E spring mark + expressive corner morph)
+.swk-check {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--swk-text-primary);
+  cursor: pointer;
+  user-select: none;
+
+  &.is-disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.swk-check__box {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--swk-default-border);
+  border-radius: 2px;
+  background-color: var(--swk-bg-inset);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition:
+    transform var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    border-radius var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    background-color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve),
+    border-color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve),
+    box-shadow var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+
+  .swk-check:active:not(.is-disabled) & {
+    border-radius: var(--swk-motion-morph-radius-press, 6px);
+    transform: scale(0.84);
+  }
+
+  .swk-check:hover:not(.is-disabled) & {
+    border-color: var(--swk-default-border-hover);
+  }
+
+  .swk-check.is-checked & {
+    background-color: var(--swk-primary);
+    border-color: var(--swk-primary-border);
+    border-radius: min(var(--swk-motion-morph-radius-selected, 5px), 4px);
+  }
+
+  .swk-check:focus-within & {
+    @include sbox.swk-focus-ring;
+  }
+}
+
+.swk-check__mark {
+  color: var(--swk-highlight-border);
+  opacity: 0;
+  transform: scale(0.25) rotate(-14deg);
+  transition:
+    transform var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    opacity var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+
+  .swk-check.is-checked & {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+// Custom SS14 Geometric Radio (Bidirectional M3E spring pip)
+.swk-radio {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--swk-text-primary);
+  cursor: pointer;
+  user-select: none;
+
+  &.is-disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.swk-radio__box {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--swk-default-border);
+  border-radius: var(--swk-radius-full);
+  background-color: var(--swk-bg-inset);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition:
+    transform var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    background-color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve),
+    border-color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve),
+    box-shadow var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+
+  .swk-radio:active:not(.is-disabled) & {
+    transform: scale(0.84);
+  }
+
+  .swk-radio:hover:not(.is-disabled) & {
+    border-color: var(--swk-default-border-hover);
+  }
+
+  .swk-radio.is-checked & {
+    background-color: var(--swk-primary);
+    border-color: var(--swk-primary-border);
+  }
+
+  .swk-radio:focus-within & {
+    @include sbox.swk-focus-ring;
+  }
+}
+
+.swk-radio__pip {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--swk-radius-full);
+  background-color: var(--swk-highlight-border);
+  opacity: 0;
+  transform: scale(0.2);
+  transition:
+    transform var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    opacity var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+
+  .swk-radio.is-checked & {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+// =========================================================================
+// Authentic SS14 × TGUI Slider (1:1 live drag; M3E spatial spring on click/keys)
+// =========================================================================
+.swk-slider-input {
+  --_sl-fill: var(--swk-positive);
+  --_sl-border: var(--swk-default-border);
+  --_sl-cut: var(--swk-surface-cut-sm, 5px);
+  --_sl-cut-in: max(0px, calc(var(--_sl-cut) - 0.6px));
+
+  position: relative;
+  z-index: 0;
+  width: 100%;
+  height: 26px;
+  user-select: none;
+  touch-action: none;
+  cursor: ew-resize;
+  outline: none;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    background-color: var(--_sl-border);
+    clip-path: polygon(
+      0 0,
+      calc(100% - var(--_sl-cut)) 0,
+      100% var(--_sl-cut),
+      100% 100%,
+      var(--_sl-cut) 100%,
+      0 calc(100% - var(--_sl-cut))
+    );
+    transition: background-color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    background-color: var(--swk-bg-inset);
+    clip-path: polygon(
+      0 0,
+      calc(100% - var(--_sl-cut-in)) 0,
+      100% var(--_sl-cut-in),
+      100% 100%,
+      var(--_sl-cut-in) 100%,
+      0 calc(100% - var(--_sl-cut-in))
+    );
+  }
+
+  [data-swk-shape='tgui'] & {
+    --_sl-cut: 0px;
+
+    &::before {
+      clip-path: none;
+      border-radius: var(--swk-control-radius, 2px);
+    }
+
+    &::after {
+      clip-path: none;
+      border-radius: 1px;
+    }
+  }
+
+  &--positive { --_sl-fill: var(--swk-positive); }
+  &--primary { --_sl-fill: var(--swk-primary); }
+  &--warning { --_sl-fill: var(--swk-warning); }
+  &--danger { --_sl-fill: var(--swk-danger); }
+
+  &:hover:not(.is-disabled) {
+    --_sl-border: var(--swk-default-border-hover);
+  }
+
+  &:focus-visible,
+  &.is-dragging {
+    --_sl-border: var(--swk-focus-border);
+    filter: drop-shadow(0 0 3px var(--swk-focus-halo));
+  }
+
+  &.is-disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.swk-slider-input__inner {
+  position: absolute;
+  inset: 1px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--_sl-cut-in)) 0,
+    100% var(--_sl-cut-in),
+    100% 100%,
+    var(--_sl-cut-in) 100%,
+    0 calc(100% - var(--_sl-cut-in))
+  );
+
+  [data-swk-shape='tgui'] & {
+    clip-path: none;
+    border-radius: 1px;
+  }
+}
+
+.swk-slider-input__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background-color: var(--_sl-fill);
+  pointer-events: none;
+  transition:
+    width var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    background-color var(--swk-motion-effects-default-duration) var(--swk-motion-effects-default-curve);
+
+  .swk-slider-input.is-dragging & {
+    transition-duration: 0ms, var(--swk-motion-effects-default-duration);
+  }
+}
+
+.swk-slider-input__value {
+  position: relative;
+  z-index: 2;
+  font-family: var(--swk-font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--swk-text-primary);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+}
+
+.swk-slider-input__grabber {
+  --_gr-cut: 4px;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  z-index: 3;
+  pointer-events: none;
+  transition:
+    left var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    transform var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve);
+
+  .swk-slider-input.is-dragging & {
+    transition-duration: 0ms, var(--swk-motion-spatial-fast-duration);
+    transform: scaleY(1.16) scaleX(1.1);
+  }
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-color: var(--swk-default-border-hover);
+    clip-path: polygon(
+      0 0,
+      calc(100% - var(--_gr-cut)) 0,
+      100% var(--_gr-cut),
+      100% 100%,
+      var(--_gr-cut) 100%,
+      0 calc(100% - var(--_gr-cut))
+    );
+    transition: background-color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    background-color: var(--swk-bg-elevated);
+    clip-path: polygon(
+      0 0,
+      calc(100% - 3.4px) 0,
+      100% 3.4px,
+      100% 100%,
+      3.4px 100%,
+      0 calc(100% - 3.4px)
+    );
+  }
+
+  .swk-slider-input:hover:not(.is-disabled) &::before,
+  .swk-slider-input.is-dragging &::before,
+  .swk-slider-input:focus-visible &::before {
+    background-color: var(--swk-focus-border);
+  }
+
+  [data-swk-shape='tgui'] & {
+    width: 10px;
+
+    &::before {
+      clip-path: none;
+      border-radius: 2px;
+    }
+
+    &::after {
+      clip-path: none;
+      border-radius: 1px;
+    }
+  }
+}
+
+// Search (M3E focus & presence-animated clear button)
+.swk-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--swk-default-border);
+  border-radius: var(--swk-control-radius, 2px);
+  background-color: var(--swk-bg-inset);
+  width: 100%;
+  max-width: 360px;
+
+  &.swk-grow {
+    max-width: none;
+  }
+  transition:
+    border-color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve),
+    box-shadow var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+
+  &:hover:not(:focus-within) {
+    border-color: var(--swk-default-border-hover);
+  }
+
+  &:focus-within {
+    @include sbox.swk-focus-ring;
+
+    .swk-search__icon {
+      color: var(--swk-focus-border);
+      transform: scale(1.08);
+    }
+  }
+
+  &--large {
+    height: 38px;
+    max-width: 480px;
+
+    .swk-search__input {
+      font-size: 14px;
+    }
+  }
+
+  &--navbar {
+    background-color: transparent;
+    border-color: transparent;
+    border-bottom-color: var(--swk-border-default);
+    border-radius: 0;
+  }
+}
+
+.swk-search__icon {
+  color: var(--swk-text-muted);
+  transition:
+    transform var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+}
+
+.swk-search__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--swk-text-primary);
+  font-size: 13px;
+  outline: none;
+
+  &::placeholder {
+    color: var(--swk-text-muted);
+  }
+}
+
+.swk-search__clear {
+  border: 0;
+  padding: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--swk-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  animation:
+    swk-m3-pop-in var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve) both,
+    swk-m3-fade-in var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve) both;
+  transition:
+    transform var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve),
+    background-color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+
+  &.swk-is-exiting {
+    pointer-events: none;
+    animation:
+      swk-m3-surface-out-scale var(--swk-motion-exit-fast-duration) var(--swk-motion-exit-curve) forwards,
+      swk-m3-fade-out var(--swk-motion-exit-fast-duration) var(--swk-motion-exit-curve) forwards;
+  }
+
+  &:hover {
+    color: var(--swk-text-primary);
+    background-color: var(--swk-ghost-hover);
+  }
+
+  &:active {
+    transform: scale(var(--swk-motion-press-scale-sm, 0.90));
+  }
+}
+
+// Upload
+.swk-upload {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 22px 18px;
+  border: 1px dashed var(--swk-border-strong);
+  border-radius: var(--swk-control-radius, 2px);
+  background-color: var(--swk-bg-surface);
+  text-align: center;
+  transition:
+    transform var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    border-color var(--swk-motion-effects-default-duration) var(--swk-motion-effects-default-curve),
+    background-color var(--swk-motion-effects-default-duration) var(--swk-motion-effects-default-curve);
+
+  &.is-dragging {
+    border-color: var(--swk-focus-border);
+    background-color: var(--swk-primary-tint);
+    transform: scale(1.015);
+
+    .swk-upload__icon {
+      color: var(--swk-focus-border);
+      transform: translateY(-4px) scale(1.14);
+    }
+  }
+}
+
+.swk-upload__icon {
+  color: var(--swk-text-muted);
+  transition:
+    transform var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+}
+
+.swk-upload__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--swk-text-primary);
+}
+
+.swk-upload__hint {
+  font-family: var(--swk-font-mono);
+  font-size: 11px;
+  color: var(--swk-text-muted);
+}
+
+.swk-upload__list {
+  margin: 6px 0 0;
+  padding: 8px 0 0;
+  list-style: none;
+  width: 100%;
+  max-width: 380px;
+  border-top: 1px solid var(--swk-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--swk-text-secondary);
+    @include sbox.swk-m3-stagger-item;
+
+    code {
+      font-family: var(--swk-font-mono);
+      font-size: 11px;
+      color: var(--swk-text-muted);
+    }
+  }
+}

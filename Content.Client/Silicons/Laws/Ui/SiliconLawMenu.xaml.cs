@@ -50,7 +50,7 @@ public sealed partial class SiliconLawMenu : FancyWindow
         LawChatChannelOption.OnItemSelected += OnLawChatChannelSelected;
         LawSelectAllButton.OnPressed += _ => OnMassSelectPressed(true);
         LawSelectNoneButton.OnPressed += _ => OnMassSelectPressed(false);
-        LawAnnounceButton.OnPressed += OnLawAnnounceButtonPressed;
+        LawAnnounceButton.OnPressed += _ => AnnounceLaws(); // Arcane-Edit: event-specific handler > shared handler
     }
 
     protected override void FrameUpdate(FrameEventArgs args)
@@ -61,6 +61,8 @@ public sealed partial class SiliconLawMenu : FancyWindow
         LawAnnounceButton.Disabled = curTime < _nextAllowedAnnouncePress;
         // Don't want to change the channel while currently announcing laws
         LawChatChannelOption.Disabled = curTime < _nextAllowedAnnouncePress;
+
+        SyncWebCooldown(); // Arcane
 
         // Announce laws
         // Skip if no queued laws or delay still active
@@ -101,6 +103,10 @@ public sealed partial class SiliconLawMenu : FancyWindow
         LawDisplayContainer.Children.Clear();
         Version.Text = Loc.GetString("laws-window-footer-right", ("version", state.Version));
 
+        // Arcane-Start
+        _selectableRadioChannels.Clear();
+        _selectedLaws.Clear();
+        // Arcane-End
         LawChatChannelOption.Clear();
         foreach (var chatChannel in SelectableChatChannels)
         {
@@ -119,6 +125,7 @@ public sealed partial class SiliconLawMenu : FancyWindow
             }
         }
 
+        _selectedChatChannelIdx = Math.Clamp(_selectedChatChannelIdx, 0, LawChatChannelOption.ItemCount - 1); // Arcane
         LawChatChannelOption.Select(_selectedChatChannelIdx);
 
         foreach (var law in state.Laws)
@@ -140,6 +147,7 @@ public sealed partial class SiliconLawMenu : FancyWindow
 
             LawDisplayContainer.AddChild(control);
         }
+        RefreshWebLaws(); // Arcane
     }
 
     private void OnMassSelectPressed(bool isPositive)
@@ -168,7 +176,7 @@ public sealed partial class SiliconLawMenu : FancyWindow
         LawChatChannelOption.Select(_selectedChatChannelIdx);
     }
 
-    private void OnLawAnnounceButtonPressed(BaseButton.ButtonEventArgs obj)
+    private void AnnounceLaws() // Arcane-Edit: OnLawAnnounceButtonPressed > AnnounceLaws
     {
         // If you have no laws selected, or you can't talk, you can't state your laws...
         var cannotSpeak = !_entityManager.TryGetComponent<SpeechComponent>(_owner, out _)

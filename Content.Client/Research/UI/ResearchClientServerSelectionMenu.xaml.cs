@@ -36,7 +36,7 @@ namespace Content.Client.Research.UI
         }
 
         // Arcane-Start
-        private static string FormatServerName(string name)
+        internal static string FormatServerName(string name)
         {
             const string prefix = "RND-Server";
             if (!name.StartsWith(prefix, StringComparison.Ordinal))

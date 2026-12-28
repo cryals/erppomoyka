@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, ButtonGroup, Input, Label, Range } from '@swk/components';
+import { Button, ButtonGroup, Input, Label, Range, Section } from '@swk/components';
 import { sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 
@@ -49,7 +49,7 @@ export function GasPumpView({ data, lang }: { data: GasPumpState; lang: SwkLang 
 
   return (
     <div className="swk-stack" style={{ gap: 8 }}>
-      <div className="swk-panel">
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between">
           <div className="swk-row" style={{ gap: 8 }}>
             <span className="swk-panel__title">{tr(lang, 'atmosPower')}</span>
@@ -71,9 +71,9 @@ export function GasPumpView({ data, lang }: { data: GasPumpState; lang: SwkLang 
             {optOn ? tr(lang, 'batOn') : tr(lang, 'batOff')}
           </Button>
         </div>
-      </div>
+      </Section>
 
-      <div className="swk-panel" style={{ gap: 8 }}>
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between">
           <span className="swk-panel__title">
             {isPressure ? tr(lang, 'atmosOutputPressure') : tr(lang, 'atmosTransferRate')}
@@ -127,7 +127,7 @@ export function GasPumpView({ data, lang }: { data: GasPumpState; lang: SwkLang 
             </Button>
           </ButtonGroup>
         </div>
-      </div>
+      </Section>
     </div>
   );
 }

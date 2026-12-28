@@ -1,4 +1,8 @@
 using Robust.Client.UserInterface;
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
 
 namespace Content.Client.Xenoarchaeology.Ui;
 
@@ -15,7 +19,20 @@ public sealed class NodeScannerBoundUserInterface(EntityUid owner, Enum uiKey) :
     {
         base.Open();
 
-        _scannerDisplay = this.CreateWindow<NodeScannerDisplay>();
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            this.OpenSwk<SwkNodeScannerWindow>(() => OpenLegacy(true)).SetOwner(Owner);
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        // Arcane-End
+        _scannerDisplay = fallback ? this.CreateFallbackWindow<NodeScannerDisplay>() : this.CreateWindow<NodeScannerDisplay>(); // Arcane-Edit: CreateWindow > fallback-aware creation
         _scannerDisplay.SetOwner(Owner);
     }
 

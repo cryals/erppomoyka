@@ -8,6 +8,9 @@ public sealed partial class NewsWriterBoundUserInterface
     {
         base.ReceiveMessage(message);
         if (message is NewsDiscussionUpdateMessage discussion)
+        {
+            _swk?.UpdateDiscussion(discussion);
             _menu?.UpdateDiscussion(discussion);
+        }
     }
 }

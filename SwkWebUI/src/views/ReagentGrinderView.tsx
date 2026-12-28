@@ -1,4 +1,4 @@
-import { Badge, Button, ButtonGroup, Progress } from '@swk/components';
+import { Badge, Button, ButtonGroup, Progress, Section, Text } from '@swk/components';
 import { entitySpriteUrl, sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 import { useSprites } from '../App';
@@ -44,8 +44,9 @@ export function ReagentGrinderView({ data, lang }: { data: ReagentGrinderState; 
       <div className="swk-grinder__body">
         {/* Column 1: Auto Mode, Manual Mode, Beaker Preview */}
         <div className="swk-stack" style={{ minHeight: 0 }}>
-          <div className="swk-panel" style={{ padding: 8 }}>
+          <Section size="xsmall" className="swk-panel">
             <span className="swk-panel__title">{tr(lang, 'grinderAuto')}</span>
+            {!data.powered && <Badge>{tr(lang, 'statusOff')}</Badge>}
             <Button
               size="small"
               fullWidth
@@ -55,9 +56,9 @@ export function ReagentGrinderView({ data, lang }: { data: ReagentGrinderState; 
             >
               {data.autoModeLabel}
             </Button>
-          </div>
+          </Section>
 
-          <div className="swk-panel" style={{ padding: 8 }}>
+          <Section size="xsmall" className="swk-panel">
             <span className="swk-panel__title">{tr(lang, 'grinderManual')}</span>
             <ButtonGroup orientation="vertical" fullWidth>
               <Button
@@ -65,7 +66,6 @@ export function ReagentGrinderView({ data, lang }: { data: ReagentGrinderState; 
                 fullWidth
                 variant={data.program === 'grind' ? 'primary' : 'default'}
                 selected={data.program === 'grind'}
-                className={data.active && data.program === 'grind' ? 'swk-btn--positive-fill' : undefined}
                 disabled={!data.canGrind}
                 onClick={() => sendAction('grind')}
               >
@@ -76,16 +76,15 @@ export function ReagentGrinderView({ data, lang }: { data: ReagentGrinderState; 
                 fullWidth
                 variant={data.program === 'juice' ? 'primary' : 'default'}
                 selected={data.program === 'juice'}
-                className={data.active && data.program === 'juice' ? 'swk-btn--positive-fill' : undefined}
                 disabled={!data.canJuice}
                 onClick={() => sendAction('juice')}
               >
                 {tr(lang, 'grinderJuice')}
               </Button>
             </ButtonGroup>
-          </div>
+          </Section>
 
-          <div className="swk-panel swk-grow" style={{ padding: 8, justifyContent: 'space-between' }}>
+          <Section size="xsmall" className="swk-panel swk-grow swk-v-spread">
             <span className="swk-panel__title">{tr(lang, 'grinderBeaker')}</span>
             {data.hasBeaker ? (
               <div className="swk-stack" style={{ alignItems: 'center', gap: 6 }}>
@@ -115,24 +114,22 @@ export function ReagentGrinderView({ data, lang }: { data: ReagentGrinderState; 
                 )}
               </div>
             ) : (
-              <div className="swk-empty" style={{ padding: 10 }}>
-                {tr(lang, 'grinderNoBeaker')}
-              </div>
+              <Text as="div" variant="muted" align="center">{tr(lang, 'grinderNoBeaker')}</Text>
             )}
-          </div>
+          </Section>
         </div>
 
-        {/* Column 2: 3x3 Chamber Slot Grid with real SS14 sprites */}
+        {/* Column 2: Chamber Slot Grid with real SS14 sprites */}
         <div className="swk-stack" style={{ minHeight: 0 }}>
           <div className="swk-micro__header">{tr(lang, 'grinderChamber')}</div>
-          <div className="swk-panel swk-grow swk-panel--scroll" style={{ padding: 8 }}>
+          <Section size="xsmall" className="swk-panel swk-grow swk-panel--scroll">
             <div className="swk-grinder__grid">
               {data.chamberItems.map((item) => {
                 const ver = item.spriteKey ? sprites.entities[item.spriteKey] : undefined;
                 return (
-                  <button
+                  <Button
                     key={item.netEntity}
-                    type="button"
+                    size="small"
                     className="swk-micro__slot"
                     disabled={data.active}
                     title={item.name}
@@ -149,14 +146,14 @@ export function ReagentGrinderView({ data, lang }: { data: ReagentGrinderState; 
                     ) : (
                       <span style={{ fontSize: 10 }}>{item.name}</span>
                     )}
-                  </button>
+                  </Button>
                 );
               })}
               {Array.from({ length: emptyCount }).map((_, idx) => (
                 <div key={`empty-${idx}`} className="swk-micro__slot swk-micro__slot--empty" />
               ))}
             </div>
-          </div>
+          </Section>
           <Button
             size="small"
             variant="danger"
@@ -178,13 +175,13 @@ export function ReagentGrinderView({ data, lang }: { data: ReagentGrinderState; 
               </Badge>
             )}
           </div>
-          <div className="swk-panel swk-grow swk-panel--scroll" style={{ padding: 8 }}>
+          <Section size="xsmall" className="swk-panel swk-grow swk-panel--scroll">
             {!data.hasBeaker ? (
-              <div className="swk-empty swk-grow">{tr(lang, 'grinderNoBeaker')}</div>
+              <Text as="div" variant="muted" align="center" className="swk-grow">{tr(lang, 'grinderNoBeaker')}</Text>
             ) : data.beakerReagents.length === 0 ? (
-              <div className="swk-empty swk-grow">{tr(lang, 'grinderBeakerEmpty')}</div>
+              <Text as="div" variant="muted" align="center" className="swk-grow">{tr(lang, 'grinderBeakerEmpty')}</Text>
             ) : (
-              <div className="swk-list">
+              <div className="swk-v-list">
                 {data.beakerReagents.map((r, idx) => (
                   <div key={`${r.name}-${idx}`} className="swk-item">
                     <div className="swk-row" style={{ minWidth: 0 }}>
@@ -196,7 +193,7 @@ export function ReagentGrinderView({ data, lang }: { data: ReagentGrinderState; 
                 ))}
               </div>
             )}
-          </div>
+          </Section>
           <Button
             size="small"
             variant="danger"

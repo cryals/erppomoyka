@@ -4,6 +4,10 @@ using Content.Client.Lathe.UI;
 using Content.Client.UserInterface.Controls;
 using Content.Goobstation.Shared.ListViewSelector;
 using JetBrains.Annotations;
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
 
 // ReSharper disable InconsistentNaming
 
@@ -14,7 +18,11 @@ public sealed partial class ListViewSelectorBUI(EntityUid owner, Enum uiKey) : B
 {
     [Dependency] private IPrototypeManager _proto = default!;
 
-    private FancyWindow _window = new();
+    // Arcane-Edit-Start
+    private FancyWindow? _window;
+    private SwkChoiceWindow? _swk;
+    private ListViewSelectorState? _latest;
+    // Arcane-Edit-End
     private BoxContainer? _itemsContainer;
     private Dictionary<string, object> _metaData = new();
 
@@ -22,9 +30,33 @@ public sealed partial class ListViewSelectorBUI(EntityUid owner, Enum uiKey) : B
     {
         base.Open();
 
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            _swk = this.OpenSwk<SwkChoiceWindow>(OpenLegacy);
+            _swk.Title = "List selector";
+            _swk.OnChoice += value =>
+            {
+                if (_latest == null || !int.TryParse(value, out var index) || index < 0 || index >= _latest.Items.Count)
+                    return;
+                SendPredictedMessage(new ListViewItemSelectedMessage(_latest.Items[index], index, _metaData));
+                Close();
+            };
+            Refresh();
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private void OpenLegacy()
+    {
+        _swk = null;
+        // Arcane-End
         _window = FormWindow();
         _window.OnClose += Close;
         _window.OpenCentered();
+        Refresh(); // Arcane
     }
 
     protected override void UpdateState(BoundUserInterfaceState state)
@@ -33,8 +65,31 @@ public sealed partial class ListViewSelectorBUI(EntityUid owner, Enum uiKey) : B
         if (state is not ListViewSelectorState listViewSelectorState)
             return;
 
-        PopulateWindow(listViewSelectorState.Items);
+        _latest = listViewSelectorState; // Arcane-Edit: immediate population > cache selector state
         _metaData = listViewSelectorState.MetaData;
+        // Arcane-Start
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        if (_latest == null)
+            return;
+        if (_swk == null)
+        {
+            PopulateWindow(_latest.Items);
+            return;
+        }
+
+        var entries = new List<SwkChoiceWindow.Entry>();
+        foreach (var item in _latest.Items)
+        {
+            _proto.TryIndex(item.Id, out var proto);
+            entries.Add(new SwkChoiceWindow.Entry(entries.Count.ToString(),
+                proto?.Name ?? item.Name, proto?.Description ?? item.Description));
+        }
+        _swk.SetEntries(entries);
+        // Arcane-End
     }
 
     protected override void Dispose(bool disposing)
@@ -42,7 +97,7 @@ public sealed partial class ListViewSelectorBUI(EntityUid owner, Enum uiKey) : B
         base.Dispose(disposing);
 
         if (disposing)
-            _window.Close();
+            _window?.Close(); // Arcane-Edit: Close > null-safe Close
     }
 
     private FancyWindow FormWindow()

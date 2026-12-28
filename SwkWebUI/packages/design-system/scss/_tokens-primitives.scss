@@ -1,0 +1,366 @@
+// SPACE-WEB-KIT — Layer A: Primitive Design Tokens
+// S&box Razor Panels compatible: standard CSS custom properties, native cubic-bezier curves,
+// no box-shadow: inset, no CSS-wide keywords in transitions.
+
+// Progressive CSS Typed OM registration: enables silky M3E spatial interpolation of 45deg SS14
+// chamfer polygon cuts in modern browsers; ignored gracefully in engines without @property.
+@property --_btn-cut {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 7px;
+}
+
+@property --_sf-cut {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 6px;
+}
+
+:root {
+  /* Neutral Slate Scale */
+  --swk-neutral-950: #0c0e13;
+  --swk-neutral-900: #12151d;
+  --swk-neutral-850: #171b24;
+  --swk-neutral-800: #1e232f;
+  --swk-neutral-750: #252b39;
+  --swk-neutral-700: #2f3647;
+  --swk-neutral-600: #40495d;
+  --swk-neutral-500: #5c667d;
+  --swk-neutral-400: #838da4;
+  --swk-neutral-300: #aeb6c8;
+  --swk-neutral-200: #d5dae5;
+  --swk-neutral-100: #eceff4;
+  --swk-neutral-50: #f6f7fa;
+  --swk-neutral-0: #ffffff;
+
+  /* Charcoal Terminal Scale (TGUI heritage) */
+  --swk-charcoal-950: #111214;
+  --swk-charcoal-900: #17181b;
+  --swk-charcoal-850: #1d1f23;
+  --swk-charcoal-800: #24272c;
+  --swk-charcoal-750: #2c3036;
+  --swk-charcoal-700: #363b42;
+  --swk-charcoal-600: #4a5059;
+  --swk-charcoal-500: #69717c;
+  --swk-charcoal-400: #9199a4;
+  --swk-charcoal-300: #bcc2cb;
+  --swk-charcoal-200: #dde1e6;
+  --swk-charcoal-100: #f0f2f4;
+
+  /* Brand & Semantic Primitives */
+  --swk-navy-800: #2c2f44;
+  --swk-navy-700: #3a3d58;
+  --swk-navy-600: #464966;
+  --swk-navy-500: #55597d;
+  --swk-navy-400: #696e99;
+  --swk-navy-300: #8a90bc;
+
+  --swk-steel-800: #223b52;
+  --swk-steel-700: #2e4f6e;
+  --swk-steel-600: #3b658c;
+  --swk-steel-500: #4778a6;
+  --swk-steel-400: #5b91c4;
+  --swk-steel-300: #84b3df;
+
+  --swk-blue-800: #1a3c6e;
+  --swk-blue-700: #1f4f94;
+  --swk-blue-600: #2563c4;
+  --swk-blue-500: #3378e6;
+  --swk-blue-400: #5594f5;
+  --swk-blue-300: #8eb9fb;
+
+  --swk-green-800: #1e4727;
+  --swk-green-700: #2b6337;
+  --swk-green-600: #367a44;
+  --swk-green-500: #459655;
+  --swk-green-400: #5fb56f;
+
+  --swk-amber-800: #5e4314;
+  --swk-amber-700: #876120;
+  --swk-amber-600: #b07f2b;
+  --swk-amber-500: #cfa042;
+  --swk-amber-400: #e3ba64;
+
+  --swk-red-800: #5c171a;
+  --swk-red-700: #851e22;
+  --swk-red-600: #ad282c;
+  --swk-red-500: #cc373c;
+  --swk-red-400: #e35c60;
+
+  --swk-gold-700: #7c6540;
+  --swk-gold-600: #a88b5e;
+  --swk-gold-500: #bfa273;
+  --swk-gold-400: #d6be96;
+
+  --swk-cyan-700: #294857;
+  --swk-cyan-600: #386073;
+  --swk-cyan-500: #477991;
+  --swk-cyan-400: #66a3bf;
+
+  /* Typography */
+  --swk-font-sans: 'Noto Sans Display', 'Inter', 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --swk-font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', monospace;
+
+  --swk-text-xs: 11px;
+  --swk-text-sm: 12px;
+  --swk-text-md: 13px;
+  --swk-text-base: 14px;
+  --swk-text-lg: 15px;
+  --swk-text-xl: 18px;
+  --swk-text-2xl: 22px;
+  --swk-text-3xl: 28px;
+
+  --swk-weight-regular: 400;
+  --swk-weight-medium: 500;
+  --swk-weight-semibold: 600;
+  --swk-weight-bold: 700;
+
+  --swk-leading-tight: 1.2;
+  --swk-leading-snug: 1.35;
+  --swk-leading-normal: 1.5;
+
+  /* Spacing Scale (2px / 4px grid) */
+  --swk-space-0: 0px;
+  --swk-space-1: 2px;
+  --swk-space-2: 4px;
+  --swk-space-3: 6px;
+  --swk-space-4: 8px;
+  --swk-space-5: 10px;
+  --swk-space-6: 12px;
+  --swk-space-7: 14px;
+  --swk-space-8: 16px;
+  --swk-space-10: 20px;
+  --swk-space-12: 24px;
+  --swk-space-16: 32px;
+  --swk-space-20: 40px;
+
+  /* Radii & Chamfers */
+  --swk-radius-none: 0px;
+  --swk-radius-xs: 2px;
+  --swk-radius-sm: 4px;
+  --swk-radius-md: 6px;
+  --swk-radius-lg: 8px;
+  --swk-radius-full: 9999px;
+
+  --swk-chamfer-sm: 5px;
+  --swk-chamfer-md: 7px;
+  --swk-chamfer-lg: 9px;
+
+  /* Control Dimensions */
+  --swk-control-h-sm: 26px;
+  --swk-control-h-md: 34px;
+  --swk-control-h-lg: 42px;
+
+  /* Shadows — OUTER ONLY (S&box does not support box-shadow: inset) */
+  --swk-shadow-none: none;
+  --swk-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --swk-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.36);
+
+  /* =========================================================================
+     Motion Physics System — Material Design 3 Expressive (Default)
+     Official Web & S&box spring-to-curve conversions:
+     https://m3.material.io/styles/motion/overview/specs
+     - Spatial springs (damping 0.6 / 0.8): movement, scale, size, rotation, morph (overshoot!)
+     - Effects springs (damping 1.0): color, opacity, border, shadow (ZERO overshoot!)
+     - Exit transitions: faster, critically damped (ZERO overshoot on dismissal!)
+     ========================================================================= */
+  --swk-motion-spatial-fast-curve: cubic-bezier(0.42, 1.67, 0.21, 0.90);
+  --swk-motion-spatial-fast-duration: 350ms;
+
+  --swk-motion-spatial-default-curve: cubic-bezier(0.38, 1.21, 0.22, 1.00);
+  --swk-motion-spatial-default-duration: 500ms;
+
+  --swk-motion-spatial-slow-curve: cubic-bezier(0.39, 1.29, 0.35, 0.98);
+  --swk-motion-spatial-slow-duration: 650ms;
+
+  --swk-motion-effects-fast-curve: cubic-bezier(0.31, 0.94, 0.34, 1.00);
+  --swk-motion-effects-fast-duration: 150ms;
+
+  --swk-motion-effects-default-curve: cubic-bezier(0.34, 0.80, 0.34, 1.00);
+  --swk-motion-effects-default-duration: 200ms;
+
+  --swk-motion-effects-slow-curve: cubic-bezier(0.34, 0.88, 0.34, 1.00);
+  --swk-motion-effects-slow-duration: 300ms;
+
+  /* Asymmetric Exit Timing (snappy, critically damped, zero bounce on close) */
+  --swk-motion-exit-curve: cubic-bezier(0.31, 0.94, 0.34, 1.00);
+  --swk-motion-exit-fast-duration: 130ms;
+  --swk-motion-exit-default-duration: 180ms;
+  --swk-motion-exit-slow-duration: 240ms;
+
+  /* M3E Choreography & Expressive Morph Parameters (shared across all 81 components) */
+  --swk-motion-stagger-step: 26ms;
+  --swk-motion-travel-xs: 4px;
+  --swk-motion-travel-sm: 8px;
+  --swk-motion-travel-md: 14px;
+  --swk-motion-travel-lg: 32px;
+  --swk-motion-press-scale: 0.945;
+  --swk-motion-press-scale-sm: 0.90;
+  --swk-motion-enter-scale: 0.92;
+  --swk-motion-exit-scale: 0.96;
+  --swk-motion-hover-lift: -1px;
+  --swk-motion-card-lift: -3px;
+  --swk-motion-icon-nudge: 2px;
+  --swk-motion-morph-radius-press: 7px;
+  --swk-motion-morph-radius-selected: 5px;
+  --swk-motion-morph-cut-press: 3px;
+  --swk-motion-morph-cut-selected: 9px;
+  --swk-motion-group-grow: 1.12;
+  --swk-motion-group-neighbor-shift: 1px;
+
+  /* Legacy aliases mapped directly onto M3 Expressive tokens */
+  --swk-duration-instant: var(--swk-motion-effects-fast-duration);
+  --swk-duration-fast: var(--swk-motion-effects-fast-duration);
+  --swk-duration-normal: var(--swk-motion-effects-default-duration);
+  --swk-duration-slow: var(--swk-motion-effects-slow-duration);
+  --swk-ease-standard: var(--swk-motion-effects-fast-curve);
+  --swk-ease-spatial: var(--swk-motion-spatial-fast-curve);
+}
+
+/* M3 Standard Motion Scheme (subtle overshoot ζ = 0.9, compact choreography) */
+[data-swk-motion='standard'] {
+  --swk-motion-spatial-fast-curve: cubic-bezier(0.27, 1.06, 0.18, 1.00);
+  --swk-motion-spatial-fast-duration: 350ms;
+
+  --swk-motion-spatial-default-curve: cubic-bezier(0.27, 1.06, 0.18, 1.00);
+  --swk-motion-spatial-default-duration: 500ms;
+
+  --swk-motion-spatial-slow-curve: cubic-bezier(0.27, 1.06, 0.18, 1.00);
+  --swk-motion-spatial-slow-duration: 750ms;
+
+  --swk-motion-stagger-step: 16ms;
+  --swk-motion-travel-xs: 3px;
+  --swk-motion-travel-sm: 6px;
+  --swk-motion-travel-md: 10px;
+  --swk-motion-travel-lg: 22px;
+  --swk-motion-press-scale: 0.97;
+  --swk-motion-press-scale-sm: 0.94;
+  --swk-motion-enter-scale: 0.96;
+  --swk-motion-exit-scale: 0.97;
+  --swk-motion-hover-lift: 0px;
+  --swk-motion-card-lift: -2px;
+  --swk-motion-icon-nudge: 1px;
+  --swk-motion-morph-radius-press: 4px;
+  --swk-motion-morph-radius-selected: 3px;
+  --swk-motion-morph-cut-press: 5px;
+  --swk-motion-morph-cut-selected: 8px;
+  --swk-motion-group-grow: 1.04;
+  --swk-motion-group-neighbor-shift: 0px;
+}
+
+/* Reduced Motion Profile: zero spatial movement, overshoot, scale, morph, or cascade;
+   retains short gentle opacity & color fades for clear state comprehension. */
+[data-swk-motion='reduced'] {
+  --swk-motion-spatial-fast-curve: cubic-bezier(0.31, 0.94, 0.34, 1.00);
+  --swk-motion-spatial-fast-duration: 140ms;
+
+  --swk-motion-spatial-default-curve: cubic-bezier(0.34, 0.80, 0.34, 1.00);
+  --swk-motion-spatial-default-duration: 160ms;
+
+  --swk-motion-spatial-slow-curve: cubic-bezier(0.34, 0.88, 0.34, 1.00);
+  --swk-motion-spatial-slow-duration: 200ms;
+
+  --swk-motion-effects-fast-duration: 120ms;
+  --swk-motion-effects-default-duration: 150ms;
+  --swk-motion-effects-slow-duration: 180ms;
+
+  --swk-motion-exit-fast-duration: 100ms;
+  --swk-motion-exit-default-duration: 120ms;
+  --swk-motion-exit-slow-duration: 140ms;
+
+  --swk-motion-stagger-step: 0ms;
+  --swk-motion-travel-xs: 0px;
+  --swk-motion-travel-sm: 0px;
+  --swk-motion-travel-md: 0px;
+  --swk-motion-travel-lg: 0px;
+  --swk-motion-press-scale: 1;
+  --swk-motion-press-scale-sm: 1;
+  --swk-motion-enter-scale: 1;
+  --swk-motion-exit-scale: 1;
+  --swk-motion-hover-lift: 0px;
+  --swk-motion-card-lift: 0px;
+  --swk-motion-icon-nudge: 0px;
+  --swk-motion-morph-radius-press: var(--swk-control-radius, 2px);
+  --swk-motion-morph-radius-selected: var(--swk-control-radius, 2px);
+  --swk-motion-morph-cut-press: var(--swk-surface-cut-md, 7px);
+  --swk-motion-morph-cut-selected: var(--swk-surface-cut-md, 7px);
+  --swk-motion-group-grow: 1;
+  --swk-motion-group-neighbor-shift: 0px;
+}
+
+/* Off Profile: instant state transitions (0ms) and immediate unmount */
+[data-swk-motion='off'] {
+  --swk-motion-spatial-fast-curve: linear;
+  --swk-motion-spatial-fast-duration: 0ms;
+  --swk-motion-spatial-default-curve: linear;
+  --swk-motion-spatial-default-duration: 0ms;
+  --swk-motion-spatial-slow-curve: linear;
+  --swk-motion-spatial-slow-duration: 0ms;
+
+  --swk-motion-effects-fast-curve: linear;
+  --swk-motion-effects-fast-duration: 0ms;
+  --swk-motion-effects-default-curve: linear;
+  --swk-motion-effects-default-duration: 0ms;
+  --swk-motion-effects-slow-curve: linear;
+  --swk-motion-effects-slow-duration: 0ms;
+
+  --swk-motion-exit-curve: linear;
+  --swk-motion-exit-fast-duration: 0ms;
+  --swk-motion-exit-default-duration: 0ms;
+  --swk-motion-exit-slow-duration: 0ms;
+
+  --swk-motion-stagger-step: 0ms;
+  --swk-motion-travel-xs: 0px;
+  --swk-motion-travel-sm: 0px;
+  --swk-motion-travel-md: 0px;
+  --swk-motion-travel-lg: 0px;
+  --swk-motion-press-scale: 1;
+  --swk-motion-press-scale-sm: 1;
+  --swk-motion-enter-scale: 1;
+  --swk-motion-exit-scale: 1;
+  --swk-motion-hover-lift: 0px;
+  --swk-motion-card-lift: 0px;
+  --swk-motion-icon-nudge: 0px;
+  --swk-motion-morph-radius-press: var(--swk-control-radius, 2px);
+  --swk-motion-morph-radius-selected: var(--swk-control-radius, 2px);
+  --swk-motion-morph-cut-press: var(--swk-surface-cut-md, 7px);
+  --swk-motion-morph-cut-selected: var(--swk-surface-cut-md, 7px);
+  --swk-motion-group-grow: 1;
+  --swk-motion-group-neighbor-shift: 0px;
+}
+
+/* OS Accessibility Fallback when no explicit data-swk-motion profile is pinned */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-swk-motion='expressive']):not([data-swk-motion='standard']):not([data-swk-motion='off']) {
+    --swk-motion-spatial-fast-curve: cubic-bezier(0.31, 0.94, 0.34, 1.00);
+    --swk-motion-spatial-fast-duration: 140ms;
+    --swk-motion-spatial-default-curve: cubic-bezier(0.34, 0.80, 0.34, 1.00);
+    --swk-motion-spatial-default-duration: 160ms;
+    --swk-motion-spatial-slow-curve: cubic-bezier(0.34, 0.88, 0.34, 1.00);
+    --swk-motion-spatial-slow-duration: 200ms;
+    --swk-motion-effects-fast-duration: 120ms;
+    --swk-motion-effects-default-duration: 150ms;
+    --swk-motion-effects-slow-duration: 180ms;
+    --swk-motion-exit-fast-duration: 100ms;
+    --swk-motion-exit-default-duration: 120ms;
+    --swk-motion-exit-slow-duration: 140ms;
+    --swk-motion-stagger-step: 0ms;
+    --swk-motion-travel-xs: 0px;
+    --swk-motion-travel-sm: 0px;
+    --swk-motion-travel-md: 0px;
+    --swk-motion-travel-lg: 0px;
+    --swk-motion-press-scale: 1;
+    --swk-motion-press-scale-sm: 1;
+    --swk-motion-enter-scale: 1;
+    --swk-motion-exit-scale: 1;
+    --swk-motion-hover-lift: 0px;
+    --swk-motion-card-lift: 0px;
+    --swk-motion-icon-nudge: 0px;
+    --swk-motion-morph-radius-press: var(--swk-control-radius, 2px);
+    --swk-motion-morph-radius-selected: var(--swk-control-radius, 2px);
+    --swk-motion-morph-cut-press: var(--swk-surface-cut-md, 7px);
+    --swk-motion-morph-cut-selected: var(--swk-surface-cut-md, 7px);
+    --swk-motion-group-grow: 1;
+    --swk-motion-group-neighbor-shift: 0px;
+  }
+}

@@ -5,7 +5,7 @@
                       SetSize="960 640">
     <ScrollContainer Margin="10" VerticalExpand="True" HorizontalExpand="True">
         <BoxContainer Orientation="Vertical" SeparationOverride="8" MinSize="560 465">
-            <BoxContainer Orientation="Horizontal" SeparationOverride="8">
+            <BoxContainer Name="NativeTools" Orientation="Horizontal" SeparationOverride="8">
                 <BoxContainer Name="Tools" Orientation="Horizontal" SeparationOverride="0" />
                 <Button Name="GridTool" ToggleMode="True" MinHeight="32" />
                 <Button Name="ColorTool" ToggleMode="True" MinHeight="32" />
@@ -14,11 +14,11 @@
                 <Label Name="ResolutionText" VerticalAlignment="Center" StyleClasses="LabelSubText" />
             </BoxContainer>
             <Label Name="ModeText" StyleClasses="LabelSubText" />
-            <BoxContainer Orientation="Horizontal" SeparationOverride="10" VerticalExpand="True">
+            <BoxContainer Name="EditorBody" Orientation="Horizontal" SeparationOverride="10" VerticalExpand="True">
                 <paint:PaintCanvasControl Name="Canvas" Access="Public" VerticalExpand="True" HorizontalExpand="True" />
                 <color:HsvColorPicker Name="Picker" Access="Public" VerticalAlignment="Top" />
             </BoxContainer>
-            <PanelContainer StyleClasses="PanelDeep">
+            <PanelContainer Name="NativePalette" StyleClasses="PanelDeep">
                 <BoxContainer Orientation="Horizontal" Margin="6" SeparationOverride="8">
                     <BoxContainer Name="Swatches" Orientation="Horizontal" VerticalAlignment="Center" SeparationOverride="4" />
                     <Control HorizontalExpand="True" />

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Input, Label } from '@swk/components';
+import { Button, ButtonGroup, Close, Input, Label, Section } from '@swk/components';
 import { sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 
@@ -41,7 +41,7 @@ export function DisposalTagView({ data, lang }: { data: DisposalTagState; lang: 
 
   return (
     <div className="swk-stack" style={{ gap: 8 }}>
-      <div className="swk-panel" style={{ gap: 8 }}>
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between">
           <span className="swk-panel__title">
             {data.mode === 'router' ? tr(lang, 'tagRouterLabel') : tr(lang, 'tagTaggerLabel')}
@@ -70,23 +70,25 @@ export function DisposalTagView({ data, lang }: { data: DisposalTagState; lang: 
               onChange={(raw) => setText(raw.slice(0, data.maxLength))}
             />
           </div>
-          <Button
-            size="small"
-            disabled={!data.editable || text.length === 0}
-            icon="backspace"
-            onClick={() => submit('')}
-          >
-            {tr(lang, 'chemClear')}
-          </Button>
-          <Button
-            size="small"
-            variant="primary"
-            disabled={!data.editable}
-            icon="check"
-            onClick={() => submit(text)}
-          >
-            {tr(lang, 'adminApply')}
-          </Button>
+          <ButtonGroup>
+            <Button
+              size="small"
+              disabled={!data.editable || text.length === 0}
+              icon="backspace"
+              onClick={() => submit('')}
+            >
+              {tr(lang, 'chemClear')}
+            </Button>
+            <Button
+              size="small"
+              variant="primary"
+              disabled={!data.editable}
+              icon="check"
+              onClick={() => submit(text)}
+            >
+              {tr(lang, 'adminApply')}
+            </Button>
+          </ButtonGroup>
         </form>
 
         <div className="swk-row" style={{ gap: 4, flexWrap: 'wrap', minHeight: 24 }}>
@@ -99,20 +101,13 @@ export function DisposalTagView({ data, lang }: { data: DisposalTagState; lang: 
                   {tag}
                 </Label>
                 {data.mode === 'router' && data.editable && (
-                  <button
-                    type="button"
-                    className="swk-tag-chip__del"
-                    onClick={() => removeTag(idx)}
-                    aria-label="Remove tag"
-                  >
-                    ×
-                  </button>
+                  <Close size="small" onClick={() => removeTag(idx)} ariaLabel={tr(lang, 'chemClear') + ' ' + tag} />
                 )}
               </span>
             ))
           )}
         </div>
-      </div>
+      </Section>
     </div>
   );
 }

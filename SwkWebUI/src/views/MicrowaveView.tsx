@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, ButtonGroup } from '@swk/components';
+import { Button, ButtonGroup, Label, Section, Text } from '@swk/components';
 import { entitySpriteUrl, sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 import { useSprites } from '../App';
@@ -11,6 +11,10 @@ export interface MicrowaveItem {
 }
 
 export interface MicrowaveState {
+  cooking: string;
+  ejectHint: string;
+  footerLeft: string;
+  footerRight: string;
   title: string;
   isBusy: boolean;
   activeButtonIndex: number;
@@ -54,17 +58,15 @@ export function MicrowaveView({ data, lang }: { data: MicrowaveState; lang: SwkL
           <div className="swk-micro__header">{tr(lang, 'microIngredients')}</div>
           <div className={['swk-micro__chamber', data.isBusy && 'swk-micro__chamber--busy'].filter(Boolean).join(' ')}>
             {data.items.length === 0 ? (
-              <div className="swk-empty" style={{ height: '100%', boxSizing: 'border-box' }}>
-                {tr(lang, 'microChamberEmpty')}
-              </div>
+              <Text as="div" variant="muted" align="center">{tr(lang, 'microChamberEmpty')}</Text>
             ) : (
               <div className="swk-micro__slots">
                 {data.items.map((item) => {
                   const ver = item.spriteKey ? sprites.entities[item.spriteKey] : undefined;
                   return (
-                    <button
+                    <Button
                       key={item.netEntity}
-                      type="button"
+                      size="small"
                       className="swk-micro__slot"
                       disabled={data.isBusy}
                       title={item.name}
@@ -81,7 +83,7 @@ export function MicrowaveView({ data, lang }: { data: MicrowaveState; lang: SwkL
                       ) : (
                         <span className="swk-micro__slot-fallback">{item.name}</span>
                       )}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -92,7 +94,10 @@ export function MicrowaveView({ data, lang }: { data: MicrowaveState; lang: SwkL
         {/* Right: 7-Segment LCD + Connected Keypad + Vertical Start/Eject Group */}
         <div className="swk-stack" style={{ minHeight: 0, justifyContent: 'space-between' }}>
           <div className="swk-stack">
-            <div className="swk-micro__header">{tr(lang, 'microCookTime')}</div>
+            <div className="swk-micro__header">
+              {tr(lang, 'microCookTime')}
+              {data.isBusy && <Label size="small" variant="warning">{data.cooking}</Label>}
+            </div>
 
             <div className={['swk-micro__lcd', data.isBusy && 'swk-micro__lcd--busy'].filter(Boolean).join(' ')}>
               <span className="swk-micro__lcd-ghost" aria-hidden="true">
@@ -101,7 +106,7 @@ export function MicrowaveView({ data, lang }: { data: MicrowaveState; lang: SwkL
               <span className="swk-micro__lcd-val">{formatClock(data.remainingSeconds)}</span>
             </div>
 
-            <div className="swk-panel swk-micro__keypad-box">
+            <Section size="xsmall" className="swk-panel swk-micro__keypad-box">
               <div className="swk-micro__keypad">
                 <Button
                   size="medium"
@@ -109,13 +114,12 @@ export function MicrowaveView({ data, lang }: { data: MicrowaveState; lang: SwkL
                   variant={optimisticBtn === 0 ? 'primary' : 'default'}
                   selected={optimisticBtn === 0}
                   disabled={controlsDisabled}
-                  className="swk-micro__key-top"
                   onClick={() => selectPreset(instantPreset.index, instantPreset.seconds)}
                 >
                   {tr(lang, 'microInstant')}
                 </Button>
 
-                <ButtonGroup fullWidth className="swk-micro__key-mid">
+                <ButtonGroup fullWidth>
                   {shortRow.map((p) => {
                     const selected = optimisticBtn === p.index;
                     return (
@@ -133,7 +137,7 @@ export function MicrowaveView({ data, lang }: { data: MicrowaveState; lang: SwkL
                   })}
                 </ButtonGroup>
 
-                <ButtonGroup fullWidth className="swk-micro__key-bot">
+                <ButtonGroup fullWidth>
                   {longRow.map((p) => {
                     const selected = optimisticBtn === p.index;
                     return (
@@ -151,17 +155,16 @@ export function MicrowaveView({ data, lang }: { data: MicrowaveState; lang: SwkL
                   })}
                 </ButtonGroup>
               </div>
-            </div>
+            </Section>
           </div>
 
-          <div className="swk-panel swk-micro__keypad-box">
+          <Section size="xsmall" className="swk-panel swk-micro__keypad-box">
             <ButtonGroup orientation="vertical" fullWidth>
               <Button
                 size="medium"
                 variant="primary"
                 fullWidth
                 disabled={controlsDisabled}
-                className="swk-btn--positive-fill"
                 onClick={() => sendAction('start')}
               >
                 {tr(lang, 'microStart')}
@@ -171,18 +174,19 @@ export function MicrowaveView({ data, lang }: { data: MicrowaveState; lang: SwkL
                 variant="danger"
                 fullWidth
                 disabled={controlsDisabled}
+                title={data.ejectHint}
                 onClick={() => sendAction('ejectAll')}
               >
                 {tr(lang, 'microEjectAll')}
               </Button>
             </ButtonGroup>
-          </div>
+          </Section>
         </div>
       </div>
 
       <div className="swk-micro__footer">
-        <span>{tr(lang, 'microWarning')}</span>
-        <span className="swk-mono">v1.5 · NT</span>
+        <span>{data.footerLeft}</span>
+        <span className="swk-mono">{data.footerRight}</span>
       </div>
     </div>
   );

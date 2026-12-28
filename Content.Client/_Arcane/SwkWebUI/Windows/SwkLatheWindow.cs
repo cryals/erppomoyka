@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using Content.Client.Lathe;
@@ -16,6 +15,7 @@ using Robust.Client.Player;
 using Robust.Client.UserInterface;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
+using Robust.Shared.Utility;
 
 namespace Content.Client._Arcane.SwkWebUI.Windows;
 
@@ -40,6 +40,7 @@ public sealed partial class SwkLatheWindow : SwkWindow
     private int _amount = 1;
     private float _pollAccumulator;
     private string? _lastPushedJson;
+    private readonly HashSet<string> _requestedSprites = [];
 
     public event Action? OnServerListButtonPressed;
     public event Action<string, int>? RecipeQueueAction;
@@ -150,6 +151,27 @@ public sealed partial class SwkLatheWindow : SwkWindow
             : null;
     }
 
+    private string RequestIcon(string key, SpriteSpecifier icon)
+    {
+        if (_requestedSprites.Add(key))
+            Host.RequestIcon(key, icon);
+
+        return key;
+    }
+
+    private void WriteRecipeSprite(SwkJsonWriter writer, LatheRecipePrototype recipe)
+    {
+        if (recipe.Icon != null)
+            writer.Prop("spriteKey", RequestIcon($"recipe-{recipe.ID}", recipe.Icon));
+        else if (recipe.Result is { } result)
+        {
+            if (_requestedSprites.Add($"product-{result.Id}"))
+                Host.RequestPrototypeSprite(result.Id);
+
+            writer.Prop("product", result.Id);
+        }
+    }
+
     private void PushCurrentState(bool force)
     {
         if (_entity == EntityUid.Invalid || _entityManager.Deleted(_entity))
@@ -208,24 +230,7 @@ public sealed partial class SwkLatheWindow : SwkWindow
                 .Prop("canClaimMiningPoints", canClaimMining)
                 .Prop("currentlyProducing", _currentlyProducing is { } cur ? _lathe.GetRecipeName(cur) : null);
 
-        w.Property("materials").StartArray();
-        foreach (var (matId, volume) in materials.OrderBy(kv => kv.Key.Id, StringComparer.Ordinal))
-        {
-            if (volume <= 0 || !_prototypeManager.Resolve(matId, out var matProto))
-                continue;
-
-            var sheetVol = Math.Max(1, _materialStorage.GetSheetVolume(matProto));
-            var sheets = (float) volume / sheetVol;
-            w.StartObject()
-                .Prop("id", matId.Id)
-                .Prop("name", Loc.GetString(matProto.Name))
-                .Prop("sheets", sheets)
-                .Prop("maxEject", (int) MathF.Floor(sheets))
-                .Prop("unit", Loc.GetString(matProto.Unit))
-                .Prop("canEject", canEjectMaterials)
-            .EndObject();
-        }
-        w.EndArray();
+        SwkMaterialList.Write(w, materials, canEjectMaterials, _prototypeManager, _materialStorage, RequestIcon);
 
         w.Property("categories").StartArray();
         foreach (var cat in sortedCategories)
@@ -249,7 +254,14 @@ public sealed partial class SwkLatheWindow : SwkWindow
                 var adjusted = SharedLatheSystem.AdjustMaterial(rawAmount, proto.ApplyMaterialDiscount, multiplier);
                 var sheetVol = Math.Max(1, _materialStorage.GetSheetVolume(matProto));
                 var sheets = adjusted / (float) sheetVol;
-                costParts.Add($"{Loc.GetString(matProto.Name)}: {sheets.ToString("0.##", CultureInfo.InvariantCulture)}");
+                var material = Loc.GetString(matProto.Name);
+                var unit = Loc.GetString(matProto.Unit);
+                var missing = Math.Max(0, adjusted - _materialStorage.GetMaterialAmount(_entity, matId));
+                var amount = Loc.GetString("lathe-menu-material-amount", ("amount", sheets), ("unit", unit));
+                costParts.Add(missing > 0
+                    ? Loc.GetString("lathe-menu-material-amount-missing", ("amount", sheets),
+                        ("missingAmount", missing / (float) sheetVol), ("unit", unit), ("material", material))
+                    : Loc.GetString("lathe-menu-tooltip-display", ("material", material), ("amount", amount)));
             }
 
             var requiredAlerts = string.Empty;
@@ -261,8 +273,9 @@ public sealed partial class SwkLatheWindow : SwkWindow
                 requiredAlerts = Loc.GetString("lathe-menu-alert-codes", ("codes", string.Join(", ", codes)));
             }
 
-            w.StartObject()
-                .Prop("id", proto.ID)
+            w.StartObject();
+            WriteRecipeSprite(w, proto);
+            w.Prop("id", proto.ID)
                 .Prop("name", name)
                 .Prop("description", _lathe.GetRecipeDescription(proto))
                 .Property("categories").StartArray();
@@ -280,8 +293,9 @@ public sealed partial class SwkLatheWindow : SwkWindow
         for (var i = 0; i < _queue.Length; i++)
         {
             var batch = _queue[i];
-            w.StartObject()
-                .Prop("index", i)
+            w.StartObject();
+            WriteRecipeSprite(w, _prototypeManager.Index(batch.Recipe));
+            w.Prop("index", i)
                 .Prop("name", _lathe.GetRecipeName(batch.Recipe))
                 .Prop("printed", batch.ItemsPrinted)
                 .Prop("requested", batch.ItemsRequested)

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Button, ButtonGroup, Input, Range } from '@swk/components';
+import { Button, ButtonGroup, Input, Range, Section } from '@swk/components';
 import { sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 
@@ -41,7 +41,7 @@ export function TransferAmountView({ data, lang }: { data: TransferAmountState; 
 
   return (
     <div className="swk-stack" style={{ gap: 8 }}>
-      <div className="swk-panel" style={{ gap: 10 }}>
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between">
           <span className="swk-panel__title">{tr(lang, 'transferAmount')}</span>
           <span className="swk-mono">
@@ -104,7 +104,7 @@ export function TransferAmountView({ data, lang }: { data: TransferAmountState; 
             </Button>
           ))}
         </ButtonGroup>
-      </div>
+      </Section>
     </div>
   );
 }

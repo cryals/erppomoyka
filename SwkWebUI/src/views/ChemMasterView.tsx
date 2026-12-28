@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Badge, Button, ButtonGroup, Input, Tab } from '@swk/components';
+import { Badge, Button, ButtonGroup, Input, Tab, Section, Text } from '@swk/components';
 import { assetUrl, sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 
@@ -45,7 +45,10 @@ export interface ChemMasterState {
   bufferReagents: ChemMasterReagent[];
 }
 
-const TRANSFER_AMOUNTS = ['1', '5', '10', '15', '20', '25', '30', '40', '50', '60', '100', '120', 'all'] as const;
+const TRANSFER_ROWS = [
+  ['1', '5', '10', '15', '20', '25', '30'],
+  ['40', '50', '60', '100', '120', 'all'],
+] as const;
 
 export function ChemMasterView({ data, lang }: { data: ChemMasterState; lang: SwkLang }) {
   const [activeTab, setActiveTab] = useState('input');
@@ -101,16 +104,19 @@ export function ChemMasterView({ data, lang }: { data: ChemMasterState; lang: Sw
   }, [sourceVolume, data.pillDosageLimit, pillNumberMax, bottleAmountMax]);
 
   const renderAmountButtons = (index: number, isBuffer: boolean) => (
-    <div className="swk-cm__amt-strip">
-      {TRANSFER_AMOUNTS.map((amt) => (
-        <button
-          key={amt}
-          type="button"
-          className="swk-cm__amt-btn"
-          onClick={() => sendAction('reagentTransfer', { index, amount: amt, isBuffer })}
-        >
-          {amt === 'all' ? tr(lang, 'cmAll') : amt}
-        </button>
+    <div className="swk-v-amounts">
+      {TRANSFER_ROWS.map((row) => (
+        <ButtonGroup key={row[0]} fullWidth>
+          {row.map((amt) => (
+            <Button
+              key={amt}
+              size="small"
+              onClick={() => sendAction('reagentTransfer', { index, amount: amt, isBuffer })}
+            >
+              {amt === 'all' ? tr(lang, 'cmAll') : amt}
+            </Button>
+          ))}
+        </ButtonGroup>
       ))}
     </div>
   );
@@ -118,7 +124,7 @@ export function ChemMasterView({ data, lang }: { data: ChemMasterState; lang: Sw
   const inputTabContent = (
     <div className="swk-cm__pane">
       {/* Input Container */}
-      <div className="swk-panel swk-cm__section">
+      <Section size="xsmall" className="swk-panel swk-cm__section">
         <div className="swk-row swk-row--between">
           <div className="swk-row" style={{ gap: 8, minWidth: 0 }}>
             <span className="swk-panel__title">{tr(lang, 'cmInputContainer')}</span>
@@ -141,9 +147,9 @@ export function ChemMasterView({ data, lang }: { data: ChemMasterState; lang: Sw
 
         <div className="swk-cm__list">
           {!data.inputContainer ? (
-            <div className="swk-empty">{tr(lang, 'chemNoBeaker')}</div>
+            <Text as="div" variant="muted" align="center">{tr(lang, 'chemNoBeaker')}</Text>
           ) : data.inputContainer.reagents.length === 0 && data.inputContainer.entities.length === 0 ? (
-            <div className="swk-empty">{tr(lang, 'chemBeakerEmpty')}</div>
+            <Text as="div" variant="muted" align="center">{tr(lang, 'chemBeakerEmpty')}</Text>
           ) : (
             <>
               {data.inputContainer.entities.map((ent, idx) => (
@@ -165,10 +171,10 @@ export function ChemMasterView({ data, lang }: { data: ChemMasterState; lang: Sw
             </>
           )}
         </div>
-      </div>
+      </Section>
 
       {/* Internal Buffer */}
-      <div className="swk-panel swk-cm__section">
+      <Section size="xsmall" className="swk-panel swk-cm__section">
         <div className="swk-row swk-row--between swk-row--wrap" style={{ gap: 6 }}>
           <div className="swk-row" style={{ gap: 8 }}>
             <span className="swk-panel__title">{tr(lang, 'cmBuffer')}</span>
@@ -209,7 +215,7 @@ export function ChemMasterView({ data, lang }: { data: ChemMasterState; lang: Sw
 
         <div className="swk-cm__list">
           {data.bufferReagents.length === 0 ? (
-            <div className="swk-empty">{tr(lang, 'cmBufferEmpty')}</div>
+            <Text as="div" variant="muted" align="center">{tr(lang, 'cmBufferEmpty')}</Text>
           ) : (
             data.bufferReagents.map((r) => (
               <div key={`buf-r-${r.index}`} className="swk-cm__row">
@@ -223,7 +229,7 @@ export function ChemMasterView({ data, lang }: { data: ChemMasterState; lang: Sw
             ))
           )}
         </div>
-      </div>
+      </Section>
     </div>
   );
 
@@ -232,7 +238,7 @@ export function ChemMasterView({ data, lang }: { data: ChemMasterState; lang: Sw
   const outputTabContent = (
     <div className="swk-cm__pane">
       {/* Output Container */}
-      <div className="swk-panel" style={{ minHeight: 118, maxHeight: 170 }}>
+      <Section size="xsmall" className="swk-panel swk-v-beaker">
         <div className="swk-row swk-row--between">
           <div className="swk-row" style={{ gap: 8, minWidth: 0 }}>
             <span className="swk-panel__title">{tr(lang, 'cmOutputContainer')}</span>
@@ -255,9 +261,9 @@ export function ChemMasterView({ data, lang }: { data: ChemMasterState; lang: Sw
 
         <div className="swk-cm__list">
           {!outContainer ? (
-            <div className="swk-empty">{tr(lang, 'chemNoBeaker')}</div>
+            <Text as="div" variant="muted" align="center">{tr(lang, 'chemNoBeaker')}</Text>
           ) : outContainer.entities.length === 0 && outContainer.reagents.length === 0 ? (
-            <div className="swk-empty">{tr(lang, 'chemBeakerEmpty')}</div>
+            <Text as="div" variant="muted" align="center">{tr(lang, 'chemBeakerEmpty')}</Text>
           ) : (
             <>
               {outContainer.entities.map((ent, idx) => (
@@ -276,10 +282,10 @@ export function ChemMasterView({ data, lang }: { data: ChemMasterState; lang: Sw
             </>
           )}
         </div>
-      </div>
+      </Section>
 
       {/* Packaging Controls */}
-      <div className="swk-panel swk-grow" style={{ justifyContent: 'space-between' }}>
+      <Section size="xsmall" className="swk-panel swk-grow swk-v-spread">
         <div className="swk-row swk-row--between swk-row--wrap" style={{ gap: 6 }}>
           <div className="swk-row" style={{ gap: 8 }}>
             <span className="swk-panel__title">{tr(lang, 'cmDrawSource')}</span>
@@ -329,17 +335,17 @@ export function ChemMasterView({ data, lang }: { data: ChemMasterState; lang: Sw
           </div>
         </div>
 
-        {/* 10x2 Pill Style Picker (real SS14 pills.rsi PNG sprites) */}
+        {/* Pill Style Picker (real SS14 pills.rsi PNG sprites) */}
         <div className="swk-stack" style={{ gap: 4 }}>
           <span className="swk-item__sub">{tr(lang, 'cmPillStyle')}</span>
           <div className="swk-cm__pills">
             {Array.from({ length: pillCountTotal }, (_, i) => {
               const selected = optPillType === i;
               return (
-                <button
+                <Button
                   key={i}
-                  type="button"
-                  className={['swk-cm__pill-btn', selected && 'is-selected'].filter(Boolean).join(' ')}
+                  size="large"
+                  selected={selected}
                   title={`Pill #${i + 1}`}
                   onClick={() => {
                     setOptPillType(i);
@@ -350,10 +356,10 @@ export function ChemMasterView({ data, lang }: { data: ChemMasterState; lang: Sw
                     className="swk-sprite-img"
                     src={assetUrl(`/Textures/Objects/Specific/Chemistry/pills.rsi/pill${i + 1}.png`)}
                     alt={`Pill ${i + 1}`}
-                    width={28}
-                    height={28}
+                    width={24}
+                    height={24}
                   />
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -441,7 +447,7 @@ export function ChemMasterView({ data, lang }: { data: ChemMasterState; lang: Sw
             </Button>
           </div>
         </div>
-      </div>
+      </Section>
     </div>
   );
 

@@ -1,6 +1,10 @@
 using Content.Shared.Silicons.Borgs.Components;
 using JetBrains.Annotations;
 using Robust.Client.UserInterface;
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
 
 namespace Content.Client.Silicons.Borgs;
 
@@ -24,7 +28,22 @@ public sealed class BorgSelectTypeUserInterface : BoundUserInterface
     {
         base.Open();
 
-        _menu = this.CreateWindow<BorgSelectTypeMenu>();
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            var window = this.OpenSwk<SwkSiliconAppearanceWindow>(() => OpenLegacy(true));
+            window.Selected += (type, subtype) => SendPredictedMessage(new BorgSelectTypeMessage(type, subtype));
+            window.ShowChassis();
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        // Arcane-End
+        _menu = fallback ? this.CreateFallbackWindow<BorgSelectTypeMenu>() : this.CreateWindow<BorgSelectTypeMenu>(); // Arcane-Edit: CreateWindow > fallback-aware creation
         _menu.ConfirmedBorgType += (prototype, subtype) => SendPredictedMessage(new BorgSelectTypeMessage(prototype, subtype));
     }
 }

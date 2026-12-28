@@ -8,6 +8,7 @@ using Robust.Shared.Log;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
+using Robust.Shared.Utility;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Color = Robust.Shared.Maths.Color;
@@ -44,7 +45,7 @@ public sealed partial class SwkSpriteCaptureControl : Control
     public event Action<string, int>? OnEntitySpriteCaptured;
     public event Action<string, int>? OnProtoSpriteCaptured;
 
-    private readonly record struct CaptureRequest(string Key, EntityUid Entity, Direction Direction);
+    private readonly record struct CaptureRequest(string Key, EntityUid Entity, Direction Direction, SpriteSpecifier? Icon = null);
 
     public SwkSpriteCaptureControl()
     {
@@ -64,6 +65,12 @@ public sealed partial class SwkSpriteCaptureControl : Control
             return;
 
         _pendingEntities.Enqueue(new CaptureRequest(key, entity, direction));
+    }
+
+    public void RequestIcon(string key, SpriteSpecifier icon)
+    {
+        if (!_disposed)
+            _pendingEntities.Enqueue(new CaptureRequest(key, EntityUid.Invalid, Direction.South, icon));
     }
 
     public void RequestPrototypeCapture(string protoId)
@@ -159,14 +166,22 @@ public sealed partial class SwkSpriteCaptureControl : Control
         {
             processed++;
             var key = req.Key;
-            BeginCaptureEntity(renderHandle, req.Entity, req.Direction, png =>
+            void Publish(byte[] png)
             {
                 if (_disposed || png.Length == 0)
                     return;
 
                 _entityPngCache[key] = png;
                 OnEntitySpriteCaptured?.Invoke(key, ++_versionCounter);
-            });
+            }
+
+            if (req.Icon != null)
+            {
+                var texture = _spriteSystem.Frame0(req.Icon);
+                BeginCapture(renderHandle, EntityUid.Invalid, Direction.South, Publish, texture.Size, null, texture);
+            }
+            else
+                BeginCaptureEntity(renderHandle, req.Entity, req.Direction, Publish);
         }
 
         if (_stagedProtos.Count > 0)
@@ -266,7 +281,21 @@ public sealed partial class SwkSpriteCaptureControl : Control
                 return;
         }
 
-        size = new Vector2i(Math.Clamp(size.X, 32, 128), Math.Clamp(size.Y, 32, 128));
+        BeginCapture(renderHandle, entity, direction, onCaptured, size, spriteComp, iconTexture);
+    }
+
+    private void BeginCapture(
+        IRenderHandle renderHandle,
+        EntityUid entity,
+        Direction direction,
+        Action<byte[]> onCaptured,
+        Vector2i size,
+        SpriteComponent? spriteComp,
+        Texture? iconTexture)
+    {
+        // Preserve the full display area of small standalone textures, e.g. radio job icons.
+        var minimum = iconTexture == null ? 32 : 1;
+        size = new Vector2i(Math.Clamp(size.X, minimum, 128), Math.Clamp(size.Y, minimum, 128));
 
         IRenderTexture? rt = null;
         try
@@ -286,7 +315,7 @@ public sealed partial class SwkSpriteCaptureControl : Control
                 renderHandle.SetScissor(null);
                 renderHandle.DrawingHandleScreen.SetTransform(Matrix3x2.Identity);
 
-                if (hasSprite && spriteComp != null)
+                if (spriteComp != null)
                 {
                     var offset = -(spriteComp.Offset * new Vector2(1, -1) * EyeManager.PixelsPerMeter);
                     var center = (Vector2) capturedRt.Size / 2f + offset;
@@ -300,9 +329,7 @@ public sealed partial class SwkSpriteCaptureControl : Control
                 }
                 else if (iconTexture != null)
                 {
-                    var dest = UIBox2.FromDimensions(
-                        ((Vector2) capturedRt.Size - iconTexture.Size) / 2f,
-                        iconTexture.Size);
+                    var dest = UIBox2.FromDimensions(Vector2.Zero, capturedRt.Size);
                     renderHandle.DrawingHandleScreen.DrawTextureRect(iconTexture, dest);
                 }
             }, Color.Transparent);

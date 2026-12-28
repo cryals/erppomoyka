@@ -1,3 +1,7 @@
+using System.Linq;
+using Content.Shared.Radio;
+using Robust.Shared.Prototypes;
+
 namespace Content.Arcane.Client.Radio;
 
 /// <summary>
@@ -23,4 +27,16 @@ public static class RadioChannelOrder
         ["InteQ"] = 11,
         ["Freelance"] = 12
     };
+
+    internal static List<RadioChannelPrototype> Sorted(
+        IPrototypeManager prototypes,
+        IEnumerable<ProtoId<RadioChannelPrototype>> channels)
+    {
+        return channels
+            .Where(id => prototypes.TryIndex(id, out _))
+            .Select(prototypes.Index)
+            .OrderBy(channel => Channels.GetValueOrDefault(channel.ID, int.MaxValue))
+            .ThenBy(channel => channel.Frequency)
+            .ToList();
+    }
 }

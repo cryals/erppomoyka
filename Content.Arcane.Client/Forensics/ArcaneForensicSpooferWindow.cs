@@ -96,7 +96,7 @@ public sealed class ArcaneForensicSpooferWindow : FancyWindow
             Command?.Invoke(new ForensicSpooferCommand(applying ? ForensicSpooferAction.Apply : ForensicSpooferAction.Read));
     }
 
-    private static string SlotText(ForensicSpooferSlot slot)
+    internal static string SlotText(ForensicSpooferSlot slot)
         => slot.Note is { Length: > 0 } note
             ? Loc.GetString("arcane-forensic-spoof-named-slot", ("note", note), ("slot", slot.Number))
             : Loc.GetString(slot.Fiber ? "arcane-forensic-spoof-fiber" : "arcane-forensic-spoof-print", ("slot", slot.Number));

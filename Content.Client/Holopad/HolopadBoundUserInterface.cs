@@ -3,6 +3,10 @@ using Content.Shared.Silicons.StationAi;
 using Robust.Client.UserInterface;
 using Robust.Shared.Player;
 using System.Numerics;
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
 
 namespace Content.Client.Holopad;
 
@@ -18,11 +22,41 @@ public sealed partial class HolopadBoundUserInterface : BoundUserInterface
         IoCManager.InjectDependencies(this);
     }
 
+    // Arcane-Start
+    private SwkHolopadWindow? _swk;
+    private Dictionary<NetEntity, string> _contacts = [];
+    // Arcane-End
+
     protected override void Open()
     {
         base.Open();
 
-        _window = this.CreateWindow<HolopadWindow>();
+        // Arcane-Start
+        if (UiKey is HolopadUiKey key && SwkWebUiSupport.IsSwkEnabled())
+        {
+            if (key == HolopadUiKey.InteractionWindow && EntMan.HasComponent<StationAiHeldComponent>(_playerManager.LocalEntity))
+                key = HolopadUiKey.InteractionWindowForAi;
+
+            _swk = this.OpenSwk<SwkHolopadWindow>(() => OpenLegacy(true));
+            _swk.Call += SendHolopadStartNewCallMessage;
+            _swk.Answer += SendHolopadAnswerCallMessage;
+            _swk.EndCall += SendHolopadEndCallMessage;
+            _swk.Broadcast += SendHolopadStartBroadcastMessage;
+            _swk.Project += SendHolopadActivateProjectorMessage;
+            _swk.RequestAi += SendHolopadRequestStationAiMessage;
+            _swk.Initialize(Owner, key, _contacts);
+            _swk.OpenCenteredAt(key == HolopadUiKey.AiRequestWindow ? Vector2.One : new Vector2(0.3333f, 0.5f));
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        _swk = null;
+        // Arcane-End
+        _window = fallback ? this.CreateFallbackWindow<HolopadWindow>() : this.CreateWindow<HolopadWindow>(); // Arcane-Edit: CreateWindow > fallback-aware creation
         _window.Title = Loc.GetString("holopad-window-title", ("title", EntMan.GetComponent<MetaDataComponent>(Owner).EntityName));
 
         if (this.UiKey is not HolopadUiKey)
@@ -38,7 +72,7 @@ public sealed partial class HolopadBoundUserInterface : BoundUserInterface
             uiKey = HolopadUiKey.InteractionWindowForAi;
 
         _window.SetState(Owner, uiKey);
-        _window.UpdateState(new Dictionary<NetEntity, string>());
+        _window.UpdateState(_contacts); // Arcane-Edit: empty list > cached contacts
 
         // Set message actions
         _window.SendHolopadStartNewCallMessageAction += SendHolopadStartNewCallMessage;
@@ -64,6 +98,10 @@ public sealed partial class HolopadBoundUserInterface : BoundUserInterface
         var castState = (HolopadBoundInterfaceState)state;
         EntMan.TryGetComponent<TransformComponent>(Owner, out var xform);
 
+        // Arcane-Start
+        _contacts = castState.Holopads;
+        _swk?.SetContacts(_contacts);
+        // Arcane-End
         _window?.UpdateState(castState.Holopads);
     }
 

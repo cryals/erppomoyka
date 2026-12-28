@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, ButtonGroup, Label, Progress, Range } from '@swk/components';
+import { Button, ButtonGroup, Label, Progress, Range, Section } from '@swk/components';
 import { entitySpriteUrl, sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 import { useSprites } from '../App';
@@ -100,7 +100,7 @@ export function BatteryView({ data, lang }: { data: BatteryState; lang: SwkLang 
   return (
     <div className="swk-bat">
       {/* Top Storage Summary (flat single surface) */}
-      <div className="swk-panel swk-bat__storage">
+      <Section size="xsmall" className="swk-panel swk-bat__storage">
         <div className="swk-row swk-row--between" style={{ gap: 10 }}>
           <div className="swk-row" style={{ gap: 10, minWidth: 0 }}>
             <div className="swk-sprite-box" style={{ width: 46, height: 46 }}>
@@ -137,12 +137,12 @@ export function BatteryView({ data, lang }: { data: BatteryState; lang: SwkLang 
         </div>
 
         <Progress value={data.charge} max={Math.max(1, data.capacity)} variant={storageVariant} size="medium" />
-      </div>
+      </Section>
 
       {/* Dual I/O Control Columns (SS14 + TGstation SMES parity) */}
       <div className="swk-split swk-split--two swk-grow">
         {/* Input / Charge */}
-        <div className="swk-panel swk-bat__io">
+        <Section size="xsmall" className="swk-panel swk-bat__io">
           <div className="swk-row swk-row--between">
             <span className="swk-panel__title">{tr(lang, 'batInput')}</span>
             <Button
@@ -227,10 +227,10 @@ export function BatteryView({ data, lang }: { data: BatteryState; lang: SwkLang 
               <span className="swk-mono">{data.chargeCurrentText}</span>
             </div>
           </div>
-        </div>
+        </Section>
 
         {/* Output / Discharge */}
-        <div className="swk-panel swk-bat__io">
+        <Section size="xsmall" className="swk-panel swk-bat__io">
           <div className="swk-row swk-row--between">
             <span className="swk-panel__title">{tr(lang, 'batOutput')}</span>
             <Button
@@ -315,7 +315,7 @@ export function BatteryView({ data, lang }: { data: BatteryState; lang: SwkLang 
               <span className="swk-mono">{data.dischargeCurrentText}</span>
             </div>
           </div>
-        </div>
+        </Section>
       </div>
 
       <div className="swk-micro__footer">

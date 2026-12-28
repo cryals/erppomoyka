@@ -1,0 +1,12 @@
+.swk-v-comms {
+  &__preview {
+    min-height: 46px;
+    background: var(--swk-bg-elevated);
+    border: 1px solid var(--swk-border-subtle);
+    color: var(--swk-highlight-border);
+    font: 14px/1.5 monospace;
+    padding: 6px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

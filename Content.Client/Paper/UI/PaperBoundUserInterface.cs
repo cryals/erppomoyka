@@ -1,6 +1,10 @@
 using JetBrains.Annotations;
 using Robust.Client.UserInterface;
 using Content.Shared.Paper;
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
 using static Content.Shared.Paper.PaperComponent;
 
 namespace Content.Client.Paper.UI;
@@ -21,7 +25,40 @@ public class PaperBoundUserInterface : BoundUserInterface // Arcane-Edit: Owner-
     {
         base.Open();
 
-        _window = CreatePaperWindow(); // Arcane-Edit
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled() && EntMan.TryGetComponent<PaperComponent>(Owner, out var document))
+        {
+            _swk = this.OpenSwk<SwkPaperWindow>(() => OpenLegacy(true));
+            _swk.Title = EntMan.GetComponent<MetaDataComponent>(Owner).EntityName;
+            _swk.Limit = document.ContentSize;
+            if (EntMan.TryGetComponent<PaperVisualsComponent>(Owner, out var skin))
+                _swk.Visuals = skin;
+            ConfigureWebPaper(_swk);
+            _swk.Saved += InputOnTextEntered;
+            if (_latest != null)
+                _swk.Populate(_latest);
+            if (_editing is { } editing)
+                _swk.SetEditing(editing);
+            SendMessage(new PaperEditModeQueryMessage());
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private PaperBoundUserInterfaceState? _latest;
+    private SwkPaperWindow? _swk;
+    private bool? _editing;
+
+    protected virtual void ConfigureWebPaper(SwkPaperWindow window)
+    {
+    }
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        _swk = null;
+        // Arcane-End
+        _window = CreatePaperWindow(fallback); // Arcane-Edit: CreatePaperWindow() > fallback-aware creation
         _window.OnSaved += InputOnTextEntered;
         SendMessage(new PaperEditModeQueryMessage()); // Arcane: Ask again after this BUI starts receiving messages.
 
@@ -33,14 +70,27 @@ public class PaperBoundUserInterface : BoundUserInterface // Arcane-Edit: Owner-
         {
             _window.InitVisuals(Owner, visuals);
         }
+        // Arcane-Start
+        if (_latest != null)
+            _window.Populate(_latest);
+        if (_editing is { } editing)
+            _window.SetEditing(editing);
+        // Arcane-End
     }
 
-    protected virtual PaperWindow CreatePaperWindow() => this.CreateWindow<PaperWindow>(); // Arcane
+    // Arcane-Start
+    protected virtual PaperWindow CreatePaperWindow(bool fallback) =>
+        fallback ? this.CreateFallbackWindow<PaperWindow>() : this.CreateWindow<PaperWindow>();
+    // Arcane-End
 
     protected override void UpdateState(BoundUserInterfaceState state)
     {
         base.UpdateState(state);
-        _window?.Populate((PaperBoundUserInterfaceState) state);
+        // Arcane-Edit-Start
+        _latest = (PaperBoundUserInterfaceState) state;
+        _swk?.Populate(_latest);
+        _window?.Populate(_latest);
+        // Arcane-Edit-End
     }
 
     private void InputOnTextEntered(string text)
@@ -49,7 +99,7 @@ public class PaperBoundUserInterface : BoundUserInterface // Arcane-Edit: Owner-
         // Retry the same in-flight operation; newer local edits stay in the window until its reply.
         if (_saveId == Guid.Empty)
             _saveId = Guid.NewGuid();
-        SendMessage(new PaperInputTextMessage(text, _saveId, _window!.DraftRevision));
+        SendMessage(new PaperInputTextMessage(text, _saveId, _swk?.DraftRevision ?? _window!.DraftRevision));
         // Arcane-Edit-End
     }
 
@@ -59,11 +109,14 @@ public class PaperBoundUserInterface : BoundUserInterface // Arcane-Edit: Owner-
         base.ReceiveMessage(message);
         if (message is PaperEditModeMessage mode)
         {
+            _editing = mode.Editing;
+            _swk?.SetEditing(mode.Editing);
             _window?.SetEditing(mode.Editing);
         }
         else if (message is PaperSaveResultMessage result && _saveId != Guid.Empty && result.SaveId == _saveId)
         {
             _saveId = Guid.Empty;
+            _swk?.ApplySaveResult(result);
             _window?.ApplySaveResult(result.Accepted, result.Revision, result.Conflict);
         }
     }

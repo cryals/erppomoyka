@@ -2,6 +2,7 @@
 
 using Content.Goobstation.Shared.GPS;
 using JetBrains.Annotations;
+using Content.Client._Arcane.SwkWebUI; // Arcane
 
 namespace Content.Goobstation.Client.GPS;
 
@@ -14,8 +15,30 @@ public sealed class GpsBoundUserInterface(EntityUid owner, Enum uiKey) : BoundUs
     {
         base.Open();
 
-        _window = this.CreateWindow<GpsWindow>();
-        _window.OnClose += Close;
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            _swk = this.OpenSwk<SwkGpsWindow>(() => OpenLegacy(true));
+            _swk.Tracked += OnTrackedEntitySelected;
+            _swk.Renamed += OnGpsNameChanged;
+            _swk.Distress += OnDistressPressed;
+            _swk.Visibility += OnEnabledPressed;
+            UpdateWindow();
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private SwkGpsWindow? _swk;
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        _swk = null;
+        // Arcane-End
+        // Arcane-Edit-Start
+        _window = fallback ? this.CreateFallbackWindow<GpsWindow>() : this.CreateWindow<GpsWindow>();
+        // Arcane-Edit-End
         _window.TrackedEntitySelected += OnTrackedEntitySelected;
         _window.GpsNameChanged += OnGpsNameChanged;
         _window.DistressPressed += OnDistressPressed;
@@ -28,6 +51,7 @@ public sealed class GpsBoundUserInterface(EntityUid owner, Enum uiKey) : BoundUs
 
     public void UpdateWindow()
     {
+        _swk?.UpdateGps(Owner); // Arcane
         if (_window != null)
             _window.UpdateState(Owner);
     }

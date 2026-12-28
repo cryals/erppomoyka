@@ -1,0 +1,467 @@
+// SPACE-WEB-KIT — Layer A: Shared M3 Expressive Motion Keyframes
+// 100% Web & S&box Razor Panels portable: standard `transform` + `opacity` ONLY (zero margin/layout reflow).
+// Spatial travel and scale read directly from --swk-motion-* tokens so Expressive / Standard / Reduced / Off
+// update EVERY animation automatically without JS re-renders.
+
+// =========================================================================
+// Core Effects Fades (ζ = 1.0, ZERO overshoot)
+// =========================================================================
+@keyframes swk-m3-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes swk-m3-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+// =========================================================================
+// Directional Floating Surfaces (Menus, Dropdowns, Popovers, Tooltips)
+// Mirrors S&box `:intro` and `:outro` spatial transitions 1:1.
+// =========================================================================
+@keyframes swk-m3-surface-in-down {
+  from {
+    transform: translateY(calc(var(--swk-motion-travel-sm, 8px) * -1)) scale(var(--swk-motion-enter-scale, 0.92));
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes swk-m3-surface-out-down {
+  from {
+    transform: translateY(0) scale(1);
+  }
+  to {
+    transform: translateY(calc(var(--swk-motion-travel-xs, 4px) * -1)) scale(var(--swk-motion-exit-scale, 0.96));
+  }
+}
+
+@keyframes swk-m3-surface-in-up {
+  from {
+    transform: translateY(var(--swk-motion-travel-sm, 8px)) scale(var(--swk-motion-enter-scale, 0.92));
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes swk-m3-surface-out-up {
+  from {
+    transform: translateY(0) scale(1);
+  }
+  to {
+    transform: translateY(var(--swk-motion-travel-xs, 4px)) scale(var(--swk-motion-exit-scale, 0.96));
+  }
+}
+
+@keyframes swk-m3-surface-in-left {
+  from {
+    transform: translateX(var(--swk-motion-travel-sm, 8px)) scale(var(--swk-motion-enter-scale, 0.92));
+  }
+  to {
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes swk-m3-surface-out-left {
+  from {
+    transform: translateX(0) scale(1);
+  }
+  to {
+    transform: translateX(var(--swk-motion-travel-xs, 4px)) scale(var(--swk-motion-exit-scale, 0.96));
+  }
+}
+
+@keyframes swk-m3-surface-in-right {
+  from {
+    transform: translateX(calc(var(--swk-motion-travel-sm, 8px) * -1)) scale(var(--swk-motion-enter-scale, 0.92));
+  }
+  to {
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes swk-m3-surface-out-right {
+  from {
+    transform: translateX(0) scale(1);
+  }
+  to {
+    transform: translateX(calc(var(--swk-motion-travel-xs, 4px) * -1)) scale(var(--swk-motion-exit-scale, 0.96));
+  }
+}
+
+@keyframes swk-m3-surface-in-scale {
+  from {
+    transform: scale(var(--swk-motion-enter-scale, 0.92));
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes swk-m3-surface-out-scale {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(var(--swk-motion-exit-scale, 0.96));
+  }
+}
+
+// =========================================================================
+// Modal, Off-canvas & Lightbox (Spatial Default / Slow)
+// =========================================================================
+@keyframes swk-m3-modal-in {
+  from {
+    transform: translateY(var(--swk-motion-travel-md, 14px)) scale(var(--swk-motion-enter-scale, 0.92));
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes swk-m3-modal-out {
+  from {
+    transform: translateY(0) scale(1);
+  }
+  to {
+    transform: translateY(var(--swk-motion-travel-sm, 8px)) scale(var(--swk-motion-exit-scale, 0.96));
+  }
+}
+
+@keyframes swk-m3-drawer-right-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes swk-m3-drawer-right-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes swk-m3-drawer-left-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes swk-m3-drawer-left-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+// =========================================================================
+// Staggered Menu / List / Card Sequence (PR #102 & M3E choreography)
+// =========================================================================
+@keyframes swk-m3-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--swk-motion-travel-xs, 4px) * -1)) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+// =========================================================================
+// Directional Content Switch (Tab panels, Switcher, Slideshow, Slider, Lightbox)
+// =========================================================================
+@keyframes swk-m3-panel-forward-in {
+  from {
+    transform: translateX(var(--swk-motion-travel-md, 14px));
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes swk-m3-panel-backward-in {
+  from {
+    transform: translateX(calc(var(--swk-motion-travel-md, 14px) * -1));
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+// =========================================================================
+// Alerts, Toasts & Micro-Feedback (SS14 PR #102 Spatial Alert Bounce!)
+// =========================================================================
+@keyframes swk-m3-alert-in {
+  from {
+    transform: translateX(calc(var(--swk-motion-travel-md, 14px) * -1)) scale(0.98);
+  }
+  to {
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes swk-m3-toast-right-in {
+  from {
+    transform: translateX(var(--swk-motion-travel-lg, 32px)) scale(0.95);
+  }
+  to {
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes swk-m3-toast-right-out {
+  from {
+    transform: translateX(0) scale(1);
+  }
+  to {
+    transform: translateX(var(--swk-motion-travel-md, 14px)) scale(0.96);
+  }
+}
+
+@keyframes swk-m3-toast-left-in {
+  from {
+    transform: translateX(calc(var(--swk-motion-travel-lg, 32px) * -1)) scale(0.95);
+  }
+  to {
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes swk-m3-toast-left-out {
+  from {
+    transform: translateX(0) scale(1);
+  }
+  to {
+    transform: translateX(calc(var(--swk-motion-travel-md, 14px) * -1)) scale(0.96);
+  }
+}
+
+@keyframes swk-m3-toast-bottom-in {
+  from {
+    transform: translateY(var(--swk-motion-travel-md, 14px)) scale(0.95);
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes swk-m3-toast-bottom-out {
+  from {
+    transform: translateY(0) scale(1);
+  }
+  to {
+    transform: translateY(var(--swk-motion-travel-sm, 8px)) scale(0.96);
+  }
+}
+
+// =========================================================================
+// Micro Pops, Digits & Live Pulses
+// =========================================================================
+@keyframes swk-m3-pop-in {
+  from {
+    transform: scale(0.5);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes swk-m3-icon-swap {
+  from {
+    opacity: 0;
+    transform: rotate(-75deg) scale(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes swk-m3-digit-tick {
+  from {
+    transform: translateY(calc(var(--swk-motion-travel-xs, 4px) * -1));
+    opacity: 0.65;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes swk-m3-live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.82);
+  }
+}
+
+@keyframes swk-m3-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--swk-motion-travel-md, 14px)) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes swk-m3-page-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--swk-motion-travel-sm, 8px) * -1)) scale(0.99);
+  }
+}
+
+@keyframes swk-m3-stage-out-left {
+  from {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--swk-motion-travel-md, 14px) * -1)) scale(0.99);
+  }
+}
+
+@keyframes swk-m3-stage-out-right {
+  from {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(var(--swk-motion-travel-md, 14px)) scale(0.99);
+  }
+}
+
+// Shell boot choreography (topbar drop, sidebar slide, skeleton shimmer & dissolve)
+@keyframes swk-m3-topbar-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--swk-motion-travel-sm, 8px) * -1));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes swk-m3-sidebar-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--swk-motion-travel-md, 14px) * -1));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes swk-m3-section-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--swk-motion-travel-md, 14px)) scale(0.982);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+// Expressive button & control draw-in (ALWAYS use animation-fill-mode: backwards on interactive controls!)
+@keyframes swk-m3-control-draw {
+  0% {
+    opacity: 0;
+    transform: translateY(var(--swk-motion-travel-sm, 8px)) scale(0.88);
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+// Tactical skeleton shimmer sweep (S&box & Web compatible: pure opacity pulse + transform sweep)
+@keyframes swk-m3-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.34;
+  }
+  50% {
+    opacity: 0.68;
+  }
+}
+
+@keyframes swk-m3-skeleton-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes swk-m3-skeleton-exit {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.01);
+  }
+}
+
+// Reduced & Off profile overrides for drawer slides & decorative pulses
+[data-swk-motion='reduced'] {
+  .swk-offcanvas,
+  .docs-sidebar.is-mobile-open {
+    --_swk-drawer-reduced: 1;
+  }
+
+  .swk-video__status.is-live .swk-video__status-dot,
+  .docs-boot-skeleton__shimmer {
+    animation: none;
+  }
+}
+
+[data-swk-motion='off'] {
+  .swk-video__status.is-live .swk-video__status-dot,
+  .docs-boot-skeleton__shimmer {
+    animation: none;
+  }
+}

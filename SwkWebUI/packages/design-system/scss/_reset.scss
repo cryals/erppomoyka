@@ -1,0 +1,27 @@
+// SPACE-WEB-KIT — Base Reset (minimal, non-invasive)
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--swk-font-sans);
+  font-size: var(--swk-text-base);
+  line-height: var(--swk-leading-normal);
+  color: var(--swk-text-primary);
+  background-color: var(--swk-bg-canvas);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--swk-font-sans);
+}

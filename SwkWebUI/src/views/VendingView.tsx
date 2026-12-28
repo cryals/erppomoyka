@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Badge, Button, ButtonGroup, Icon, Label, Search } from '@swk/components';
+import { Badge, Button, ButtonGroup, Icon, Label, Search, Section, Placeholder } from '@swk/components';
 import { protoSpriteUrl, sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 import { useSprites } from '../App';
@@ -62,7 +62,7 @@ export function VendingView({ data, lang }: { data: VendingState; lang: SwkLang 
           value={query}
           placeholder={tr(lang, 'vendSearch')}
           onChange={setQuery}
-          className="swk-grow"
+          className="swk-grow swk-v-vend-search"
         />
         <ButtonGroup>
           <Button
@@ -92,9 +92,9 @@ export function VendingView({ data, lang }: { data: VendingState; lang: SwkLang 
       </div>
 
       {/* Product section */}
-      <div className="swk-panel swk-grow swk-panel--scroll">
+      <Section size="xsmall" className="swk-panel swk-grow swk-panel--scroll">
         {filtered.length === 0 ? (
-          <div className="swk-empty swk-grow">{tr(lang, 'vendEmpty')}</div>
+          <Placeholder className="swk-grow" title={tr(lang, 'vendEmpty')} />
         ) : layout === 'grid' ? (
           <div className="swk-vend-grid">
             {filtered.map((item) => {
@@ -108,83 +108,89 @@ export function VendingView({ data, lang }: { data: VendingState; lang: SwkLang 
                     : '';
 
               return (
-                <button
+                <Button
                   key={`${item.type}-${item.id}-${item.index}`}
-                  type="button"
+                  size="small"
                   disabled={!canVend}
                   title={`${item.name} (x${item.amount})`}
                   className={['swk-vend-tile', catClass].filter(Boolean).join(' ')}
                   onClick={() => sendAction('eject', { index: item.index })}
                 >
-                  <span className="swk-vend-tile__stock">x{item.amount}</span>
-                  <div
-                    className="swk-sprite-box"
-                    style={{ width: 48, height: 48, background: 'transparent', border: 'none' }}
-                  >
-                    {imgUrl ? (
-                      <img
-                        className="swk-sprite-img"
-                        src={imgUrl}
-                        alt={item.name}
-                        width={44}
-                        height={44}
-                      />
-                    ) : (
-                      <Icon name="grid_view" size={22} />
-                    )}
-                  </div>
-                  <span className="swk-vend-tile__name">{item.name}</span>
-                </button>
+                  <span className="swk-vend-tile__content">
+                    <span className="swk-vend-tile__stock">x{item.amount}</span>
+                    <span
+                      className="swk-sprite-box"
+                      style={{ width: 48, height: 48, background: 'transparent', border: 'none' }}
+                    >
+                      {imgUrl ? (
+                        <img
+                          className="swk-sprite-img"
+                          src={imgUrl}
+                          alt={item.name}
+                          width={44}
+                          height={44}
+                        />
+                      ) : (
+                        <Icon name="grid_view" size={22} />
+                      )}
+                    </span>
+                    <span className="swk-vend-tile__name">{item.name}</span>
+                  </span>
+                </Button>
               );
             })}
           </div>
         ) : (
-          <div className="swk-list">
+          <div className="swk-v-list">
             {filtered.map((item) => {
               const canVend = data.enabled && item.amount > 0;
               const imgUrl = getSpriteUrl(item);
               return (
-                <button
+                <Button
                   key={`${item.type}-${item.id}-${item.index}`}
-                  type="button"
+                  size="small"
                   disabled={!canVend}
                   className="swk-vend-row"
+                  title={item.name}
+                  fullWidth
                   onClick={() => sendAction('eject', { index: item.index })}
                 >
-                  <div className="swk-sprite-box" style={{ width: 34, height: 34 }}>
-                    {imgUrl ? (
-                      <img
-                        className="swk-sprite-img"
-                        src={imgUrl}
-                        alt={item.name}
-                        width={30}
-                        height={30}
-                      />
-                    ) : (
-                      <Icon name="grid_view" size={16} />
-                    )}
-                  </div>
-                  <span className="swk-item__name swk-grow">{item.name}</span>
-                  <Badge
-                    size="small"
-                    variant={
-                      item.amount === 0
-                        ? 'default'
-                        : item.category === 'contraband'
-                          ? 'danger'
-                          : item.category === 'emagged'
-                            ? 'warning'
-                            : 'primary'
-                    }
-                  >
-                    x{item.amount}
-                  </Badge>
-                </button>
+                  <span className="swk-vend-row__content">
+                    <span className="swk-sprite-box" style={{ width: 34, height: 34 }}>
+                      {imgUrl ? (
+                        <img
+                          className="swk-sprite-img"
+                          src={imgUrl}
+                          alt={item.name}
+                          width={30}
+                          height={30}
+                        />
+                      ) : (
+                        <Icon name="grid_view" size={16} />
+                      )}
+                    </span>
+                    <span className="swk-item__name swk-grow">{item.name}</span>
+                    <Badge
+                      size="small"
+                      variant={
+                        item.amount === 0
+                          ? 'default'
+                          : item.category === 'contraband'
+                            ? 'danger'
+                            : item.category === 'emagged'
+                              ? 'warning'
+                              : 'primary'
+                      }
+                    >
+                      x{item.amount}
+                    </Badge>
+                  </span>
+                </Button>
               );
             })}
           </div>
         )}
-      </div>
+      </Section>
 
       {/* TGstation-style bottom Category Selector (shown when Contraband/Emagged items exist) */}
       {hasExtraCategories && (

@@ -40,24 +40,32 @@ public sealed partial class SignalTimerWindow
         if (!_canEditDelay)
             return;
 
-        if (int.TryParse(MinutesEdit.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) &&
-            minutes <= 99999 &&
-            decimal.TryParse(SecondsEdit.Text.Replace(',', '.'), NumberStyles.AllowDecimalPoint,
-                CultureInfo.InvariantCulture, out var seconds) && seconds < 60)
+        var delay = ParseDelay(MinutesEdit.Text, SecondsEdit.Text, _configuredDelay);
+        if (delay != _configuredDelay)
         {
-            var delay = TimeSpan.FromSeconds(minutes * 60d + (double) seconds);
-            var maxDelay = _configuredDelay > DefaultMaxDelay ? _configuredDelay : DefaultMaxDelay;
-            if (delay > maxDelay)
-                delay = maxDelay;
-
-            if (delay != _configuredDelay)
-            {
-                _configuredDelay = delay;
-                OnCurrentDelayChanged?.Invoke(delay);
-            }
+            _configuredDelay = delay;
+            OnCurrentDelayChanged?.Invoke(delay);
         }
 
         SetDelayFields(_configuredDelay);
+    }
+
+    internal static TimeSpan ParseDelay(string minuteText, string secondText, TimeSpan configuredDelay)
+    {
+        if (int.TryParse(minuteText, NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) &&
+            minutes <= 99999 &&
+            decimal.TryParse(secondText.Replace(',', '.'), NumberStyles.AllowDecimalPoint,
+                CultureInfo.InvariantCulture, out var seconds) && seconds < 60)
+        {
+            var delay = TimeSpan.FromSeconds(minutes * 60d + (double) seconds);
+            var maxDelay = configuredDelay > DefaultMaxDelay ? configuredDelay : DefaultMaxDelay;
+            if (delay > maxDelay)
+                delay = maxDelay;
+
+            return delay;
+        }
+
+        return configuredDelay;
     }
 
     private void SetDelayFields(TimeSpan delay)

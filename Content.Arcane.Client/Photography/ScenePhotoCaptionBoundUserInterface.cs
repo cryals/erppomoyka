@@ -1,5 +1,7 @@
 using System.Globalization;
 using Content.Arcane.Shared.Photography;
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
 using Content.Client.Localizations;
 using Content.Client.UserInterface.Controls;
 using JetBrains.Annotations;
@@ -17,7 +19,37 @@ public sealed partial class ScenePhotoCaptionBoundUserInterface(EntityUid owner,
     {
         base.Open();
 
-        var window = this.CreateWindow<FancyWindow>();
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            var form = this.OpenSwk<SwkFieldWindow>(() => OpenLegacy(true));
+            void Configure(CultureInfo before, CultureInfo after)
+            {
+                form.Configure(Loc.GetString("scene-photo-caption-title"), "",
+                    Loc.GetString("scene-photo-caption-hint"), Loc.GetString("scene-photo-caption-confirm"),
+                    ScenePhotoInscriptionComponent.MaxCaptionLength,
+                    placeholder: Loc.GetString("scene-photo-caption-placeholder"),
+                    cancel: Loc.GetString("scene-photo-caption-cancel"));
+            }
+
+            Configure(CultureInfo.CurrentCulture, CultureInfo.CurrentCulture);
+            _refreshCulture = Configure;
+            _localization.CultureChanged += Configure;
+            form.OnValue += text =>
+            {
+                if (!string.IsNullOrWhiteSpace(text))
+                    SendMessage(new ScenePhotoSaveCaptionMessage(text.Trim()));
+            };
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        if (_refreshCulture != null)
+            _localization.CultureChanged -= _refreshCulture;
+        var window = fallback ? this.CreateFallbackWindow<FancyWindow>() : this.CreateWindow<FancyWindow>();
         window.MinSize = new Vector2(340, 140);
 
         var contents = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, Margin = new Thickness(10) };

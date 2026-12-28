@@ -1,0 +1,174 @@
+{
+  "meta": {
+    "name": "SPACE-WEB-KIT",
+    "version": "0.1.0",
+    "prefix": "swk",
+    "sboxCompatible": true
+  },
+  "color": {
+    "neutral": {
+      "950": "#0c0e13",
+      "900": "#12151d",
+      "850": "#171b24",
+      "800": "#1e232f",
+      "750": "#252b39",
+      "700": "#2f3647",
+      "600": "#40495d",
+      "500": "#5c667d",
+      "400": "#838da4",
+      "300": "#aeb6c8",
+      "200": "#d5dae5",
+      "100": "#eceff4",
+      "50": "#f6f7fa",
+      "0": "#ffffff"
+    },
+    "charcoal": {
+      "950": "#111214",
+      "900": "#17181b",
+      "850": "#1d1f23",
+      "800": "#24272c",
+      "750": "#2c3036",
+      "700": "#363b42",
+      "600": "#4a5059",
+      "500": "#69717c",
+      "400": "#9199a4",
+      "300": "#bcc2cb",
+      "200": "#dde1e6",
+      "100": "#f0f2f4"
+    },
+    "navy": {
+      "800": "#2c2f44",
+      "700": "#3a3d58",
+      "600": "#464966",
+      "500": "#55597d",
+      "400": "#696e99",
+      "300": "#8a90bc"
+    },
+    "steel": {
+      "800": "#223b52",
+      "700": "#2e4f6e",
+      "600": "#3b658c",
+      "500": "#4778a6",
+      "400": "#5b91c4",
+      "300": "#84b3df"
+    },
+    "blue": {
+      "800": "#1a3c6e",
+      "700": "#1f4f94",
+      "600": "#2563c4",
+      "500": "#3378e6",
+      "400": "#5594f5",
+      "300": "#8eb9fb"
+    },
+    "green": {
+      "800": "#1e4727",
+      "700": "#2b6337",
+      "600": "#367a44",
+      "500": "#459655",
+      "400": "#5fb56f"
+    },
+    "amber": {
+      "800": "#5e4314",
+      "700": "#876120",
+      "600": "#b07f2b",
+      "500": "#cfa042",
+      "400": "#e3ba64"
+    },
+    "red": {
+      "800": "#5c171a",
+      "700": "#851e22",
+      "600": "#ad282c",
+      "500": "#cc373c",
+      "400": "#e35c60"
+    },
+    "gold": {
+      "700": "#7c6540",
+      "600": "#a88b5e",
+      "500": "#bfa273",
+      "400": "#d6be96"
+    },
+    "cyan": {
+      "700": "#294857",
+      "600": "#386073",
+      "500": "#477991",
+      "400": "#66a3bf"
+    }
+  },
+  "typography": {
+    "fontFamily": {
+      "sans": "'Inter', 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+      "mono": "'JetBrains Mono', 'Cascadia Mono', 'Consolas', monospace"
+    },
+    "fontSize": {
+      "xs": "11px",
+      "sm": "12px",
+      "md": "13px",
+      "base": "14px",
+      "lg": "15px",
+      "xl": "18px",
+      "2xl": "22px",
+      "3xl": "28px"
+    },
+    "fontWeight": {
+      "regular": 400,
+      "medium": 500,
+      "semibold": 600,
+      "bold": 700
+    },
+    "lineHeight": {
+      "tight": 1.2,
+      "snug": 1.35,
+      "normal": 1.5,
+      "relaxed": 1.65
+    }
+  },
+  "spacing": {
+    "0": "0px",
+    "1": "2px",
+    "2": "4px",
+    "3": "6px",
+    "4": "8px",
+    "5": "10px",
+    "6": "12px",
+    "7": "14px",
+    "8": "16px",
+    "10": "20px",
+    "12": "24px",
+    "16": "32px",
+    "20": "40px"
+  },
+  "radius": {
+    "none": "0px",
+    "xs": "2px",
+    "sm": "4px",
+    "md": "6px",
+    "lg": "8px",
+    "full": "9999px"
+  },
+  "chamfer": {
+    "sm": "5px",
+    "md": "7px",
+    "lg": "9px"
+  },
+  "size": {
+    "controlSm": "26px",
+    "controlMd": "34px",
+    "controlLg": "42px"
+  },
+  "shadow": {
+    "none": "none",
+    "sm": "0 1px 2px rgba(0, 0, 0, 0.28)",
+    "md": "0 4px 12px rgba(0, 0, 0, 0.36)",
+    "glowPrimary": "0 0 10px rgba(91, 145, 196, 0.34)",
+    "glowDanger": "0 0 10px rgba(204, 55, 60, 0.36)"
+  },
+  "motion": {
+    "scheme": "m3-expressive",
+    "spatialFast": { "damping": 0.6, "stiffness": 800, "curve": "cubic-bezier(0.42, 1.67, 0.21, 0.90)", "duration": "350ms" },
+    "spatialDefault": { "damping": 0.8, "stiffness": 380, "curve": "cubic-bezier(0.38, 1.21, 0.22, 1.00)", "duration": "500ms" },
+    "spatialSlow": { "damping": 0.8, "stiffness": 200, "curve": "cubic-bezier(0.39, 1.29, 0.35, 0.98)", "duration": "650ms" },
+    "effectsFast": { "damping": 1.0, "stiffness": 3800, "curve": "cubic-bezier(0.31, 0.94, 0.34, 1.00)", "duration": "150ms" },
+    "effectsDefault": { "damping": 1.0, "stiffness": 1600, "curve": "cubic-bezier(0.34, 0.80, 0.34, 1.00)", "duration": "200ms" },
+    "effectsSlow": { "damping": 1.0, "stiffness": 800, "curve": "cubic-bezier(0.34, 0.88, 0.34, 1.00)", "duration": "300ms" }
+  }
+}

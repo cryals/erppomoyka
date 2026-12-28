@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, ButtonGroup, Input, Label, Range } from '@swk/components';
+import { Button, ButtonGroup, Input, Label, Range, Section } from '@swk/components';
 import { sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 
@@ -50,7 +50,7 @@ export function GasThermoView({ data, lang }: { data: GasThermoState; lang: SwkL
 
   return (
     <div className="swk-stack" style={{ gap: 8 }}>
-      <div className="swk-panel">
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between">
           <div className="swk-row" style={{ gap: 8 }}>
             <Label
@@ -77,9 +77,9 @@ export function GasThermoView({ data, lang }: { data: GasThermoState; lang: SwkL
             {optOn ? tr(lang, 'batOn') : tr(lang, 'batOff')}
           </Button>
         </div>
-      </div>
+      </Section>
 
-      <div className="swk-panel" style={{ gap: 8 }}>
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between">
           <span className="swk-panel__title">{tr(lang, 'thermoTarget')}</span>
           <span className="swk-mono swk-thermo__readout">
@@ -126,7 +126,7 @@ export function GasThermoView({ data, lang }: { data: GasThermoState; lang: SwkL
             </Button>
           </ButtonGroup>
         </div>
-      </div>
+      </Section>
     </div>
   );
 }

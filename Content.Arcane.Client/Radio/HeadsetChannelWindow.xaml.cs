@@ -1,4 +1,3 @@
-using System.Linq;
 using System.Numerics;
 using Content.Client.UserInterface.Controls;
 using Content.Shared.Radio;
@@ -41,12 +40,7 @@ public sealed partial class HeadsetChannelWindow : FancyWindow
     {
         ChannelList.RemoveAllChildren();
 
-        var sorted = channels
-            .Where(id => _prototypes.TryIndex(id, out _))
-            .Select(_prototypes.Index)
-            .OrderBy(channel => RadioChannelOrder.Channels.GetValueOrDefault(channel.ID, int.MaxValue))
-            .ThenBy(channel => channel.Frequency)
-            .ToList();
+        var sorted = RadioChannelOrder.Sorted(_prototypes, channels);
 
         for (var i = 0; i < sorted.Count; i++)
         {

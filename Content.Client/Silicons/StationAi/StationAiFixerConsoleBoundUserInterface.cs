@@ -1,5 +1,9 @@
 using Content.Shared.Silicons.StationAi;
 using Robust.Client.UserInterface;
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
 
 namespace Content.Client.Silicons.StationAi;
 
@@ -7,11 +11,29 @@ public sealed class StationAiFixerConsoleBoundUserInterface(EntityUid owner, Enu
 {
     private StationAiFixerConsoleWindow? _window;
 
+    private SwkAiFixerWindow? _swk; // Arcane
+
     protected override void Open()
     {
         base.Open();
 
-        _window = this.CreateWindow<StationAiFixerConsoleWindow>();
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            _swk = this.OpenSwk<SwkAiFixerWindow>(() => OpenLegacy(true));
+            _swk.Requested += SendStationAiFixerConsoleMessage;
+            _swk.SetEntity(Owner);
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        _swk = null;
+        // Arcane-End
+        _window = fallback ? this.CreateFallbackWindow<StationAiFixerConsoleWindow>() : this.CreateWindow<StationAiFixerConsoleWindow>(); // Arcane-Edit: CreateWindow > fallback-aware creation
         _window.SetOwner(Owner);
 
         _window.SendStationAiFixerConsoleMessageAction += SendStationAiFixerConsoleMessage;
@@ -21,6 +43,7 @@ public sealed class StationAiFixerConsoleBoundUserInterface(EntityUid owner, Enu
     public override void Update()
     {
         base.Update();
+        _swk?.Refresh(); // Arcane
         _window?.UpdateState();
     }
 

@@ -1,4 +1,4 @@
-import { Button, ButtonGroup, Label, Progress } from '@swk/components';
+import { Button, ButtonGroup, Label, Progress, Section } from '@swk/components';
 import { entitySpriteUrl, sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 import { useSprites } from '../App';
@@ -41,7 +41,7 @@ export function PowerChargeView({ data, lang }: { data: PowerChargeState; lang: 
   return (
     <div className="swk-stack" style={{ gap: 8 }}>
       {/* Header: Entity Sprite + Status + Power Switch */}
-      <div className="swk-panel">
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between" style={{ gap: 10 }}>
           <div className="swk-row" style={{ gap: 10, minWidth: 0 }}>
             <div className="swk-sprite-box" style={{ width: 52, height: 52 }}>
@@ -67,7 +67,6 @@ export function PowerChargeView({ data, lang }: { data: PowerChargeState; lang: 
             <Button
               size="small"
               variant={data.on ? 'primary' : 'default'}
-              className={data.on ? 'swk-btn--positive-fill' : undefined}
               selected={data.on}
               onClick={() => sendAction('setPower', { on: true })}
             >
@@ -83,10 +82,10 @@ export function PowerChargeView({ data, lang }: { data: PowerChargeState; lang: 
             </Button>
           </ButtonGroup>
         </div>
-      </div>
+      </Section>
 
       {/* Charge & Telemetry */}
-      <div className="swk-panel" style={{ gap: 8 }}>
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between">
           <span className="swk-panel__title">{tr(lang, 'apcCharge')}</span>
           <span className="swk-mono">
@@ -116,7 +115,7 @@ export function PowerChargeView({ data, lang }: { data: PowerChargeState; lang: 
             </span>
           </div>
         </div>
-      </div>
+      </Section>
     </div>
   );
 }

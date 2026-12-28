@@ -1,6 +1,11 @@
 using Content.Shared.Speech.Components;
 using Robust.Client.UserInterface;
 
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
+
 namespace Content.Client.Weapons.Melee.UI;
 
 /// <summary>
@@ -12,6 +17,10 @@ public sealed partial class MeleeSpeechBoundUserInterface : BoundUserInterface
 
     [ViewVariables]
     private MeleeSpeechWindow? _window;
+    // Arcane-Start
+    private SwkFieldWindow? _swk;
+    private string? _lastBattlecry;
+    // Arcane-End
 
     public MeleeSpeechBoundUserInterface(EntityUid owner, Enum uiKey) : base(owner, uiKey)
     {
@@ -22,11 +31,35 @@ public sealed partial class MeleeSpeechBoundUserInterface : BoundUserInterface
     {
         base.Open();
 
-        _window = this.CreateWindow<MeleeSpeechWindow>();
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled() && _entManager.TryGetComponent<MeleeSpeechComponent>(Owner, out var component))
+        {
+            _swk = this.OpenSwk<SwkFieldWindow>(() => OpenLegacy(true));
+            _swk.Configure(
+                Loc.GetString("melee-speech-menu-title"),
+                _lastBattlecry ?? component.Battlecry ?? string.Empty,
+                Loc.GetString("melee-speech-current-battlecry"),
+                limit: component.MaxBattlecryLength);
+            _swk.OnValue += OnBattlecryChanged;
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        // Arcane-End
+        // Arcane-Edit-Start
+        _window = fallback
+            ? this.CreateFallbackWindow<MeleeSpeechWindow>()
+            : this.CreateWindow<MeleeSpeechWindow>();
+        // Arcane-Edit-End
+        _swk = null; // Arcane
 
         if (_entManager.TryGetComponent(Owner, out MeleeSpeechComponent? speech))
         {
-            _window.SetInitialBattlecry(speech!.Battlecry);
+            _window.SetInitialBattlecry(_lastBattlecry ?? speech!.Battlecry); // Arcane-Edit: speech!.Battlecry > _lastBattlecry ?? speech!.Battlecry
             _window.SetMaxBattlecryLength(speech!.MaxBattlecryLength);
         }
 
@@ -45,6 +78,13 @@ public sealed partial class MeleeSpeechBoundUserInterface : BoundUserInterface
     protected override void UpdateState(BoundUserInterfaceState state)
     {
         base.UpdateState(state);
+        // Arcane-Start
+        if (state is MeleeSpeechBoundUserInterfaceState speech)
+        {
+            _lastBattlecry = speech.CurrentBattlecry;
+            _swk?.SetValue(speech.CurrentBattlecry);
+        }
+        // Arcane-End
         if (_window == null || state is not MeleeSpeechBoundUserInterfaceState cast)
             return;
 

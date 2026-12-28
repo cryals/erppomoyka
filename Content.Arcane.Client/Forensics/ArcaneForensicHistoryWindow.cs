@@ -13,7 +13,7 @@ namespace Content.Arcane.Client.Forensics;
 public sealed class ArcaneForensicHistoryWindow : FancyWindow
 {
     private const float WideLayoutWidth = 625;
-    private const float SelectionTimeout = 1.5f;
+    internal const float SelectionTimeout = 1.5f;
 
     private readonly DynamicLocalizationManager _localization = IoCManager.Resolve<DynamicLocalizationManager>();
     private readonly SpriteSystem _sprites = IoCManager.Resolve<IEntityManager>().System<SpriteSystem>();
@@ -241,6 +241,8 @@ public sealed class ArcaneForensicHistoryWindow : FancyWindow
         RequestSelection(entry, resync: false);
     }
 
+    internal static int NextRequest() => Interlocked.Increment(ref _lastSelectionRequest);
+
     private void RequestSelection(int entry, bool resync)
     {
         if (Command == null)
@@ -248,7 +250,7 @@ public sealed class ArcaneForensicHistoryWindow : FancyWindow
 
         _resyncing = resync;
         _selectionTimeLeft = SelectionTimeout;
-        _pendingSelection = Interlocked.Increment(ref _lastSelectionRequest);
+        _pendingSelection = NextRequest();
         _selectionHint.Visible = false;
         _compare.Disabled = _print.Disabled = true;
         Command.Invoke(new ForensicHistoryCommand(ForensicHistoryAction.Select, entry, selectionRequest: _pendingSelection));
@@ -496,7 +498,7 @@ public sealed class ArcaneForensicHistoryWindow : FancyWindow
 
     private Texture Sprite(string prototype) => _sprites.Frame0(new SpriteSpecifier.EntityPrototype(prototype));
 
-    private static string? CollectorIcon(ForensicSourceKind kind) => kind switch
+    internal static string? CollectorIcon(ForensicSourceKind kind) => kind switch
     {
         ForensicSourceKind.Package => "ArcaneEvidenceBag",
         ForensicSourceKind.FingerprintLift => "ArcaneFingerprintLift",

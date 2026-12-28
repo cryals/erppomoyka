@@ -4,8 +4,8 @@
                       Title="{Loc 'paint-window-title'}"
                       MinSize="700 500"
                       SetSize="840 560">
-    <BoxContainer Orientation="Horizontal" Margin="8" SeparationOverride="8">
-        <BoxContainer Orientation="Vertical" MinWidth="260" SeparationOverride="6">
+    <BoxContainer Name="EditorBody" Orientation="Horizontal" Margin="8" SeparationOverride="8">
+        <BoxContainer Name="NativeTools" Orientation="Vertical" MinWidth="260" SeparationOverride="6">
             <BoxContainer Name="EditPanel" Orientation="Vertical" SeparationOverride="6">
                 <Label Text="{Loc 'paint-window-tools'}" StyleClasses="LabelSubText" />
                 <BoxContainer Name="ToolButtons" Orientation="Horizontal" SeparationOverride="4" />

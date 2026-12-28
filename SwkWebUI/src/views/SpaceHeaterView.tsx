@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, ButtonGroup, Label, Progress } from '@swk/components';
+import { Button, ButtonGroup, Label, Progress, Section } from '@swk/components';
 import { sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 
@@ -54,7 +54,7 @@ export function SpaceHeaterView({ data, lang }: { data: SpaceHeaterState; lang: 
 
   return (
     <div className="swk-stack" style={{ gap: 8 }}>
-      <div className="swk-panel" style={{ gap: 8 }}>
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between">
           <div className="swk-row" style={{ gap: 8 }}>
             <span className="swk-panel__title">{tr(lang, 'atmosPower')}</span>
@@ -96,9 +96,9 @@ export function SpaceHeaterView({ data, lang }: { data: SpaceHeaterState; lang: 
             ))}
           </ButtonGroup>
         </div>
-      </div>
+      </Section>
 
-      <div className="swk-panel" style={{ gap: 8 }}>
+      <Section size="xsmall" className="swk-panel">
         <div className="swk-row swk-row--between">
           <span className="swk-panel__title">{tr(lang, 'heaterThermostat')}</span>
           <span className="swk-mono swk-item__sub">
@@ -137,9 +137,9 @@ export function SpaceHeaterView({ data, lang }: { data: SpaceHeaterState; lang: 
           variant={celsius > 30 ? 'warning' : celsius < 10 ? 'primary' : 'success'}
           size="small"
         />
-      </div>
+      </Section>
 
-      <div className="swk-panel" style={{ gap: 6 }}>
+      <Section size="xsmall" className="swk-panel">
         <span className="swk-panel__title">{tr(lang, 'heaterPowerLevel')}</span>
         <ButtonGroup fullWidth>
           {data.powerLevels.map((p) => (
@@ -157,7 +157,7 @@ export function SpaceHeaterView({ data, lang }: { data: SpaceHeaterState; lang: 
             </Button>
           ))}
         </ButtonGroup>
-      </div>
+      </Section>
     </div>
   );
 }

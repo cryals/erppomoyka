@@ -6,6 +6,7 @@ import {
   Checkbox,
   Input,
   Label,
+  Placeholder,
   Search,
   Select,
   Tab,
@@ -164,7 +165,6 @@ export function AdminMenuView({ data, lang }: { data: AdminMenuState; lang: SwkL
             icon={btn.icon}
             fullWidth
             disabled={!btn.allowed}
-            selected={isArmed}
             title={btn.allowed ? btn.label : tr(lang, 'adminNoPerm')}
             onClick={() => triggerAction(btn)}
           >
@@ -319,7 +319,6 @@ export function AdminMenuView({ data, lang }: { data: AdminMenuState; lang: SwkL
               variant="danger"
               icon="power_settings_new"
               disabled={!data.server.canShutdown}
-              selected={armedAction === 'shutdown'}
               onClick={() => {
                 if (armedAction !== 'shutdown') {
                   setArmedAction('shutdown');
@@ -331,40 +330,45 @@ export function AdminMenuView({ data, lang }: { data: AdminMenuState; lang: SwkL
             >
               {armedAction === 'shutdown' ? tr(lang, 'adminConfirmDanger') : 'Shutdown'}
             </Button>
-            <Button
-              variant={data.server.oocEnabled ? 'primary' : 'default'}
-              selected={data.server.oocEnabled}
-              icon="chat"
-              disabled={!data.server.canToggleChat}
-              onClick={() => sendAction('action', { id: 'toggle_ooc' })}
-            >
-              OOC: {data.server.oocEnabled ? 'ON' : 'OFF'}
-            </Button>
-            <Button
-              variant={data.server.loocEnabled ? 'primary' : 'default'}
-              selected={data.server.loocEnabled}
-              icon="chat"
-              disabled={!data.server.canToggleChat}
-              onClick={() => sendAction('action', { id: 'toggle_looc' })}
-            >
-              LOOC: {data.server.loocEnabled ? 'ON' : 'OFF'}
-            </Button>
-            <Button
-              variant={data.server.deadChatEnabled ? 'primary' : 'default'}
-              selected={data.server.deadChatEnabled}
-              icon="chat"
-              disabled={!data.server.canToggleChat}
-              onClick={() => sendAction('action', { id: 'toggle_deadchat' })}
-            >
-              DeadChat: {data.server.deadChatEnabled ? 'ON' : 'OFF'}
-            </Button>
+            <ButtonGroup fullWidth>
+              <Button
+                size="small"
+                variant={data.server.oocEnabled ? 'primary' : 'default'}
+                selected={data.server.oocEnabled}
+                icon="chat"
+                disabled={!data.server.canToggleChat}
+                onClick={() => sendAction('action', { id: 'toggle_ooc' })}
+              >
+                OOC: {data.server.oocEnabled ? 'ON' : 'OFF'}
+              </Button>
+              <Button
+                size="small"
+                variant={data.server.loocEnabled ? 'primary' : 'default'}
+                selected={data.server.loocEnabled}
+                icon="chat"
+                disabled={!data.server.canToggleChat}
+                onClick={() => sendAction('action', { id: 'toggle_looc' })}
+              >
+                LOOC: {data.server.loocEnabled ? 'ON' : 'OFF'}
+              </Button>
+              <Button
+                size="small"
+                variant={data.server.deadChatEnabled ? 'primary' : 'default'}
+                selected={data.server.deadChatEnabled}
+                icon="chat"
+                disabled={!data.server.canToggleChat}
+                onClick={() => sendAction('action', { id: 'toggle_deadchat' })}
+              >
+                DeadChat: {data.server.deadChatEnabled ? 'ON' : 'OFF'}
+              </Button>
+            </ButtonGroup>
           </div>
 
           <span className="swk-panel__title" style={{ marginTop: 6 }}>
             {tr(lang, 'adminAfkTimers')}
           </span>
 
-          <div className="swk-list">
+          <div className="swk-v-list">
             {[
               { key: 'afk.time', label: 'AFK Time', value: afkTime, set: setAfkTime },
               { key: 'afk.admin_time', label: 'Admin AFK Time', value: adminAfkTime, set: setAdminAfkTime },
@@ -419,7 +423,7 @@ export function AdminMenuView({ data, lang }: { data: AdminMenuState; lang: SwkL
             </Button>
           </div>
 
-          <div className="swk-row swk-row--wrap">
+          <ButtonGroup orientation="vertical" fullWidth>
             <Button
               size="small"
               variant={data.panic.disableWithAdmins ? 'primary' : 'default'}
@@ -456,9 +460,9 @@ export function AdminMenuView({ data, lang }: { data: AdminMenuState; lang: SwkL
             >
               Show reason
             </Button>
-          </div>
+          </ButtonGroup>
 
-          <div className="swk-list">
+          <div className="swk-v-list">
             <div className="swk-item">
               <span className="swk-item__name">Min account age (min)</span>
               <div className="swk-row">
@@ -527,7 +531,7 @@ export function AdminMenuView({ data, lang }: { data: AdminMenuState; lang: SwkL
           </div>
 
           {filteredPlayers.length === 0 ? (
-            <div className="swk-empty">{tr(lang, 'empty')}</div>
+            <Placeholder title={tr(lang, 'empty')} />
           ) : (
             <Table columns={playerColumns} rows={filteredPlayers} compact striped hover />
           )}
@@ -570,7 +574,7 @@ export function AdminMenuView({ data, lang }: { data: AdminMenuState; lang: SwkL
           </div>
 
           {filteredObjects.length === 0 ? (
-            <div className="swk-empty">{tr(lang, 'empty')}</div>
+            <Placeholder title={tr(lang, 'empty')} />
           ) : (
             <Table columns={objectColumns} rows={filteredObjects} compact striped hover />
           )}

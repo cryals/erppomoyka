@@ -1,0 +1,25 @@
+.swk-v-forensic {
+  height: 100%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+
+  &__columns {
+    display: grid;
+    grid-template-columns: minmax(200px, 2fr) minmax(0, 3fr);
+    gap: 8px;
+    flex: 1;
+    min-height: 180px;
+  }
+
+  .swk-panel--scroll > * {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 625px) {
+  .swk-v-forensic__columns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(130px, 2fr) minmax(180px, 3fr);
+    min-height: 318px;
+  }
+}

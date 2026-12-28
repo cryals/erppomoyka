@@ -2,6 +2,11 @@
 
 using Content.Medical.Shared.Augments;
 using Robust.Client.Input;
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client.UserInterface.Controls;
+using Content.Shared.Storage;
+// Arcane-End
 
 namespace Content.Medical.Client.Augments;
 
@@ -21,6 +26,32 @@ public sealed partial class AugmentToolPanelMenuBoundUserInterface : BoundUserIn
     protected override void Open()
     {
         base.Open();
+
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled() && _ent.TryGetComponent<StorageComponent>(Owner, out var storage))
+        {
+            var options = new List<RadialMenuOptionBase>();
+            foreach (var tool in storage.StoredItems.Keys)
+            {
+                options.Add(new RadialMenuActionOption<EntityUid?>(SendSwitchMessage, tool)
+                {
+                    Order = options.Count,
+                    ToolTip = _ent.GetComponent<MetaDataComponent>(tool).EntityName,
+                    IconSpecifier = new RadialMenuEntityIconSpecifier(tool),
+                });
+            }
+
+            options.Add(new RadialMenuActionOption<EntityUid?>(SendSwitchMessage, null)
+            {
+                Order = options.Count,
+                ToolTip = "−",
+            });
+            var radial = this.CreateWindow<SimpleRadialMenu>();
+            radial.SetButtons(options);
+            radial.OpenOverMouseScreenPosition();
+            return;
+        }
+        // Arcane-End
 
         _menu = this.CreateWindow<AugmentToolPanelMenu>();
         _menu.SetEntity(Owner);

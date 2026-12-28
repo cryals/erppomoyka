@@ -17,17 +17,15 @@ namespace Content.Client._Arcane.SwkWebUI;
 
 /// <summary>
 /// Embeds a locked-down CEF WebViewControl serving the SPACE-WEB-KIT SPA from Resources/SwkWebUI,
-/// overlays a native SS14 skeleton only during initial cold start (with a theme-matched opaque backdrop
-/// behind the WebView for flicker-free live resizing), coalesces state pushes to once per render frame
-/// (eliminating client prediction rollback flicker), and properly lets WebViewControl close its CEF browser
-/// on tree exit so zero zombie browsers ever leak.
+/// masks cold starts and resizes until the matching browser frame is ready, and coalesces state updates.
 /// </summary>
 public sealed partial class SwkWebViewHost : Control
 {
     public const string HostName = "swk.local";
     public const string EntryUrl = "http://swk.local/index.html";
     private const float ReadyTimeoutSeconds = 10f;
-    private const float PaintFallbackRevealSeconds = 0.45f;
+    private const float PaintFallbackRevealSeconds = 0.65f;
+    private const float ResizeQuietSeconds = 0.22f;
 
     [Dependency] private IResourceManager _res = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
@@ -46,11 +44,14 @@ public sealed partial class SwkWebViewHost : Control
     private readonly string _viewName;
 
     private bool _isReady;
+    private int _paintGeneration;
+    private float _resizeRemaining;
     private bool _awaitingPaint;
     private float _awaitingPaintElapsed;
     private bool _needsFreshWebView;
     private bool _fallbackTriggered;
     private bool _disposed;
+    private bool _subscribed;
     private float _elapsedSinceStart;
     private string? _pendingStateJson;
     private bool _stateDirty;
@@ -81,7 +82,7 @@ public sealed partial class SwkWebViewHost : Control
             PanelOverride = _backdropStyle,
         };
 
-        _skeleton = new SwkSkeletonOverlay();
+        _skeleton = new SwkSkeletonOverlay { ReservesSpace = true };
         _skeleton.ShowImmediately();
 
         _spriteCapture = new SwkSpriteCaptureControl();
@@ -91,8 +92,6 @@ public sealed partial class SwkWebViewHost : Control
         AddChild(_backdrop);
         AddChild(_spriteCapture);
         AddChild(_skeleton);
-
-        SubscribePreferences();
     }
 
     private void AttachFreshWebView()
@@ -138,6 +137,7 @@ public sealed partial class SwkWebViewHost : Control
         if (_disposed)
             return;
 
+        SubscribePreferences();
         // Defer WebViewControl creation/mount to the end of the UI frame (outside DoFrameUpdateRecursive
         // AND outside Simulation.Tick prediction rollbacks). If a predicted BUI opens and is immediately
         // disposed during client prediction rollback/replay, ZERO Chromium browsers are spawned!
@@ -147,6 +147,7 @@ public sealed partial class SwkWebViewHost : Control
     protected override void ExitedTree()
     {
         base.ExitedTree();
+        UnsubscribePreferences();
 
         // CRITICAL: Do NOT call RemoveChild(_webView) synchronously here!
         // Control._propagateExitTree() sets Root = null BEFORE calling ExitedTree(), then iterates
@@ -158,6 +159,8 @@ public sealed partial class SwkWebViewHost : Control
         _needsFreshWebView = true;
         _isReady = false;
         _awaitingPaint = false;
+        _paintGeneration++;
+        _resizeRemaining = 0f;
         _elapsedSinceStart = 0f;
         _lastSentStateJson = null;
         _stateDirty = _pendingStateJson != null;
@@ -194,6 +197,12 @@ public sealed partial class SwkWebViewHost : Control
             _spriteCapture.RequestCapture(key, entity, direction);
     }
 
+    public void RequestIcon(string key, SpriteSpecifier icon)
+    {
+        if (!_disposed)
+            _spriteCapture.RequestIcon(key, icon);
+    }
+
     public void RequestPrototypeSprite(string protoId)
     {
         if (!_disposed)
@@ -224,6 +233,15 @@ public sealed partial class SwkWebViewHost : Control
         PushRawMessage(SwkWebUiSupport.BuildPreferencesJson(_cfg));
     }
 
+    protected override void Resized()
+    {
+        base.Resized();
+        _paintGeneration++;
+        _awaitingPaint = false;
+        _skeleton.ShowImmediately();
+        _resizeRemaining = _isReady ? ResizeQuietSeconds : 0f;
+    }
+
     protected override void FrameUpdate(FrameEventArgs args)
     {
         base.FrameUpdate(args);
@@ -242,7 +260,13 @@ public sealed partial class SwkWebViewHost : Control
             }
         }
 
-        if (_awaitingPaint)
+        if (_resizeRemaining > 0f)
+        {
+            _resizeRemaining -= args.DeltaSeconds;
+            if (_resizeRemaining <= 0f)
+                RequestJsPaintAck();
+        }
+        else if (_awaitingPaint)
         {
             _awaitingPaintElapsed += args.DeltaSeconds;
             if (_awaitingPaintElapsed >= PaintFallbackRevealSeconds)
@@ -268,11 +292,12 @@ public sealed partial class SwkWebViewHost : Control
                         PushRawMessage(_pendingStateJson);
                     }
                     FlushCapturedSprites();
-                    _awaitingPaint = true;
-                    _awaitingPaintElapsed = 0f;
                     RequestJsPaintAck();
                     break;
                 case "__painted":
+                    if (!_awaitingPaint || SwkJsonParser.Parse(msg.PayloadJson).GetInt("generation", -1) != _paintGeneration)
+                        break;
+
                     _awaitingPaint = false;
                     _skeleton.BeginFadeOut();
                     break;
@@ -295,14 +320,23 @@ public sealed partial class SwkWebViewHost : Control
                     var parsedPayload = SwkJsonParser.Parse(msg.PayloadJson);
                     UserInterfaceManager.DeferAction(() =>
                     {
+                        if (_disposed || !IsInsideTree)
+                            return;
+
+                        OnAction?.Invoke(actionName, parsedPayload);
+                        // Local actions can publish state after the regular frame flush.
                         if (!_disposed && IsInsideTree)
-                            OnAction?.Invoke(actionName, parsedPayload);
+                            FlushState();
                     });
                     break;
             }
         }
 
-        // Flush coalesced state update once per render frame after prediction has settled.
+        FlushState();
+    }
+
+    private void FlushState()
+    {
         if (_isReady && _stateDirty && _pendingStateJson != null)
         {
             _stateDirty = false;
@@ -329,7 +363,7 @@ public sealed partial class SwkWebViewHost : Control
             SwkUiCVars.PaletteCyan,
             StringComparison.OrdinalIgnoreCase);
 
-        return isCyan ? Color.FromHex("#131619") : Color.FromHex("#13151d");
+        return isCyan ? Color.FromHex("#131619") : Color.FromHex("#1e1e22");
     }
 
     private void OnEntitySpriteCaptured(string key, int version)
@@ -383,7 +417,9 @@ public sealed partial class SwkWebViewHost : Control
 
         try
         {
-            _webView.ExecuteJavaScript("if(window.__swkRequestPaintAck){window.__swkRequestPaintAck();}");
+            _awaitingPaint = true;
+            _awaitingPaintElapsed = 0f;
+            _webView.ExecuteJavaScript($"window.__swkRequestPaintAck?.({_paintGeneration});");
         }
         catch
         {
@@ -463,9 +499,16 @@ public sealed partial class SwkWebViewHost : Control
             return;
         }
 
-        if (string.Equals(path, "/__swk__/font/DSEG7Classic-Regular.ttf", StringComparison.Ordinal))
+        var font = path switch
         {
-            if (_res.TryContentFileRead(new ResPath("/Fonts/_Arcane/DSEG/DSEG7Classic-Regular.ttf"), out var fontStream))
+            "/__swk__/font/DSEG7Classic-Regular.ttf" => "/Fonts/_Arcane/DSEG/DSEG7Classic-Regular.ttf",
+            "/__swk__/font/NotoSansDisplay-Regular.ttf" => "/Fonts/NotoSansDisplay/NotoSansDisplay-Regular.ttf",
+            "/__swk__/font/NotoSansDisplay-Bold.ttf" => "/Fonts/NotoSansDisplay/NotoSansDisplay-Bold.ttf",
+            _ => null,
+        };
+        if (font != null)
+        {
+            if (_res.TryContentFileRead(new ResPath(font), out var fontStream))
             {
                 context.DoRespondStream(fontStream, "font/ttf", HttpStatusCode.OK);
                 return;
@@ -780,6 +823,7 @@ public sealed partial class SwkWebViewHost : Control
 
     private void SubscribePreferences()
     {
+        _subscribed = true;
         _cfg.OnValueChanged(SwkUiCVars.Palette, OnStringPrefChanged);
         _cfg.OnValueChanged(SwkUiCVars.ColorMode, OnStringPrefChanged);
         _cfg.OnValueChanged(SwkUiCVars.Shape, OnStringPrefChanged);
@@ -789,6 +833,10 @@ public sealed partial class SwkWebViewHost : Control
 
     private void UnsubscribePreferences()
     {
+        if (!_subscribed)
+            return;
+
+        _subscribed = false;
         _cfg.UnsubValueChanged(SwkUiCVars.Palette, OnStringPrefChanged);
         _cfg.UnsubValueChanged(SwkUiCVars.ColorMode, OnStringPrefChanged);
         _cfg.UnsubValueChanged(SwkUiCVars.Shape, OnStringPrefChanged);

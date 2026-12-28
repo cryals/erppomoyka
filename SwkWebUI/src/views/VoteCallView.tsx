@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Select } from '@swk/components';
+import { Alert, Button, Select, Section } from '@swk/components';
 import { sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 
@@ -50,7 +50,7 @@ export function VoteCallView({ data, lang }: { data: VoteCallState; lang: SwkLan
 
   return (
     <div className="swk-stack">
-      <div className="swk-panel">
+      <Section size="xsmall" className="swk-panel">
         <span className="swk-panel__title">{tr(lang, 'voteType')}</span>
         <Select
           value={String(activeType?.id ?? 0)}
@@ -60,7 +60,7 @@ export function VoteCallView({ data, lang }: { data: VoteCallState; lang: SwkLan
             sendAction('selectType', { typeId: Number.parseInt(val, 10) });
           }}
         />
-      </div>
+      </Section>
 
       {activeType && !activeType.available && activeType.timeoutText && (
         <Alert variant="warning" icon="timer">
@@ -75,7 +75,7 @@ export function VoteCallView({ data, lang }: { data: VoteCallState; lang: SwkLan
       )}
 
       {isVotekick && data.isAllowedVotekick && (
-        <div className="swk-panel">
+        <Section size="xsmall" className="swk-panel">
           <span className="swk-panel__title">{tr(lang, 'votePlayer')}</span>
           <div className="swk-row">
             <div className="swk-grow">
@@ -104,7 +104,7 @@ export function VoteCallView({ data, lang }: { data: VoteCallState; lang: SwkLan
             options={data.reasons.map((r) => ({ value: r.id, label: r.label }))}
             onChange={setSelectedReason}
           />
-        </div>
+        </Section>
       )}
 
       {isVotekick && (

@@ -1,0 +1,728 @@
+// SPACE-WEB-KIT — Unified SS14 + TGUI Button & ButtonGroup Styles (M3 Expressive Motion)
+// 1:1 Web & S&box Razor Panels parity:
+// - Pixel-crisp 1px thin outline across ALL 6 edges including 45deg SS14 chamfers.
+// - M3 Expressive split physics: Spatial Fast spring (damping 0.6, stiffness 800) for press/morph/neighbors,
+//   Effects Fast spring (damping 1.0, zero overshoot) for background/border/color/filter.
+// - Expressive Shape Morph: 45deg chamfer cut morphs on press/selected (SS14 mode) and border-radius morphs
+//   smoothly in TGUI Sharp & S&box mode.
+// - Connected ButtonGroup neighbor physics: active/pressed button expands cleanly while siblings yield
+//   without breaking the shared 1px seam or shifting external layout.
+
+@keyframes swk-btn-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.swk-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  user-select: none;
+  vertical-align: middle;
+
+  &.material-symbols-sharp {
+    // Keep fallback ligature text inside the glyph box while the local font loads.
+    overflow: clip;
+    font-family: 'Material Symbols Sharp';
+  }
+}
+
+.swk-btn {
+  // Component-scoped CSS variables for zero-duplication two-layer thin chamfer border
+  --_btn-bg: var(--swk-default-bg);
+  --_btn-border: var(--swk-default-border);
+  --_btn-cut: var(--swk-surface-cut-md, 7px);
+  --_btn-px: 13px;
+  --_btn-radius: var(--swk-control-radius, 2px);
+
+  position: relative;
+  z-index: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 var(--_btn-px);
+  height: 30px;
+  border: 0;
+  background-color: transparent;
+  color: var(--swk-text-primary);
+  font-family: var(--swk-font-sans);
+  font-size: var(--swk-text-md);
+  font-weight: var(--swk-weight-semibold);
+  letter-spacing: 0.012em;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+  cursor: pointer;
+  vertical-align: middle;
+  flex-shrink: 0;
+  outline: none;
+
+  // M3 Expressive split motion: spatial spring on geometry/transform/morph, effects spring on color/filter/opacity
+  transition:
+    transform var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    --_btn-cut var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    padding var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    flex-grow var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve),
+    filter var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve),
+    opacity var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+
+  // Layer 1: Thin 1px outer perimeter polygon (45deg top-right & bottom-left SS14 chamfers)
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    background-color: var(--_btn-border);
+    clip-path: polygon(
+      0 0,
+      calc(100% - var(--_btn-cut)) 0,
+      100% var(--_btn-cut),
+      100% 100%,
+      var(--_btn-cut) 100%,
+      0 calc(100% - var(--_btn-cut))
+    );
+    transition:
+      background-color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve),
+      border-radius var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve);
+  }
+
+  // Layer 2: Inner fill polygon inset by exact 1px -> razor-sharp 1px border locked to --_btn-cut every frame!
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    background-color: var(--_btn-bg);
+    clip-path: polygon(
+      0 0,
+      calc(100% - max(0px, calc(var(--_btn-cut) - 0.6px))) 0,
+      100% max(0px, calc(var(--_btn-cut) - 0.6px)),
+      100% 100%,
+      max(0px, calc(var(--_btn-cut) - 0.6px)) 100%,
+      0 calc(100% - max(0px, calc(var(--_btn-cut) - 0.6px)))
+    );
+    transition:
+      background-color var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve),
+      border-radius var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve);
+  }
+
+  // TGUI Rectilinear Mode (when [data-swk-shape='tgui'] or .swk-btn--square) — maps 1:1 to S&box border-radius
+  [data-swk-shape='tgui'] &,
+  &.swk-btn--square {
+    --_btn-cut: 0px;
+
+    &::before {
+      clip-path: none;
+      border-radius: var(--_btn-radius);
+    }
+
+    &::after {
+      clip-path: none;
+      border-radius: max(1px, calc(var(--_btn-radius) - 1px));
+    }
+  }
+
+  // Sizes (TGUI high-density ergonomics)
+  &--small {
+    --_btn-cut: var(--swk-surface-cut-sm, 5px);
+    --_btn-px: 9px;
+    height: 24px;
+    font-size: var(--swk-text-xs);
+    gap: 5px;
+  }
+
+  &--medium {
+    --_btn-cut: var(--swk-surface-cut-md, 7px);
+    --_btn-px: 13px;
+    height: 30px;
+    font-size: var(--swk-text-md);
+    gap: 6px;
+  }
+
+  &--large {
+    --_btn-cut: var(--swk-surface-cut-lg, 9px);
+    --_btn-px: 18px;
+    height: 38px;
+    font-size: var(--swk-text-base);
+    gap: 7px;
+  }
+
+  &--icon-only {
+    --_btn-px: 0px;
+    width: 30px;
+
+    &.swk-btn--small {
+      width: 24px;
+    }
+
+    &.swk-btn--large {
+      width: 38px;
+    }
+  }
+
+  &--full-width {
+    display: flex;
+    width: 100%;
+  }
+
+  // Hover lift & micro icon response (gated for fine pointers so touch taps never stick)
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading):not(:active):not(.swk-is-active) {
+      transform: translateY(var(--swk-motion-hover-lift, -1px));
+
+      .swk-btn__icon {
+        transform: scale(1.06);
+      }
+
+      .swk-btn__icon--right {
+        transform: translateX(var(--swk-motion-icon-nudge, 2px)) scale(1.04);
+      }
+    }
+  }
+
+  &.swk-is-hovered:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading) {
+    transform: translateY(var(--swk-motion-hover-lift, -1px));
+
+    .swk-btn__icon {
+      transform: scale(1.06);
+    }
+
+    .swk-btn__icon--right {
+      transform: translateX(var(--swk-motion-icon-nudge, 2px)) scale(1.04);
+    }
+  }
+
+  // Unified M3E Expressive Press & Shape Morph across ALL variants (including ghost & link)
+  &:active:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading),
+  &.swk-is-active:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading) {
+    --_btn-cut: var(--swk-motion-morph-cut-press, 3px);
+    --_btn-radius: var(--swk-motion-morph-radius-press, 7px);
+    // Press feedback must survive even a single CEF frame. Animate the release as usual.
+    &, &::before, &::after, .swk-btn__icon {
+      transition-duration: 0s;
+    }
+
+    transform: scale(var(--swk-motion-press-scale, 0.945)) translateY(1px);
+
+    &.swk-btn--small {
+      --_btn-cut: min(var(--swk-motion-morph-cut-press, 3px), 2.5px);
+    }
+
+    .swk-btn__icon {
+      transform: scale(0.9);
+    }
+  }
+
+  // =========================================================================
+  // Semantic Variants (SS14 Palette + Thin 1px Outline)
+  // =========================================================================
+
+  &--default {
+    --_btn-bg: var(--swk-default-bg);
+    --_btn-border: var(--swk-default-border);
+    color: var(--swk-text-primary);
+
+    &:hover:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading),
+    &.swk-is-hovered {
+      --_btn-bg: var(--swk-default-hover);
+      --_btn-border: var(--swk-default-border-hover);
+    }
+
+    &:active:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading),
+    &.swk-is-active {
+      --_btn-bg: var(--swk-default-active);
+      --_btn-border: var(--swk-default-border);
+    }
+  }
+
+  &--primary {
+    --_btn-bg: var(--swk-primary);
+    --_btn-border: var(--swk-primary-border);
+    color: var(--swk-text-on-accent);
+
+    &:hover:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading),
+    &.swk-is-hovered {
+      --_btn-bg: var(--swk-primary-hover);
+      --_btn-border: var(--swk-primary-top);
+    }
+
+    &:active:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading),
+    &.swk-is-active {
+      --_btn-bg: var(--swk-primary-active);
+      --_btn-border: var(--swk-primary-border);
+    }
+  }
+
+  &--secondary {
+    --_btn-bg: var(--swk-secondary);
+    --_btn-border: var(--swk-secondary-border);
+    color: var(--swk-text-on-accent);
+
+    &:hover:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading),
+    &.swk-is-hovered {
+      --_btn-bg: var(--swk-secondary-hover);
+      --_btn-border: var(--swk-secondary-top);
+    }
+
+    &:active:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading),
+    &.swk-is-active {
+      --_btn-bg: var(--swk-secondary-active);
+      --_btn-border: var(--swk-secondary-border);
+    }
+  }
+
+  &--danger {
+    --_btn-bg: var(--swk-danger);
+    --_btn-border: var(--swk-danger-border);
+    color: var(--swk-text-on-accent);
+
+    &:hover:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading),
+    &.swk-is-hovered {
+      --_btn-bg: var(--swk-danger-hover);
+      --_btn-border: var(--swk-danger-top);
+    }
+
+    &:active:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading),
+    &.swk-is-active {
+      --_btn-bg: var(--swk-danger-active);
+      --_btn-border: var(--swk-danger-border);
+    }
+  }
+
+  &--ghost {
+    --_btn-bg: transparent;
+    --_btn-border: transparent;
+    color: var(--swk-text-secondary);
+
+    &:hover:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading),
+    &.swk-is-hovered {
+      --_btn-bg: var(--swk-ghost-hover);
+      --_btn-border: var(--swk-border-default);
+      color: var(--swk-text-primary);
+    }
+
+    &:active:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading),
+    &.swk-is-active {
+      --_btn-bg: var(--swk-ghost-active);
+      --_btn-border: var(--swk-border-strong);
+      color: var(--swk-text-primary);
+    }
+  }
+
+  &--link {
+    --_btn-bg: transparent;
+    --_btn-border: transparent;
+    --_btn-px: 4px;
+    color: var(--swk-link-text);
+
+    &::before,
+    &::after {
+      display: none;
+    }
+
+    &:hover:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading),
+    &.swk-is-hovered {
+      color: var(--swk-link-hover);
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    &:active:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading),
+    &.swk-is-active {
+      color: var(--swk-highlight);
+    }
+  }
+
+  // =========================================================================
+  // Redesigned Focus State (Crisp thin illuminated 1px rim + soft contour halo)
+  // =========================================================================
+  &:focus-visible,
+  &.swk-is-focused {
+    --_btn-border: var(--swk-focus-border);
+    filter: drop-shadow(0 0 3px var(--swk-focus-halo));
+    z-index: 3;
+
+    &.swk-btn--link {
+      filter: none;
+      text-decoration: underline;
+      text-decoration-color: var(--swk-focus-border);
+      text-underline-offset: 4px;
+    }
+  }
+
+  // Selected (SS14 Positive Green toggle + M3E expressive corner/chamfer morph!)
+  &.swk-is-selected:not(:disabled):not(.swk-is-disabled) {
+    --_btn-bg: var(--swk-positive);
+    --_btn-border: var(--swk-positive-border);
+    --_btn-cut: var(--swk-motion-morph-cut-selected, 9px);
+    --_btn-radius: var(--swk-motion-morph-radius-selected, 5px);
+    color: var(--swk-text-on-accent);
+
+    &.swk-btn--small {
+      --_btn-cut: min(var(--swk-motion-morph-cut-selected, 9px), 6.5px);
+    }
+
+    &:hover,
+    &.swk-is-hovered {
+      --_btn-bg: var(--swk-positive-hover);
+      --_btn-border: var(--swk-positive-border);
+    }
+
+    &:active,
+    &.swk-is-active {
+      --_btn-bg: var(--swk-positive-active);
+      --_btn-cut: var(--swk-motion-morph-cut-press, 3px);
+      --_btn-radius: var(--swk-motion-morph-radius-press, 7px);
+    }
+  }
+
+  // Disabled
+  &:disabled,
+  &.swk-is-disabled {
+    --_btn-bg: var(--swk-disabled-bg);
+    --_btn-border: var(--swk-disabled-border);
+    color: var(--swk-disabled-text);
+    cursor: not-allowed;
+    opacity: 0.82;
+
+    &.swk-btn--ghost,
+    &.swk-btn--link {
+      --_btn-bg: transparent;
+      --_btn-border: transparent;
+    }
+  }
+
+  // Loading
+  &.swk-is-loading {
+    cursor: progress;
+    opacity: 0.92;
+  }
+}
+
+.swk-btn__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  transition: transform var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve);
+}
+
+.swk-btn__label {
+  display: inline-block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.15;
+}
+
+.swk-btn__spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--swk-radius-full);
+  animation:
+    swk-btn-spin 0.65s linear infinite,
+    swk-m3-pop-in var(--swk-motion-spatial-fast-duration) var(--swk-motion-spatial-fast-curve),
+    swk-m3-fade-in var(--swk-motion-effects-fast-duration) var(--swk-motion-effects-fast-curve);
+  flex-shrink: 0;
+
+  .swk-btn--small & {
+    width: 11px;
+    height: 11px;
+    border-width: 1.75px;
+  }
+
+  .swk-btn--large & {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+// =========================================================================
+// ButtonGroup — Seamless SS14 OpenRight / OpenBoth / OpenLeft + M3E Connected Physics
+// Pressed/selected button expands expressively while adjacent siblings yield gently
+// without breaking the shared 1px perimeter seam!
+// =========================================================================
+.swk-btn-group {
+  display: inline-flex;
+  align-items: stretch;
+
+  &--horizontal {
+    flex-direction: row;
+
+    > .swk-btn {
+      // Override standalone hover lift inside connected strip so the horizontal rail stays aligned
+      &:hover:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading) {
+        transform: none;
+      }
+
+      // Connected M3E press: subtle horizontal expansion & vertical compress instead of detaching from seams
+      &:active:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading),
+      &.swk-is-active:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading) {
+        transform: scaleY(0.955);
+        padding-left: calc(var(--_btn-px) + var(--swk-motion-group-neighbor-shift, 1px) * 2);
+        padding-right: calc(var(--_btn-px) + var(--swk-motion-group-neighbor-shift, 1px) * 2);
+        z-index: 3;
+      }
+
+      // Adjacent siblings gently yield when a neighbor is pressed (keeps outer group width steady!)
+      &:active:not(:disabled) + .swk-btn:not(.swk-btn--icon-only),
+      &.swk-is-active + .swk-btn:not(.swk-btn--icon-only) {
+        padding-left: max(4px, calc(var(--_btn-px) - var(--swk-motion-group-neighbor-shift, 1px)));
+        padding-right: max(4px, calc(var(--_btn-px) - var(--swk-motion-group-neighbor-shift, 1px)));
+      }
+
+      &:not(.swk-btn--icon-only):has(+ .swk-btn:active:not(:disabled)),
+      &:not(.swk-btn--icon-only):has(+ .swk-btn.swk-is-active) {
+        padding-left: max(4px, calc(var(--_btn-px) - var(--swk-motion-group-neighbor-shift, 1px)));
+        padding-right: max(4px, calc(var(--_btn-px) - var(--swk-motion-group-neighbor-shift, 1px)));
+      }
+
+      // Selected item inside connected group gets subtle presence without jarring seam gaps
+      &.swk-is-selected:not(:disabled):not(.swk-is-disabled) {
+        z-index: 2;
+      }
+    }
+
+    > .swk-btn:not(:first-child) {
+      margin-left: -1px;
+    }
+
+    // Middle buttons: OpenBoth (clean square rectangle, subtle inner-corner morph in TGUI mode when selected)
+    > .swk-btn:not(:first-child):not(:last-child) {
+      &::before,
+      &::after {
+        clip-path: none;
+        border-radius: 0;
+      }
+    }
+
+    // First button: OpenRight (bottom-left chamfer only)
+    > .swk-btn:first-child:not(:last-child) {
+      &::before {
+        clip-path: polygon(
+          0 0,
+          100% 0,
+          100% 100%,
+          var(--_btn-cut) 100%,
+          0 calc(100% - var(--_btn-cut))
+        );
+      }
+
+      &::after {
+        clip-path: polygon(
+          0 0,
+          100% 0,
+          100% 100%,
+          max(0px, calc(var(--_btn-cut) - 0.6px)) 100%,
+          0 calc(100% - max(0px, calc(var(--_btn-cut) - 0.6px)))
+        );
+      }
+    }
+
+    // Last button: OpenLeft (top-right chamfer only)
+    > .swk-btn:last-child:not(:first-child) {
+      &::before {
+        clip-path: polygon(
+          0 0,
+          calc(100% - var(--_btn-cut)) 0,
+          100% var(--_btn-cut),
+          100% 100%,
+          0 100%
+        );
+      }
+
+      &::after {
+        clip-path: polygon(
+          0 0,
+          calc(100% - max(0px, calc(var(--_btn-cut) - 0.6px))) 0,
+          100% max(0px, calc(var(--_btn-cut) - 0.6px)),
+          100% 100%,
+          0 100%
+        );
+      }
+    }
+
+    // TGUI rectilinear shape mode group corners (outer corners morph cleanly on press/select!)
+    [data-swk-shape='tgui'] & {
+      > .swk-btn:first-child:not(:last-child) {
+        &::before {
+          clip-path: none;
+          border-radius: var(--_btn-radius) 0 0 var(--_btn-radius);
+        }
+        &::after {
+          clip-path: none;
+          border-radius: max(1px, calc(var(--_btn-radius) - 1px)) 0 0 max(1px, calc(var(--_btn-radius) - 1px));
+        }
+      }
+
+      > .swk-btn:last-child:not(:first-child) {
+        &::before {
+          clip-path: none;
+          border-radius: 0 var(--_btn-radius) var(--_btn-radius) 0;
+        }
+        &::after {
+          clip-path: none;
+          border-radius: 0 max(1px, calc(var(--_btn-radius) - 1px)) max(1px, calc(var(--_btn-radius) - 1px)) 0;
+        }
+      }
+    }
+
+    > .swk-btn:hover,
+    > .swk-btn:focus-visible,
+    > .swk-btn.swk-is-selected,
+    > .swk-btn.swk-is-focused {
+      z-index: 2;
+    }
+  }
+
+  &--vertical {
+    flex-direction: column;
+
+    > .swk-btn {
+      &:hover:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading) {
+        transform: none;
+      }
+
+      &:active:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading),
+      &.swk-is-active:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading) {
+        transform: scaleX(0.975);
+        z-index: 3;
+      }
+    }
+
+    > .swk-btn:not(:first-child) {
+      margin-top: -1px;
+    }
+
+    // Middle buttons: clean 90deg square seams
+    > .swk-btn:not(:first-child):not(:last-child) {
+      &::before,
+      &::after {
+        clip-path: none;
+        border-radius: 0;
+      }
+    }
+
+    // Top button: top-right chamfer only (bottom seam completely flat)
+    > .swk-btn:first-child:not(:last-child) {
+      &::before {
+        clip-path: polygon(
+          0 0,
+          calc(100% - var(--_btn-cut)) 0,
+          100% var(--_btn-cut),
+          100% 100%,
+          0 100%
+        );
+      }
+
+      &::after {
+        clip-path: polygon(
+          0 0,
+          calc(100% - max(0px, calc(var(--_btn-cut) - 0.6px))) 0,
+          100% max(0px, calc(var(--_btn-cut) - 0.6px)),
+          100% 100%,
+          0 100%
+        );
+      }
+    }
+
+    // Bottom button: bottom-left chamfer only (top seam completely flat)
+    > .swk-btn:last-child:not(:first-child) {
+      &::before {
+        clip-path: polygon(
+          0 0,
+          100% 0,
+          100% 100%,
+          var(--_btn-cut) 100%,
+          0 calc(100% - var(--_btn-cut))
+        );
+      }
+
+      &::after {
+        clip-path: polygon(
+          0 0,
+          100% 0,
+          100% 100%,
+          max(0px, calc(var(--_btn-cut) - 0.6px)) 100%,
+          0 calc(100% - max(0px, calc(var(--_btn-cut) - 0.6px)))
+        );
+      }
+    }
+
+    // TGUI rectilinear mode vertical corners
+    [data-swk-shape='tgui'] & {
+      > .swk-btn:first-child:not(:last-child) {
+        &::before {
+          clip-path: none;
+          border-radius: var(--_btn-radius) var(--_btn-radius) 0 0;
+        }
+        &::after {
+          clip-path: none;
+          border-radius: max(1px, calc(var(--_btn-radius) - 1px)) max(1px, calc(var(--_btn-radius) - 1px)) 0 0;
+        }
+      }
+
+      > .swk-btn:last-child:not(:first-child) {
+        &::before {
+          clip-path: none;
+          border-radius: 0 0 var(--_btn-radius) var(--_btn-radius);
+        }
+        &::after {
+          clip-path: none;
+          border-radius: 0 0 max(1px, calc(var(--_btn-radius) - 1px)) max(1px, calc(var(--_btn-radius) - 1px));
+        }
+      }
+    }
+
+    > .swk-btn:hover,
+    > .swk-btn:focus-visible,
+    > .swk-btn.swk-is-selected,
+    > .swk-btn.swk-is-focused {
+      z-index: 2;
+    }
+  }
+
+  // Full-width connected ButtonGroup:
+  // - Horizontal: share width via flex: 1 1 0 with M3E spring expansion
+  // - Vertical: stretch full width while preserving each button's natural height (never flex-basis: 0 on height!)
+  &--full-width {
+    display: flex;
+    width: 100%;
+  }
+
+  &--horizontal.swk-btn-group--full-width {
+    > .swk-btn {
+      flex: 1 1 0;
+
+      &.swk-is-selected:not(:disabled):not(.swk-is-disabled) {
+        flex-grow: var(--swk-motion-group-grow, 1.12);
+      }
+
+      &:active:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading),
+      &.swk-is-active:not(:disabled):not(.swk-is-disabled):not(.swk-is-loading) {
+        flex-grow: calc(var(--swk-motion-group-grow, 1.12) + 0.08);
+        padding-left: var(--_btn-px);
+        padding-right: var(--_btn-px);
+      }
+    }
+  }
+
+  &--vertical.swk-btn-group--full-width {
+    > .swk-btn {
+      width: 100%;
+      flex: 0 0 auto;
+    }
+  }
+}

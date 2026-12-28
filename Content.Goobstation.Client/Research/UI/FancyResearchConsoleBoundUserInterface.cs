@@ -5,6 +5,7 @@ using Content.Goobstation.Common.Research;
 using Content.Shared.Research.Components;
 using Content.Shared.Research.Prototypes;
 using JetBrains.Annotations;
+using Content.Client._Arcane.SwkWebUI; // Arcane
 
 namespace Content.Goobstation.Client.Research.UI;
 
@@ -22,9 +23,33 @@ public sealed class FancyResearchConsoleBoundUserInterface : BoundUserInterface
     {
         base.Open();
 
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            _web = this.OpenSwk<SwkResearchConsoleWindow>(() => OpenLegacy(true));
+            _web.ServerList += () => SendMessage(new ConsoleServerSelectionMessage());
+            _web.Research += id => SendMessage(new ConsoleUnlockTechnologyMessage(id));
+            if (State is ResearchConsoleBoundInterfaceState current)
+                _web.Refresh(Owner, current);
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private SwkResearchConsoleWindow? _web;
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        _web = null;
+        // Arcane-End
         var owner = Owner;
 
-        _consoleMenu = this.CreateWindow<FancyResearchConsoleMenu>();   // Goobstation R&D Console rework - ResearchConsoleMenu -> FancyResearchConsoleMenu
+        // Arcane-Edit-Start
+        _consoleMenu = fallback
+            ? this.CreateFallbackWindow<FancyResearchConsoleMenu>()
+            : this.CreateWindow<FancyResearchConsoleMenu>();
+        // Arcane-Edit-End
         _consoleMenu.SetEntity(owner);
         _consoleMenu.OnClose += () => _consoleMenu = null;
 
@@ -37,6 +62,14 @@ public sealed class FancyResearchConsoleBoundUserInterface : BoundUserInterface
         {
             SendMessage(new ConsoleServerSelectionMessage());
         };
+
+        // Arcane-Start
+        if (State is ResearchConsoleBoundInterfaceState current)
+        {
+            _consoleMenu.UpdatePanels(current.Researches);
+            _consoleMenu.UpdateInformationPanel(current);
+        }
+        // Arcane-End
     }
 
     public override void OnProtoReload(PrototypesReloadedEventArgs args)
@@ -49,6 +82,7 @@ public sealed class FancyResearchConsoleBoundUserInterface : BoundUserInterface
         if (State is not ResearchConsoleBoundInterfaceState rState)
             return;
 
+        _web?.Refresh(Owner, rState, true); // Arcane
         _consoleMenu?.UpdatePanels(rState.Researches);
         _consoleMenu?.UpdateInformationPanel(rState); // Arcane-Edit
     }
@@ -59,6 +93,8 @@ public sealed class FancyResearchConsoleBoundUserInterface : BoundUserInterface
 
         if (state is not ResearchConsoleBoundInterfaceState castState)
             return;
+
+        _web?.Refresh(Owner, castState); // Arcane
 
         // Goobstation checks added
         // Thats for avoiding refresh spam when only points are updated

@@ -26,7 +26,7 @@ public sealed partial class SwkReagentDispenserWindow : SwkWindow
     public event Action<ItemStorageLocation>? OnDispenseReagent;
     public event Action<ItemStorageLocation>? OnEjectJug;
 
-    public SwkReagentDispenserWindow() : base("chem_dispenser", new Vector2(760, 470), new Vector2(600, 380))
+    public SwkReagentDispenserWindow() : base("chem_dispenser", new Vector2(820, 540), new Vector2(600, 440))
     {
         IoCManager.InjectDependencies(this);
         _title = Loc.GetString("reagent-dispenser-bound-user-interface-title");

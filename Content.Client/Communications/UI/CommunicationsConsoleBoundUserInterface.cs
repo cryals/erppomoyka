@@ -6,6 +6,10 @@ using Content.Shared.Station.Systems;
 using Robust.Client.UserInterface;
 using Robust.Shared.Configuration;
 using Robust.Shared.Prototypes;
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
 
 namespace Content.Client.Communications.UI;
 
@@ -24,12 +28,40 @@ public sealed partial class CommunicationsConsoleBoundUserInterface(EntityUid ow
     [ViewVariables]
     private CommunicationsConsoleMenu? _menu;
 
+    // Arcane-Start
+    private SwkCommunicationsWindow? _swk;
+    private CommunicationsConsoleInterfaceState? _latest;
+    // Arcane-End
+
     /// <inheritdoc/>
     protected override void Open()
     {
         base.Open();
 
-        _menu = this.CreateWindow<CommunicationsConsoleMenu>();
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            _swk = this.OpenSwk<SwkCommunicationsWindow>(() => OpenLegacy(true));
+            _swk.Announce += RadioAnnounceButtonPressed;
+            _swk.Broadcast += ScreenBroadcastButtonPressed;
+            _swk.ChangeLevel += AlertLevelSelected;
+            _swk.Call += CallShuttle;
+            _swk.Recall += RecallShuttle;
+            if (EntMan.TryGetComponent<CommunicationsConsoleComponent>(Owner, out var device))
+                _swk.SetDisplay(device.ScreenDisplayId);
+            if (_latest != null)
+                Refresh(_latest);
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        _swk = null;
+        // Arcane-End
+        _menu = fallback ? this.CreateFallbackWindow<CommunicationsConsoleMenu>() : this.CreateWindow<CommunicationsConsoleMenu>(); // Arcane-Edit: CreateWindow > fallback-aware creation
         _menu.AlertLevel = _alertLevel; // Trauma
         _menu.OnRadioAnnounce += RadioAnnounceButtonPressed;
         _menu.OnScreenBroadcast += ScreenBroadcastButtonPressed;
@@ -39,6 +71,10 @@ public sealed partial class CommunicationsConsoleBoundUserInterface(EntityUid ow
 
         if (EntMan.TryGetComponent<CommunicationsConsoleComponent>(Owner, out var console))
             _menu.SetBroadcastDisplayEntity(console.ScreenDisplayId);
+        // Arcane-Start
+        if (_latest != null)
+            Refresh(_latest);
+        // Arcane-End
     }
 
     public void AlertLevelSelected(ProtoId<AlertLevelPrototype> level)
@@ -81,11 +117,20 @@ public sealed partial class CommunicationsConsoleBoundUserInterface(EntityUid ow
         if (state is not CommunicationsConsoleInterfaceState commsState)
             return;
 
+        // Arcane-Start
+        _latest = commsState;
+        Refresh(commsState);
+    }
+
+    private void Refresh(CommunicationsConsoleInterfaceState commsState)
+    {
+        // Arcane-End
         var stationUid = _station.GetOwningStation(Owner);
 
         if (!EntMan.TryGetComponent<AlertLevelComponent>(stationUid, out var alertComp))
             return;
 
+        _swk?.SetState(stationUid.Value, commsState); // Arcane
         if (_menu != null)
         {
             // <Trauma>

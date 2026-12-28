@@ -1,6 +1,10 @@
 using Content.Shared.Construction.Components;
 using JetBrains.Annotations;
 using Robust.Client.UserInterface;
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
 
 namespace Content.Client.Construction.UI
 {
@@ -18,7 +22,22 @@ namespace Content.Client.Construction.UI
         {
             base.Open();
 
-            _menu = this.CreateWindow<FlatpackCreatorMenu>();
+            // Arcane-Start
+            if (SwkWebUiSupport.IsSwkEnabled())
+            {
+                var window = this.OpenSwk<SwkFlatpackWindow>(() => OpenLegacy(true));
+                window.SetEntity(Owner);
+                window.Pack += () => SendMessage(new FlatpackCreatorStartPackBuiMessage());
+                return;
+            }
+
+            OpenLegacy();
+        }
+
+        private void OpenLegacy(bool fallback = false)
+        {
+            // Arcane-End
+            _menu = fallback ? this.CreateFallbackWindow<FlatpackCreatorMenu>() : this.CreateWindow<FlatpackCreatorMenu>(); // Arcane-Edit: CreateWindow > fallback-aware creation
             _menu.SetEntity(Owner);
 
             _menu.PackButtonPressed += () =>

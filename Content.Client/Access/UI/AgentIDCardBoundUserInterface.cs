@@ -6,6 +6,10 @@ using Content.Shared.Access.Systems;
 using Content.Shared.StatusIcon;
 using Robust.Client.UserInterface;
 using Robust.Shared.Prototypes;
+// Arcane-Start
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
 
 namespace Content.Client.Access.UI;
 
@@ -16,6 +20,8 @@ public sealed class AgentIDCardBoundUserInterface(EntityUid owner, Enum uiKey) :
 {
     private AgentIDCardWindow? _window;
 
+    private SwkAgentCardWindow? _swk; // Arcane
+
     protected override void Open()
     {
         base.Open();
@@ -23,7 +29,27 @@ public sealed class AgentIDCardBoundUserInterface(EntityUid owner, Enum uiKey) :
         if (!EntMan.TryGetComponent(Owner, out AgentIDCardComponent? agent))
             return;
 
-        _window = this.CreateWindow<AgentIDCardWindow>();
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            _swk = this.OpenSwk<SwkAgentCardWindow>(() => OpenLegacy(agent, true));
+            _swk.OnNameChanged += OnNameChanged;
+            _swk.OnJobChanged += OnJobChanged;
+            _swk.OnJobIconChanged += OnJobIconChanged;
+            _swk.OnSetNumber += n => SendMessage(new AgentIDSetNumberMessage(n));
+            _swk.SetOwner(Owner, agent.IconGroups);
+            Update();
+            return;
+        }
+
+        OpenLegacy(agent);
+    }
+
+    private void OpenLegacy(AgentIDCardComponent agent, bool fallback = false)
+    {
+        _swk = null;
+        // Arcane-End
+        _window = fallback ? this.CreateFallbackWindow<AgentIDCardWindow>() : this.CreateWindow<AgentIDCardWindow>(); // Arcane-Edit: CreateWindow > fallback-aware creation
         // <Trauma>
         _window.OnSetNumber += n => SendMessage(new AgentIDSetNumberMessage(n));
         _window.SetOwner(Owner);
@@ -44,6 +70,10 @@ public sealed class AgentIDCardBoundUserInterface(EntityUid owner, Enum uiKey) :
     {
         base.Update();
 
+        // Arcane-Start
+        if (_swk != null && EntMan.TryGetComponent<IdCardComponent>(Owner, out var current))
+            _swk.Refresh(current);
+        // Arcane-End
         if (_window == null)
             return;
 

@@ -4,7 +4,11 @@ using Robust.Client.UserInterface;
 using Robust.Shared.Audio.Components;
 using Robust.Shared.Prototypes;
 
-using Content.Client._Arcane.Audio.Jukebox; // Arcane
+// Arcane-Start
+using Content.Client._Arcane.Audio.Jukebox;
+using Content.Client._Arcane.SwkWebUI;
+using Content.Client._Arcane.SwkWebUI.Windows;
+// Arcane-End
 
 namespace Content.Client.Audio.Jukebox;
 
@@ -26,7 +30,29 @@ public sealed partial class JukeboxBoundUserInterface : BoundUserInterface
     {
         base.Open();
 
-        _menu = this.CreateWindow<JukeboxDeckWindow>(); // Arcane-Edit: JukeboxMenu > JukeboxDeckWindow
+        // Arcane-Start
+        if (SwkWebUiSupport.IsSwkEnabled())
+        {
+            _swk = this.OpenSwk<SwkJukeboxWindow>(() => OpenLegacy(true));
+            _swk.Command += SendMessage;
+            _swk.Seek += SetTime;
+            _swk.SetQueue(_queue);
+            PopulateMusic();
+            return;
+        }
+
+        OpenLegacy();
+    }
+
+    private SwkJukeboxWindow? _swk;
+    private JukeboxQueueState _queue = new([], false);
+
+    private void OpenLegacy(bool fallback = false)
+    {
+        _swk = null;
+        // Arcane-End
+        _menu = fallback ? this.CreateFallbackWindow<JukeboxDeckWindow>() : this.CreateWindow<JukeboxDeckWindow>(); // Arcane-Edit: JukeboxMenu > fallback-aware JukeboxDeckWindow
+        _menu.SetQueue(_queue); // Arcane
 
         _menu.OnPlayPressed += args =>
         {
@@ -61,6 +87,13 @@ public sealed partial class JukeboxBoundUserInterface : BoundUserInterface
     /// </summary>
     public void Reload()
     {
+        // Arcane-Start
+        if (_swk != null && EntMan.TryGetComponent<JukeboxComponent>(Owner, out var current))
+        {
+            _swk.UpdateDeck(current.AudioStream, current.SelectedSongId, current.Volume, current.LoopEnabled);
+            return;
+        }
+        // Arcane-End
         if (_menu == null || !EntMan.TryGetComponent(Owner, out JukeboxComponent? jukebox))
             return;
 
@@ -89,6 +122,7 @@ public sealed partial class JukeboxBoundUserInterface : BoundUserInterface
 
     public void PopulateMusic()
     {
+        _swk?.Populate(); // Arcane
         _menu?.Populate(_protoManager.EnumeratePrototypes<JukeboxPrototype>());
         // Arcane-Start: a prototype reload may update the selected track metadata without changing its ID
         _displayedSong = null;

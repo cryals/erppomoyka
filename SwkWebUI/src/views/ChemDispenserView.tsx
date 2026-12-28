@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Button, ButtonGroup, Icon, Progress, Search } from '@swk/components';
+import { Button, ButtonGroup, Progress, Search, Text } from '@swk/components';
 import { entitySpriteUrl, sendAction, type SwkLang } from '../bridge';
 import { tr } from '../i18n';
 import { useSprites } from '../App';
@@ -85,10 +85,10 @@ export function ChemDispenserView({ data, lang }: { data: ChemDispenserState; la
       <div className="swk-chem__sidebar">
         {data.energyMode && (
           <div className="swk-chem__section">
-            <div className="swk-row swk-row--between" style={{ gap: 6, flexWrap: 'nowrap' }}>
-              <span className="swk-panel__title">{tr(lang, 'chemBattery')}</span>
+            <div className="swk-row swk-row--between" style={{ gap: 4, flexWrap: 'wrap' }}>
+              <span className="swk-panel__title swk-nowrap">{tr(lang, 'chemBattery')}</span>
               <span className="swk-mono swk-item__sub" style={{ whiteSpace: 'nowrap', fontSize: 11 }}>
-                {Math.floor(batteryCharge)}/{Math.round(batteryMax)} J ({batteryPct}%)
+                {Math.floor(batteryCharge)}/{Math.round(batteryMax)} J
               </span>
             </div>
             <Progress value={batteryCharge} max={batteryMax} variant={batteryVariant} size="small" />
@@ -99,23 +99,15 @@ export function ChemDispenserView({ data, lang }: { data: ChemDispenserState; la
           <span className="swk-panel__title" style={{ textAlign: 'center' }}>
             {tr(lang, 'chemAmount')}
           </span>
-          <div className="swk-chem__amounts">
-            {numericAmounts.map((amt) => {
-              const active = optimisticAmount === amt;
-              return (
-                <Button
-                  key={amt}
-                  size="small"
-                  fullWidth
-                  variant={active ? 'primary' : 'default'}
-                  selected={active}
-                  onClick={() => selectAmount(amt)}
-                >
+          {Array.from({ length: Math.ceil(numericAmounts.length / 3) }, (_, row) => (
+            <ButtonGroup key={row} fullWidth>
+              {numericAmounts.slice(row * 3, row * 3 + 3).map((amt) => (
+                <Button key={amt} size="small" selected={optimisticAmount === amt} onClick={() => selectAmount(amt)}>
                   {amt}
                 </Button>
-              );
-            })}
-          </div>
+              ))}
+            </ButtonGroup>
+          ))}
           {hasMax && (
             <Button
               size="small"
@@ -153,9 +145,7 @@ export function ChemDispenserView({ data, lang }: { data: ChemDispenserState; la
               </div>
             </>
           ) : (
-            <div className="swk-empty swk-grow" style={{ width: '100%', boxSizing: 'border-box' }}>
-              {tr(lang, 'chemNoBeaker')}
-            </div>
+            <Text as="div" variant="muted" align="center" className="swk-grow">{tr(lang, 'chemNoBeaker')}</Text>
           )}
 
           <ButtonGroup fullWidth>
@@ -187,13 +177,13 @@ export function ChemDispenserView({ data, lang }: { data: ChemDispenserState; la
               value={query}
               placeholder={tr(lang, 'searchPlaceholder')}
               onChange={setQuery}
-              className="swk-search--full"
+              className="swk-v-search-full"
             />
           )}
 
           <div className="swk-chem__reagents-scroll">
             {filteredJugs.length === 0 ? (
-              <div className="swk-empty">{tr(lang, 'chemNoJugs')}</div>
+              <Text as="div" variant="muted" align="center">{tr(lang, 'chemNoJugs')}</Text>
             ) : (
               <div className="swk-chem__reagents-grid">
                 {filteredJugs.map((jug) => {
@@ -204,47 +194,46 @@ export function ChemDispenserView({ data, lang }: { data: ChemDispenserState; la
                     : data.hasContainer && jug.quantity > 0;
 
                   const subText = data.energyMode
-                    ? `${totalCost} J (${unitCost} J/u)`
+                    ? `${totalCost} J`
                     : `${jug.quantity.toFixed(0)}u`;
 
                   const tooltip = data.energyMode
                     ? totalCost > batteryCharge
                       ? `${jug.label} — ${tr(lang, 'chemInsufficientEnergy')}`
-                      : `${jug.label} (${subText})`
+                      : `${jug.label} (${subText}, ${unitCost} J/u)`
                     : `${jug.label} (${jug.quantity.toFixed(0)}u)`;
 
                   return (
-                    <div key={`${jug.id ?? jug.index}-${jug.label}`} className="swk-chem__reagent-cell">
-                      <button
-                        type="button"
-                        className="swk-chem__reagent-btn"
+                    <ButtonGroup key={`${jug.id ?? jug.index}-${jug.label}`}>
+                      <Button
+                        size="large"
+                        className="swk-grow swk-v-chem__dispense"
                         disabled={!canDispense}
                         title={tooltip}
                         onClick={() =>
                           sendAction('dispense', jug.id ? { id: jug.id, index: jug.index } : { index: jug.index })
                         }
                       >
-                        <span
-                          className="swk-chem__reagent-stripe"
-                          style={{ backgroundColor: jug.color }}
-                        />
-                        <span className="swk-chem__reagent-text">
-                          <span className="swk-chem__reagent-name">{jug.label}</span>
-                          <span className="swk-chem__reagent-qty swk-mono">{subText}</span>
+                        <span className="swk-chem__reagent">
+                          <span
+                            className="swk-chem__reagent-stripe"
+                            style={{ backgroundColor: jug.color }}
+                          />
+                          <span className="swk-chem__reagent-text">
+                            <span className="swk-chem__reagent-name">{jug.label}</span>
+                            <span className="swk-chem__reagent-qty swk-mono">{subText}</span>
+                          </span>
                         </span>
-                      </button>
+                      </Button>
                       {!data.energyMode && (
-                        <button
-                          type="button"
-                          className="swk-chem__eject-btn"
-                          title={tr(lang, 'chemEjectJug')}
-                          aria-label={tr(lang, 'chemEjectJug')}
+                        <Button
+                          size="large"
+                          icon="upload"
+                          ariaLabel={tr(lang, 'chemEjectJug')}
                           onClick={() => sendAction('ejectJug', { index: jug.index })}
-                        >
-                          <Icon name="upload" size={13} />
-                        </button>
+                        />
                       )}
-                    </div>
+                    </ButtonGroup>
                   );
                 })}
               </div>
