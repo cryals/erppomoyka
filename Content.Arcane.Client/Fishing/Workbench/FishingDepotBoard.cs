@@ -423,6 +423,18 @@ internal sealed class FishingDepotBoard : Control
                 portrait.Texture.Size == new Vector2i(128, 128) ? portrait.Texture : null;
             _triedRearSpinPortrait = true;
         }
+        var accessory = GetPart(snapshot, FishingRigSlot.Accessory, alternative);
+        var unknown = snapshot?.Slots.Any(state =>
+            (alternative is { } choice && choice.FitSlot == state.Slot)
+                ? choice.Prototype == null
+                : state.Proposed is { Prototype: null }) == true;
+        // The lower PowerDrum seat is illustrated only on the exact grade-2 Bottom
+        // Feeder, not a generic blank or a rejected/unknown preview.
+        var exactPowerDrum = profile == "feeder" && reel == "ArcaneFishingTackleReelPowerDrum" &&
+            snapshot is { DraftId: not 0, Status: FishingDepotResult.Success } powerDraft &&
+            Pins.All(pin => powerDraft.Slots.Count(state => state.Slot == pin.Slot) == 1) &&
+            (alternative is not { } previewPower || FishingDepotInspectorModel.IsCompatible(previewPower)) &&
+            !unknown && displayFloat == null;
         _blank = Resource(profile == null ? "empty-placement-ash" : "blank-" + profile);
         _reel = Resource(reel switch
         {
@@ -435,6 +447,8 @@ internal sealed class FishingDepotBoard : Control
             // upper Feeder mount is not the Reinforced lower-guide geometry.
             // Retain the genuine standalone portrait there, never cross the blank.
             "ArcaneFishingTackleReelLowCast" when _lowProfile && Aligned(_blank) => "reel-lowcast-dark-red",
+            // Exact lower Feeder seat, shared 384px coordinates and existing (101,91) pin.
+            "ArcaneFishingTackleReelPowerDrum" when exactPowerDrum && Aligned(_blank) => "reel-power-drum-feeder",
             // The perforated FlyCenter uses its actual rear seat, not the
             // existing open-spinning or feeder mount. No art on other blanks.
             "ArcaneFishingTackleReelFlyCenter" when _fly && Aligned(_blank) => "reel-fly-center",
@@ -464,11 +478,6 @@ internal sealed class FishingDepotBoard : Control
         // native leads and share the recovered OpenSpin spool origin (132,86)
         // and the precise existing Willow joint (318,106). Their distinct
         // guide paths are never substituted. These are schematic UI layers.
-        var accessory = GetPart(snapshot, FishingRigSlot.Accessory, alternative);
-        var unknown = snapshot?.Slots.Any(state =>
-            (alternative is { } choice && choice.FitSlot == state.Slot)
-                ? choice.Prototype == null
-                : state.Proposed is { Prototype: null }) == true;
         var exactSpinningLead = (_ultralight || _reinforced) && reel == "ArcaneFishingTackleReelOpenSpin" &&
             snapshot is { DraftId: not 0, Status: FishingDepotResult.Success } spinDraft &&
             Pins.All(pin => spinDraft.Slots.Count(state => state.Slot == pin.Slot) == 1) &&
@@ -495,7 +504,8 @@ internal sealed class FishingDepotBoard : Control
         {
             "ArcaneFishingTackleLineMono" => Resource(profile switch
             {
-                "feeder" => _lowProfile ? "line-feeder-low-profile" : "line-feeder-open-spin",
+                "feeder" when _lowProfile => "line-feeder-low-profile",
+                "feeder" when reel == "ArcaneFishingTackleReelOpenSpin" => "line-feeder-open-spin",
                 "ash" => "line-ash",
                 "telescopic" => "line-telescopic",
                 "ultralight" when exactSpinningLead => "line-ultralight-open-spin-mono",

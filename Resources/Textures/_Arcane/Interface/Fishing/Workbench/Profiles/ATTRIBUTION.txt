@@ -71,3 +71,6 @@ Source visual references: cryals/fish-planet-folk, pinned 88d31253318f3320672678
 
 float-night-eye-tele, accessory-feeder-inline-olive, accessory-feeder-pyramid-branch: original mounted workbench schematics, 384x144, by cryals, CC-BY-SA-3.0. Night A projects the actual game portrait; selected olive and pyramid B were generated as original material studies, sampled and mounted in the game palette. No Wiki pixels embedded and stock world/128px portraits unchanged.
 Pinned cryals/fish-planet-folk 88d31253318f33206726785a02c880b3415969011c6815a6621b3247971a6cb1 FishingPlanetWiki/images/2683.png glowing pear reference; 12506.png Pyramid Sinker; 7454.png is a Bullet Sinker, a material/axial-bore analogue only, NOT a source designation or shape for the game's oval. Night and feeder mounts are conditional schematics, not physical simulation.
+
+reel-power-drum-feeder.png: new original 384x144 workbench-only art by cryals; CC-BY-SA-3.0.
+Existing local PowerDrum identity retained, based on the retained 32x32 inventory/mounted and 128x128 portrait palette and silhouette. Exact Feeder contact (101,79) and existing reel pin (101,91); schematic mount only, no measured branded model or line. Original layers unchanged.
