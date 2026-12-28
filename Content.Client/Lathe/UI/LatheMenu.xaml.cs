@@ -378,7 +378,10 @@ public sealed partial class LatheMenu : FancyWindow
                 queuedRecipeBox.OnMoveUpPressed += s => QueueMoveUpAction?.Invoke(s);
                 queuedRecipeBox.OnMoveDownPressed += s => QueueMoveDownAction?.Invoke(s);
                 if (_fishingKeyboard)
+                {
                     queuedRecipeBox.EnableFishingKeyboard(WireFishingRowAction); // Arcane
+                    queuedRecipeBox.SetFishingCompactLayout(_fishingCompactMode);
+                }
                 QueueList.AddChild(queuedRecipeBox);
                 UserInterfaceManager.GetUIController<UiMotionUIController>().AnimateListItem(queuedRecipeBox, idx); // Arcane
             }

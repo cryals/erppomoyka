@@ -13,6 +13,11 @@ public sealed partial class QueuedRecipeControl : Control
     public Action<int>? OnMoveDownPressed;
 
     private int _index;
+    // Fishing compact presentation only. Native controls and immutable callback
+    // ownership survive reflow; the ordinary lathe row is restored verbatim.
+    private BoxContainer? _fishingCompactRow;
+    private BoxContainer? _fishingOriginalRow;
+    private RichTextLabel? _fishingWrappedName;
 
     public QueuedRecipeControl(string displayText, int index, Control displayControl)
     {
@@ -54,11 +59,81 @@ public sealed partial class QueuedRecipeControl : Control
         MoveUp.Disabled = _index == 0;
         MoveDown.Disabled = _index >= count - 1;
     }
+
+    internal void SetFishingCompactLayout(bool compact)
+    {
+        if (compact == (_fishingCompactRow != null))
+            return;
+
+        if (compact)
+        {
+            _fishingOriginalRow = (BoxContainer) RecipeName.Parent!;
+            _fishingWrappedName = new RichTextLabel
+            {
+                Name = "FishingQueueWrappedName",
+                HorizontalExpand = true,
+                MouseFilter = MouseFilterMode.Ignore,
+            };
+            _fishingWrappedName.SetMessage(RecipeName.Text ?? string.Empty);
+
+            // A horizontal native name followed by three buttons can exceed
+            // the supported compact width. Give the caption its own wrapping
+            // heading and reserve a separate row for the existing action strip.
+            var heading = new BoxContainer
+            {
+                Orientation = BoxContainer.LayoutOrientation.Horizontal,
+                SeparationOverride = 4,
+                HorizontalExpand = true,
+            };
+            RecipeDisplayContainer.Orphan();
+            heading.AddChild(RecipeDisplayContainer);
+            heading.AddChild(_fishingWrappedName);
+            var actions = new BoxContainer
+            {
+                Orientation = BoxContainer.LayoutOrientation.Horizontal,
+                SeparationOverride = 0,
+                HorizontalAlignment = HAlignment.Right,
+            };
+            foreach (var button in FishingKeyboardButtons)
+            {
+                button.Orphan();
+                actions.AddChild(button);
+            }
+            _fishingOriginalRow.Visible = false;
+            _fishingCompactRow = new BoxContainer
+            {
+                Orientation = BoxContainer.LayoutOrientation.Vertical,
+                SeparationOverride = 4,
+                HorizontalExpand = true,
+                Margin = new Thickness(4, 2),
+                Children = { heading, actions },
+            };
+            AddChild(_fishingCompactRow);
+            return;
+        }
+
+        // Restore the exact original native child order. No button or event is
+        // recreated and the original label already has the latest batch text.
+        var original = _fishingOriginalRow!;
+        RecipeDisplayContainer.Orphan();
+        original.AddChild(RecipeDisplayContainer);
+        RecipeDisplayContainer.SetPositionInParent(0);
+        foreach (var button in FishingKeyboardButtons)
+        {
+            button.Orphan();
+            original.AddChild(button);
+        }
+        original.Visible = true;
+        _fishingCompactRow!.Orphan();
+        _fishingCompactRow = _fishingOriginalRow = null;
+        _fishingWrappedName = null;
+    }
     // Arcane-End
 
     public void SetDisplayText(string displayText)
     {
         RecipeName.Text = displayText;
+        _fishingWrappedName?.SetMessage(displayText);
     }
 
     public void SetDisplayControl(Control displayControl)

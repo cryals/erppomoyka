@@ -164,6 +164,8 @@ public sealed partial class LatheMenu
         _fishingOriginalContent.Visible = false;
         _fishingOriginalCurrentPanel.Visible = false;
         _fishingCompactMode = true;
+        foreach (var row in QueueList.Children.OfType<QueuedRecipeControl>())
+            row.SetFishingCompactLayout(true);
 
         var root = FishingStack(6);
         root.Margin = new Thickness(6);
@@ -253,6 +255,8 @@ public sealed partial class LatheMenu
     {
         var oldFocus = UserInterfaceManager.KeyboardFocused;
         var ownedFocus = IsInside(oldFocus, this);
+        foreach (var row in QueueList.Children.OfType<QueuedRecipeControl>())
+            row.SetFishingCompactLayout(false);
         foreach (var moved in _fishingMoved)
             moved.Control.Orphan();
         // Remove the compact-only panel from the reused current container.

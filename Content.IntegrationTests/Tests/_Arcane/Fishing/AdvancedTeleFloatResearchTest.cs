@@ -3,6 +3,7 @@ using Content.Arcane.Server.Fishing;
 using Content.Arcane.Server.Fishing.Logistics;
 using Content.Arcane.Shared.Fishing;
 using Content.Arcane.Shared.Fishing.Logistics;
+using Content.Client.Lathe.UI;
 using Content.Goobstation.Shared.Fishing.Components;
 using Content.Goobstation.Shared.Fishing.Events;
 using Content.Shared.DeviceLinking;
@@ -18,6 +19,11 @@ using Content.Shared.Materials;
 using Content.Shared.Research.Components;
 using Content.Shared.Research.Prototypes;
 using Robust.Client.ResourceManagement;
+using Robust.Client.Input;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
+using Robust.Shared;
+using Robust.Shared.Input;
 using Robust.Shared.Map;
 
 namespace Content.IntegrationTests.Tests._Arcane.Fishing;
@@ -910,6 +916,238 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
                 Assert.That(state!.Frame0.Size, Is.EqualTo(new Vector2i(32, 32)));
             }
         });
+
+        // The real paid advanced research and all prior physical results are
+        // already proven above. Extend that same route once with an actual
+        // long Russian queued recipe, not a detached/mock layout or fake grant.
+        await CheckCompactRearSpinQueue();
+
+        async Task CheckCompactRearSpinQueue()
+        {
+            var cfg = Client.CfgMan;
+            var gui = Client.ResolveDependency<IUserInterfaceManager>();
+            var oldScale = 1f;
+            var oldAuto = true;
+            var oldCulture = "";
+            var outputBefore = 0;
+            var opened = false;
+            var sends = new List<int>();
+            var benchNet = SEntMan.GetNetEntity(bench);
+            await Client.WaitAssertion(() =>
+            {
+                oldScale = cfg.GetCVar(CVars.DisplayUIScale);
+                oldAuto = cfg.GetCVar(CVars.ResAutoScaleEnabled);
+                oldCulture = cfg.GetCVar(CVars.LocCultureName);
+                cfg.SetCVar(CVars.ResAutoScaleEnabled, false);
+                cfg.SetCVar(CVars.DisplayUIScale, 1.75f);
+                cfg.SetCVar(CVars.LocCultureName, "ru-RU");
+            });
+            try
+            {
+                await RunTicks(8);
+                await Server.WaitAssertion(() =>
+                {
+                    Assert.That(IsAvailable(), Is.True);
+                    var lathe = SComp<LatheComponent>(bench);
+                    Assert.That(lathe.Queue, Is.Empty);
+                    Assert.That(lathe.CurrentRecipe, Is.Null);
+                    outputBefore = benchOutput.Count;
+                    var storage = Server.System<SharedMaterialStorageSystem>();
+                    foreach (var sheet in new[] { "SheetSteel1", "SheetPlastic1" })
+                        for (var i = 0; i < 10; i++)
+                            Assert.That(storage.TryInsertMaterialEntity(SPlayer, SSpawnAtPosition(sheet, MapData.GridCoords), bench), Is.True);
+                    Assert.That(storage.GetMaterialAmount(bench, "Steel"), Is.EqualTo(1000));
+                    Assert.That(storage.GetMaterialAmount(bench, "Plastic"), Is.EqualTo(1000));
+                });
+                Target = benchNet;
+                await Activate(Target);
+                Assert.That(IsUiOpen(LatheUiKey.Key));
+                opened = true;
+                LatheMenu menu = null!;
+                Button queueTab = null!;
+                await Client.WaitAssertion(() =>
+                {
+                    menu = GetWindow<LatheMenu>();
+                    // Same supported native window size request as the existing
+                    // workbench resize tests. Use minimum compact width, leave
+                    // enough viewport height; never change a child's geometry.
+                    menu.SetSize = new Vector2(350, 330);
+                    menu.QueueDeleteAction += index => sends.Add(index);
+                });
+                await RunTicks(12);
+                await Client.WaitAssertion(() =>
+                {
+                    Assert.That(menu.Width, Is.EqualTo(350f).Within(2f));
+                    Assert.That(menu.Height, Is.LessThanOrEqualTo(332f));
+                    queueTab = All(menu).OfType<Button>().Single(button => button.VisibleInTree &&
+                        button.Text == Loc.GetString("fishing-workbench-native-tab-queue"));
+                });
+                await FocusNative(queueTab);
+                await PressNative(Keyboard.Key.Return);
+                await Client.WaitAssertion(() =>
+                {
+                    Assert.That(queueTab.Pressed, Is.True);
+                    Assert.That(menu.FindControl<BoxContainer>("QueueList").VisibleInTree, Is.True);
+                });
+
+                // Real funded batch (10); ordinary current first item is removed
+                // from the pending count by the server, not a fake queue fixture.
+                await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(RearSpin, 10), benchNet);
+                var queued = false;
+                for (var i = 0; i < 20 && !queued; i++)
+                {
+                    await RunTicks(2);
+                    await Client.WaitPost(() => queued = menu.FindControl<BoxContainer>("QueueList").Children
+                        .OfType<QueuedRecipeControl>().Count() == 1);
+                }
+                Assert.That(queued, Is.True);
+                await Server.WaitAssertion(() =>
+                {
+                    var lathe = SComp<LatheComponent>(bench);
+                    Assert.That(lathe.CurrentRecipe?.Id, Is.EqualTo(RearSpin));
+                    var batch = lathe.Queue.Single();
+                    Assert.That(batch.Recipe.Id, Is.EqualTo(RearSpin));
+                    Assert.That(batch.ItemsRequested, Is.EqualTo(10));
+                    Assert.That(batch.ItemsPrinted, Is.EqualTo(1));
+                    var storage = Server.System<SharedMaterialStorageSystem>();
+                    Assert.That(storage.GetMaterialAmount(bench, "Steel"), Is.Zero);
+                    Assert.That(storage.GetMaterialAmount(bench, "Plastic"), Is.Zero);
+                });
+                QueuedRecipeControl row = null!;
+                RichTextLabel caption = null!;
+                BaseButton[] actions = [];
+                ScrollContainer scroll = null!;
+                await Client.WaitAssertion(() =>
+                {
+                    row = menu.FindControl<BoxContainer>("QueueList").Children.OfType<QueuedRecipeControl>().Single();
+                    caption = All(row).OfType<RichTextLabel>().Single(label => label.Name == "FishingQueueWrappedName");
+                    var name = Client.EntMan.System<Content.Client.Lathe.LatheSystem>().GetRecipeName(RearSpin);
+                    Assert.That(name, Is.EqualTo("безынерционная катушка с задним фрикционом"));
+                    Assert.That(caption.GetMessage(), Is.EqualTo(Loc.GetString("lathe-menu-item-batch",
+                        ("index", 1), ("name", name), ("printed", 1), ("total", 10))));
+                    Assert.That(caption.VisibleInTree, Is.True);
+                    Assert.That(caption.PixelSize.Y, Is.GreaterThanOrEqualTo(42),
+                        "The long full caption must occupy at least two real lines at 175%, not a single clipped label.");
+                    scroll = Parents(row).OfType<ScrollContainer>().First(control => control.VScrollEnabled);
+                    Assert.That(scroll.HScrollEnabled, Is.False);
+                    AssertHorizontal(caption, scroll);
+                    Assert.That(caption.GlobalPixelRect.Top, Is.GreaterThanOrEqualTo(scroll.GlobalPixelRect.Top - 2));
+                    Assert.That(caption.GlobalPixelRect.Bottom, Is.LessThanOrEqualTo(scroll.GlobalPixelRect.Bottom + 2));
+                    actions = row.FishingKeyboardButtons.ToArray();
+                    Assert.That(actions, Has.Length.EqualTo(3));
+                    Assert.That(actions[0].Disabled && actions[1].Disabled && !actions[2].Disabled, Is.True);
+                    Assert.That(actions.All(button => button.VisibleInTree && button.CanKeyboardFocus), Is.True);
+                    foreach (var button in actions)
+                    {
+                        AssertHorizontal(button, scroll);
+                        Assert.That(button.GlobalPixelRect.Top, Is.GreaterThanOrEqualTo(caption.GlobalPixelRect.Bottom - 2));
+                    }
+                });
+                // Actual mapped keyboard focus scrolls the original Delete
+                // button into view. No new action, callback, or direct queue API.
+                await FocusNative(actions[2]);
+                await RunTicks(5);
+                await Client.WaitAssertion(() =>
+                {
+                    Assert.That(gui.KeyboardFocused, Is.SameAs(actions[2]));
+                    foreach (var button in actions)
+                    {
+                        AssertHorizontal(button, scroll);
+                        Assert.That(button.GlobalPixelRect.Top, Is.GreaterThanOrEqualTo(scroll.GlobalPixelRect.Top - 2));
+                        Assert.That(button.GlobalPixelRect.Bottom, Is.LessThanOrEqualTo(scroll.GlobalPixelRect.Bottom + 2));
+                    }
+                    var delete = actions[2];
+                    var center = new ScreenCoordinates(delete.GlobalPixelPosition + delete.PixelSize / 2, delete.Window!.Id);
+                    Assert.That(gui.MouseGetControl(center), Is.SameAs(delete), "Native Delete center must be usable.");
+                });
+                await PressNative(Keyboard.Key.Return);
+                await RunTicks(12);
+                await Server.WaitAssertion(() =>
+                {
+                    var lathe = SComp<LatheComponent>(bench);
+                    Assert.That(lathe.Queue, Is.Empty);
+                    Assert.That(lathe.CurrentRecipe?.Id, Is.EqualTo(RearSpin));
+                    var storage = Server.System<SharedMaterialStorageSystem>();
+                    // One current piece remains paid; nine genuinely queued
+                    // pieces are refunded by the existing native delete path.
+                    Assert.That(storage.GetMaterialAmount(bench, "Steel"), Is.EqualTo(900));
+                    Assert.That(storage.GetMaterialAmount(bench, "Plastic"), Is.EqualTo(900));
+                });
+                await Client.WaitAssertion(() => Assert.That(sends, Is.EqualTo(new[] { 0 })));
+                await RunTicks(360);
+                await Server.WaitAssertion(() =>
+                {
+                    Assert.That(benchOutput.Count, Is.EqualTo(outputBefore + 1));
+                    Assert.That(SComp<MetaDataComponent>(benchOutput.Output).EntityPrototype?.ID, Is.EqualTo(RearSpin));
+                    Assert.That(produced.Add(benchOutput.Output), Is.True);
+                    Assert.That(SComp<LatheComponent>(bench).Queue, Is.Empty);
+                    Assert.That(SComp<LatheComponent>(bench).CurrentRecipe, Is.Null);
+                });
+            }
+            finally
+            {
+                try
+                {
+                    if (opened)
+                        await CloseBui(LatheUiKey.Key, benchNet);
+                }
+                finally
+                {
+                    await Client.WaitPost(() =>
+                    {
+                        Client.ResolveDependency<IInputManager>().ReleaseAllKeys();
+                        cfg.SetCVar(CVars.LocCultureName, oldCulture);
+                        cfg.SetCVar(CVars.ResAutoScaleEnabled, oldAuto);
+                        cfg.SetCVar(CVars.DisplayUIScale, oldScale);
+                    });
+                }
+            }
+
+            async Task FocusNative(Control control)
+            {
+                for (var i = 0; i < 64; i++)
+                {
+                    var focused = false;
+                    await Client.WaitAssertion(() => focused = gui.KeyboardFocused == control);
+                    if (focused)
+                        return;
+                    await PressNative(Keyboard.Key.Tab);
+                }
+                Assert.Fail("Native mapped Tab did not reach the existing queue control.");
+            }
+
+            async Task PressNative(Keyboard.Key key)
+            {
+                var args = new KeyEventArgs(key, false, false, false, false, false, 0);
+                await Client.WaitPost(() => Client.ResolveDependency<IInputManager>().KeyDown(args));
+                try { await RunTicks(1); }
+                finally { await Client.WaitPost(() => Client.ResolveDependency<IInputManager>().KeyUp(args)); }
+                await RunTicks(1);
+            }
+
+            static void AssertHorizontal(Control control, ScrollContainer scroll)
+            {
+                Assert.That(control.PixelSize.X, Is.GreaterThan(0));
+                Assert.That(control.GlobalPixelRect.Left, Is.GreaterThanOrEqualTo(scroll.GlobalPixelRect.Left - 2));
+                Assert.That(control.GlobalPixelRect.Right, Is.LessThanOrEqualTo(scroll.GlobalPixelRect.Right + 2));
+            }
+
+            static IEnumerable<Control> All(Control root)
+            {
+                foreach (var child in root.Children)
+                {
+                    yield return child;
+                    foreach (var nested in All(child))
+                        yield return nested;
+                }
+            }
+
+            static IEnumerable<Control> Parents(Control child)
+            {
+                for (var parent = child.Parent; parent != null; parent = parent.Parent)
+                    yield return parent;
+            }
+        }
 
         void StageCollect(FishingDepotSystem depot, FishingRigSlot slot, EntityUid part)
         {
