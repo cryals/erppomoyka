@@ -66,6 +66,15 @@ public sealed class FishingRodGuidebookTest : GameTest
                     russian ? "Рыбалка в битране" : "Bitrunning: Fishing",
                     russian ? "Возвращение на станцию" : "Return to the station",
                     russian ? "Отключиться от аватара" : "Disconnect avatar");
+                AssertArticle(bitrun,
+                    russian ? "Рыбалка в битране" : "Bitrunning: Fishing",
+                    russian ? "Клавиатура в квантовой консоли" : "Keyboard on the quantum console",
+                    russian ? "Нажмите и отпустите Enter на кнопке «Рыбалка»" : "Press and release Enter on the Fishing button",
+                    russian ? "Нажмите и отпустите Enter на кнопке «Запуск»" : "Press and release Enter on the Deploy button",
+                    russian ? "Скрытые водоёмы не становятся доступными целями клавиатурного запуска." :
+                        "Undisclosed rows do not become keyboard deploy targets.",
+                    russian ? "Enter в списке открывает или закрывает доступный прогноз, но не запускает домен." :
+                        "Enter on the list opens or closes the available forecast; it never deploys.");
             }
             finally
             {
@@ -75,7 +84,7 @@ public sealed class FishingRodGuidebookTest : GameTest
                 loc.SetCulture(previousCulture);
             }
 
-            void AssertArticle(ProtoId<GuideEntryPrototype> id, string expectedTitle, string section, string phrase)
+            void AssertArticle(ProtoId<GuideEntryPrototype> id, string expectedTitle, string section, params string[] phrases)
             {
                 var entry = prototypes.Index(id);
                 Assert.That(Loc.GetString(entry.Name), Is.EqualTo(expectedTitle));
@@ -95,8 +104,9 @@ public sealed class FishingRodGuidebookTest : GameTest
                 Assert.That(controls.OfType<Label>().Select(label => label.Text), Does.Contain(expectedTitle));
                 Assert.That(controls.OfType<Label>().Select(label => label.Text), Does.Contain(section));
                 var nodes = controls.OfType<RichTextLabel>().SelectMany(label => label.Nodes).ToArray();
-                Assert.That(string.Concat(nodes.Where(node => node.IsPlainText).Select(node => node.Value.StringValue)),
-                    Does.Contain(phrase));
+                var body = string.Concat(nodes.Where(node => node.IsPlainText).Select(node => node.Value.StringValue));
+                foreach (var phrase in phrases)
+                    Assert.That(body, Does.Contain(phrase));
                 Assert.That(nodes.Count(node => node.Name == "keybind" && !node.Closing &&
                     node.Value.TryGetString(out var binding) && binding == "ActivateItemInHand"),
                     Is.EqualTo(id.Id == "ArcaneFishingBitrun" ? 2 : 1));
