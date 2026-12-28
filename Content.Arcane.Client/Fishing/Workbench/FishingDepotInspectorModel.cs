@@ -91,16 +91,19 @@ internal static class FishingDepotInspectorModel
         var balance = FishingGearWikiRatings.Resolve(blank, reel, line);
         var ratedPairInvolved = reel == "ArcaneFishingTackleReelRearSpin" ||
                                line is ("ArcaneFishingTackleLineMono018" or "ArcaneFishingTackleLineBraid");
-        // Preserve established starter/rear estimates; only the exact Float braid adaptation adds an estimate.
+        // Preserve established starter/rear estimates and the actual paid TeleFloat/FineSpin/Mono/Pencil
+        // configuration witnessed by AdvancedTeleFloatResearchTest. A known spool alone does not grant a cast.
         var starter = blank is ("ArcaneFishingBodyWood" or "ArcaneFishingBodyFloatTele") &&
                       reel == "ArcaneFishingTackleReelOpenSpin" && line == "ArcaneFishingTackleLineMono" &&
                       displayFloat == "ArcaneFishingTackleFloatPear";
+        var fineMonoPair = blank == "ArcaneFishingBodyFloatTele" && reel == "ArcaneFishingTackleReelFineSpin" &&
+                           line == "ArcaneFishingTackleLineMono" && displayFloat == "ArcaneFishingTackleFloatPencil";
         var rearPair = blank == "ArcaneFishingBodyFloatTele" && reel == "ArcaneFishingTackleReelRearSpin" &&
                        line == "ArcaneFishingTackleLineMono018" &&
                        displayFloat is ("ArcaneFishingTackleFloatPear" or "ArcaneFishingTackleFloatPencil");
         var braidPair = FishingGearWikiRatings.IsAdaptedFloatBraidPair(blank, reel, line) &&
                         displayFloat is ("ArcaneFishingTackleFloatPear" or "ArcaneFishingTackleFloatPencil");
-        if ((!starter && !rearPair && !braidPair) ||
+        if ((!starter && !fineMonoPair && !rearPair && !braidPair) ||
             Model(FishingRigSlot.Terminal) != "ArcaneFishingTackleHookBarbed" ||
             !snapshot.Slots.Any(s => s.Slot == FishingRigSlot.Accessory &&
                 (proposed ? s.Proposed : s.Installed) == null) ||

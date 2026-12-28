@@ -44,9 +44,15 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
 
     private const double MetersPerTile = 2.0;
 
+    private const byte LowTensionPercent = 24;
+    private const byte LowTensionRecoveryPercent = 36;
+    private static readonly TimeSpan LowTensionCueCooldown = TimeSpan.FromSeconds(1.5);
+
     private static readonly SoundPathSpecifier TargetEntrySound = new("/Audio/UserInterface/click.ogg");
     private static readonly SoundPathSpecifier BiteSound = new("/Audio/Effects/pop_high.ogg");
     private static readonly SoundPathSpecifier HighTensionSound = new("/Audio/Machines/twobeep.ogg");
+    // One sustained neutral beep, distinct from the existing two short high-tension beeps.
+    private static readonly SoundPathSpecifier LowTensionSound = new("/Audio/Machines/beep.ogg");
     private static readonly SoundPathSpecifier StrikeSound = new("/Audio/Machines/high_tech_confirm.ogg");
     private static readonly TimeSpan StrikeCueDuration = TimeSpan.FromSeconds(0.65);
     private static readonly SoundPathSpecifier ReadySound = new("/Audio/Machines/quickbeep.ogg");
@@ -80,6 +86,9 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
     private FloatOutcome? _previousOutcome;
     private TimeSpan _outcomeUntil;
     private bool _warnedHigh;
+    private (NetEntity Actor, uint Nonce)? _lowTensionOwner;
+    private bool _warnedLow;
+    private TimeSpan? _nextLowTensionCue;
     private float _bottomGap;
     private float _horizontalOffset;
 
@@ -192,6 +201,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         _previousOutcome = null;
         _playedStrikeNonce = null;
         ResetTargetEntry();
+        ResetLowTension();
         _warnedHigh = false;
     }
 
@@ -223,6 +233,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         _shown = null;
         _playedStrikeNonce = null;
         ResetTargetEntry();
+        ResetLowTension();
         _dial.ShowIdle();
         _centerKeycap.Modulate = Color.Transparent;
         _footerKeycap.Modulate = Color.Transparent;
@@ -277,12 +288,13 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
         // An abstract passive retrieval is not a measured load or a fish score.
         var high = (!passive || HasPassiveLoad(view)) &&
             view.TensionPercent >= FloatReelDial.HighTensionPercent;
-        var low = view.TensionPercent <= 24;
+        var low = view.TensionPercent <= LowTensionPercent;
         if (view.Phase == FloatPhase.Fight && high && !_warnedHigh)
         {
             _warnedHigh = true;
             PlayCue(HighTensionSound);
         }
+        UpdateLowTension(view, low);
 
         _shown = view;
         _previousOutcome = null;
@@ -298,6 +310,46 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             _ when low => "float-fishing-low-tension",
             _ => "float-fishing-playing",
         };
+    }
+
+    private void ResetLowTension()
+    {
+        _lowTensionOwner = null;
+        _warnedLow = false;
+        _nextLowTensionCue = null;
+    }
+
+    private void UpdateLowTension(FloatCycleViewEvent view, bool low)
+    {
+        // Passive objects do not escape because of slack. Use the same authoritative
+        // presentation and threshold as the ordinary fight caption, not a local force.
+        if (view.Phase != FloatPhase.Fight || view.Presentation != FloatLinePresentation.Ordinary)
+        {
+            ResetLowTension();
+            return;
+        }
+
+        var owner = (view.Actor, view.Nonce);
+        if (_lowTensionOwner != owner)
+        {
+            ResetLowTension();
+            _lowTensionOwner = owner;
+        }
+
+        if (view.TensionPercent >= LowTensionRecoveryPercent)
+            _warnedLow = false;
+        if (!low || _warnedLow)
+            return;
+
+        // Consume an edge even if muted or inside the cooldown; staying slack must
+        // not replay it when time or volume changes. Game time follows the fight.
+        _warnedLow = true;
+        var now = _timing.CurTime;
+        if (_nextLowTensionCue is { } next && now < next)
+            return;
+
+        _nextLowTensionCue = now + LowTensionCueCooldown;
+        PlayInterfaceCue(LowTensionSound);
     }
 
     private void InvalidateReadings()
@@ -518,14 +570,7 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             return;
 
         _entryLegs |= leg;
-        // The interface slider controls only this new UI cue, not other existing
-        // fishing sounds. Muted transitions are consumed, never replayed later.
-        var gain = _configuration.GetCVar(Content.Shared.CCVar.CCVars.InterfaceVolume);
-        if (!float.IsFinite(gain) || gain <= 0f)
-            return;
-
-        _audio?.PlayGlobal(TargetEntrySound, Filter.Local(), false,
-            AudioParams.Default.AddVolume(-8f + SharedAudioSystem.GainToVolume(gain)));
+        PlayInterfaceCue(TargetEntrySound);
     }
 
     // One-entry cache, bounded regardless of time/location/session changes. Only
@@ -672,6 +717,18 @@ public sealed partial class FloatCycleHudController : UIController, IOnStateEnte
             OutlineThicknessOverride = contrast ? 1.35f : null,
             OutlineColorOverride = contrast ? Color.FromHex("#14181B") : null,
         };
+    }
+
+    private void PlayInterfaceCue(SoundSpecifier sound)
+    {
+        // Only the two supplementary interface cues use this slider. The existing
+        // bite, high tension, strike, ready and loss sounds retain their behavior.
+        var gain = _configuration.GetCVar(Content.Shared.CCVar.CCVars.InterfaceVolume);
+        if (!float.IsFinite(gain) || gain <= 0f)
+            return;
+
+        _audio?.PlayGlobal(sound, Filter.Local(), false,
+            AudioParams.Default.AddVolume(-8f + SharedAudioSystem.GainToVolume(gain)));
     }
 
     private void PlayCue(SoundSpecifier sound)

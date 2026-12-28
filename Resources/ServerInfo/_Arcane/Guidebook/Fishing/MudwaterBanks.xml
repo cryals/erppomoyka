@@ -32,7 +32,9 @@ Use the loaner's cast action; when the fish enters the moving sector of the circ
 
 The circular indicator shows your current in-hand binding at a bite and when the catch is ready to collect. A short binding appears in its center; a long key combination appears below the circle and wraps across lines if necessary. If it says “Not bound”, assign “Activate item in hand” in the controls settings.
 
-During a bite, a short click signals that the marker has entered the moving sector. It plays at most once in each direction during that bite. When you hear it, press your assigned “Activate item in hand” key promptly. This is a timing cue, not automatic hooking; your press still has to land inside the valid sector. Setting Interface volume to zero mutes this click, not the other existing fishing sounds. The visual sector remains available.
+During a bite, a short click signals that the marker has entered the moving sector. It plays at most once in each direction during that bite. When you hear it, press your assigned “Activate item in hand” key promptly. This is a timing cue, not automatic hooking; your press still has to land inside the valid sector. Setting Interface volume to zero mutes this click and the slack warning below, not the other existing fishing sounds. The visual sector remains available.
+
+During an ordinary fish fight, one sustained beep warns of slack line (24% tension or less): reel in. Two short beeps warn of high tension: release line. The slack warning rearms at 36% tension and has a 1.5-second cooldown; sustained slack does not repeatedly trigger it. It does not sound for passive objects. These cues do not pull, release or strike for you.
 
 If the mouse wheel is disabled, use the fishing key bindings in Controls: “Fishing: reel in” (default Ctrl+PageUp) and “Fishing: pay out line” (default Ctrl+PageDown). You can change both bindings and the “Use scroll wheel for fishing” option.
 

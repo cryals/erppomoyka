@@ -16,6 +16,8 @@ namespace Content.Arcane.Client.Fishing.Workbench;
 /// </summary>
 public sealed partial class FishingDepotWindow : FancyWindow
 {
+    // Same approximate world scale used by the fishing HUD.
+    private const double MetresPerTile = 2.0;
     private static readonly Color Ink = Color.FromHex("#EBEFEC");
     private static readonly Color Light = Color.FromHex("#CDD8D5");
     private static readonly Color Accent = Color.FromHex("#E6C58E");
@@ -37,7 +39,7 @@ public sealed partial class FishingDepotWindow : FancyWindow
     private readonly RichTextLabel _title = new() { Name = "FishingDepotStockTitle" };
     private readonly RichTextLabel _entryHint = new() { MouseFilter = MouseFilterMode.Ignore };
     private readonly RichTextLabel _current = new();
-    private readonly RichTextLabel _currentStats = new();
+    private readonly FishingDepotComparisonText _currentStats = new() { Name = "FishingDepotCurrentStats" };
     private readonly RichTextLabel _estimate = new() { MouseFilter = MouseFilterMode.Pass };
     private readonly FishingDepotComparisonText _comparisonExplanation = new();
     private readonly FishingDepotBoardButton _comparisonInfo;
@@ -420,8 +422,8 @@ public sealed partial class FishingDepotWindow : FancyWindow
         if (compact && _filtersDisclosure.Visible &&
             (focused == _search || focused == _compatible || focused == _sort))
             _filtersDisclosure.GrabKeyboardFocus();
-        else if (compact && (focused == _comparisonInfo || focused == _comparisonExplanation) &&
-                 !_comparisonInfo.VisibleInTree && _detailsDisclosure.VisibleInTree)
+        else if (compact && (focused == _comparisonInfo || focused == _comparisonExplanation || focused == _currentStats) &&
+                 focused is { VisibleInTree: false } && _detailsDisclosure.VisibleInTree)
             _detailsDisclosure.GrabKeyboardFocus();
         else if (!compact && (focused == _detailsDisclosure || focused == _filtersDisclosure))
             _refresh.GrabKeyboardFocus();
@@ -593,7 +595,7 @@ public sealed partial class FishingDepotWindow : FancyWindow
         var comparisonHelp = hasMetrics ? Loc.GetString("fishing-depot-comparison-help") : null;
         SetTooltipText(_detailsDisclosure, comparisonHelp);
         SetTooltipText(_estimate, comparisonHelp);
-        _comparisonInfo.Visible = hasMetrics && hasComparison && showDetails;
+        _comparisonInfo.Visible = hasMetrics && showDetails;
         if (!_comparisonInfo.Visible)
             _comparisonInfoOpen = false;
         _comparisonInfo.Pressed = _comparisonInfoOpen;
@@ -918,7 +920,9 @@ public sealed partial class FishingDepotWindow : FancyWindow
         _current.Visible = hasSlot;
         _current.SetMessage(current?.Installed?.Name ?? Loc.GetString("fishing-depot-empty"), Ink);
         _currentStats.Visible = hasSlot && current?.Installed is not null;
-        _currentStats.SetMessage(Describe(current?.Installed?.Prototype, _focusedSlot), Light);
+        _currentStats.CanKeyboardFocus = _currentStats.Visible &&
+                                         current?.Slot is (FishingRigSlot.Body or FishingRigSlot.Reel or FishingRigSlot.Line);
+        _currentStats.SetMessage(DescribeCurrent(current), Light);
         UpdateDisclosures(current);
         _compatible.Visible = hasSlot;
         _compatible.Pressed = _onlyCompatible;
@@ -1152,7 +1156,13 @@ public sealed partial class FishingDepotWindow : FancyWindow
             return Loc.GetString(compact ? "fishing-depot-reel-values-compact" : "fishing-depot-reel-values",
                 ("drag", DisplayNumber(reel.MaxDragKgf)), ("pickup", DisplayNumber(reel.PickupCm)));
         if (slot == FishingRigSlot.Line && FishingGearWikiRatings.Line(id) is { } line)
-            return Loc.GetString("fishing-depot-line-values", ("mm", DisplayNumber(line.DiameterMm)), ("force", DisplayNumber(line.BreakKgf)));
+        {
+            var values = Loc.GetString("fishing-depot-line-values", ("mm", DisplayNumber(line.DiameterMm)),
+                ("force", DisplayNumber(line.BreakKgf)));
+            if (!compact)
+                values += "\n" + Loc.GetString("fishing-depot-line-spool", ("length", DisplayNumber(Math.Round(line.SpoolM, 2))));
+            return values;
+        }
         if (slot == FishingRigSlot.Body && FishingGearWikiRatings.Rod(id) is { } rod)
         {
             var values = Loc.GetString("fishing-depot-body-values", ("length", DisplayNumber(rod.LengthM)));
@@ -1167,6 +1177,46 @@ public sealed partial class FishingDepotWindow : FancyWindow
             return values;
         }
         return Loc.GetString("fishing-depot-no-rating");
+    }
+
+    // Current stats remain readable on the installed-detail page before the user selects a replacement.
+    // The full inspector scrolls; the compact catalogue rows still use only the short part rating.
+    private string DescribeCurrent(FishingDepotSlotPreview? slot)
+    {
+        if (slot is not { } pair || pair.Installed is not { } installed)
+            return string.Empty;
+        var values = Describe(installed.Prototype, pair.Slot);
+        if (pair.Slot is not (FishingRigSlot.Body or FishingRigSlot.Reel or FishingRigSlot.Line))
+            return values;
+
+        var plan = FishingDepotInspectorModel.MeasurePlan(_snapshot, proposed: false);
+        values += "\n" + (plan.Limit is { } limit
+            ? Loc.GetString("fishing-depot-break-known", ("value", DisplayNumber(limit.Kgf)), ("part", LimitPartName(limit.Part)))
+            : Loc.GetString("fishing-depot-break-current-unknown"));
+        values += "\n" + (plan.LoadedLineM is { } length
+            ? Loc.GetString("fishing-depot-rear-pair-capacity", ("length", DisplayNumber(length)))
+            : Loc.GetString("fishing-depot-loaded-line-unknown"));
+        values += "\n" + DescribeCast(plan.BaseCastTiles);
+        return values;
+    }
+
+    private static string LimitPartName(FishingRodFailure part) => Loc.GetString(part switch
+    {
+        FishingRodFailure.Line => "fishing-depot-break-line",
+        FishingRodFailure.Rod => "fishing-depot-break-blank",
+        _ => "fishing-depot-break-both",
+    });
+
+    private string DescribeCast(double? next, double? before = null)
+    {
+        if (next is not { } cast)
+            return Loc.GetString("fishing-depot-base-cast-unknown");
+        if (before is { } oldCast && oldCast != cast)
+            return Loc.GetString("fishing-depot-base-cast",
+                ("from", DisplayNumber(Math.Round(oldCast, 1))), ("to", DisplayNumber(Math.Round(cast, 1))),
+                ("fromM", DisplayNumber(Math.Round(oldCast * MetresPerTile, 1))), ("toM", DisplayNumber(Math.Round(cast * MetresPerTile, 1))));
+        return Loc.GetString("fishing-depot-base-cast-known",
+            ("tiles", DisplayNumber(Math.Round(cast, 1))), ("metres", DisplayNumber(Math.Round(cast * MetresPerTile, 1))));
     }
 
     private string Compare(FishingDepotSlotPreview? slot, FishingDepotEntry? candidate)
@@ -1202,17 +1252,19 @@ public sealed partial class FishingDepotWindow : FancyWindow
 
         if (pair.Slot is not (FishingRigSlot.Body or FishingRigSlot.Reel or FishingRigSlot.Line))
             return comparison;
+        if (pair.Slot == FishingRigSlot.Line && FishingGearWikiRatings.Line(after) is { } lineRating)
+        {
+            comparison += "\n" + (FishingGearWikiRatings.Line(before) is { } priorLine && priorLine.SpoolM != lineRating.SpoolM
+                ? Loc.GetString("fishing-depot-line-spool-change", ("from", DisplayNumber(Math.Round(priorLine.SpoolM, 2))),
+                    ("to", DisplayNumber(Math.Round(lineRating.SpoolM, 2))))
+                : Loc.GetString("fishing-depot-line-spool", ("length", DisplayNumber(Math.Round(lineRating.SpoolM, 2)))));
+        }
 
         var installed = FishingDepotInspectorModel.MeasurePlan(_snapshot, proposed: false);
         var next = FishingDepotInspectorModel.MeasurePlan(_snapshot, proposed: true, candidate: candidate);
         if (next.Limit is { } last)
         {
-            var part = Loc.GetString(last.Part switch
-            {
-                FishingRodFailure.Line => "fishing-depot-break-line",
-                FishingRodFailure.Rod => "fishing-depot-break-blank",
-                _ => "fishing-depot-break-both",
-            });
+            var part = LimitPartName(last.Part);
             comparison += "\n" + (installed.Limit is not { } first
                 ? Loc.GetString("fishing-depot-break-known", ("value", DisplayNumber(last.Kgf)), ("part", part))
                 : first.Kgf == last.Kgf
@@ -1220,21 +1272,18 @@ public sealed partial class FishingDepotWindow : FancyWindow
                 : Loc.GetString("fishing-depot-break-changed", ("from", DisplayNumber(first.Kgf)),
                     ("to", DisplayNumber(last.Kgf)), ("part", part)));
         }
-        else if (installed.Limit != null && next.Limit == null)
+        else
             comparison += "\n" + Loc.GetString("fishing-depot-break-unknown");
 
-        if (installed.BaseCastTiles is { } oldCast && next.BaseCastTiles is { } newCast && oldCast != newCast)
-            comparison += "\n" + Loc.GetString("fishing-depot-base-cast",
-                ("from", DisplayNumber(Math.Round(oldCast, 1))), ("to", DisplayNumber(Math.Round(newCast, 1))));
-        if (next.RatedPairInvolved || installed.RatedPairInvolved)
-        {
-            comparison += "\n" + (next.LoadedLineM is not { } loaded
-                ? Loc.GetString("fishing-depot-rear-pair-capacity-unknown")
-                : installed.LoadedLineM is { } oldLoaded && oldLoaded != loaded
-                    ? Loc.GetString("fishing-depot-rear-pair-capacity-change",
-                        ("from", DisplayNumber(oldLoaded)), ("to", DisplayNumber(loaded)))
-                    : Loc.GetString("fishing-depot-rear-pair-capacity", ("length", DisplayNumber(loaded))));
-        }
+        comparison += "\n" + (next.LoadedLineM is not { } loaded
+            ? Loc.GetString(next.RatedPairInvolved || installed.RatedPairInvolved
+                ? "fishing-depot-rear-pair-capacity-unknown"
+                : "fishing-depot-loaded-line-unknown")
+            : installed.LoadedLineM is { } oldLoaded && oldLoaded != loaded
+                ? Loc.GetString("fishing-depot-rear-pair-capacity-change",
+                    ("from", DisplayNumber(oldLoaded)), ("to", DisplayNumber(loaded)))
+                : Loc.GetString("fishing-depot-rear-pair-capacity", ("length", DisplayNumber(loaded))));
+        comparison += "\n" + DescribeCast(next.BaseCastTiles, installed.BaseCastTiles);
         return comparison;
     }
 

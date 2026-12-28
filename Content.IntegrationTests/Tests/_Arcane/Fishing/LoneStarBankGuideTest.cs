@@ -36,6 +36,12 @@ public sealed class LoneStarBankGuideTest : GameTest
         Assert.That(text, Does.Contain(ru
             ? "другие существующие звуки рыбалки не изменятся"
             : "not the other existing fishing sounds"));
+        Assert.That(text, Does.Contain(ru ? "один протяжный сигнал" : "one sustained beep"));
+        Assert.That(text, Does.Contain(ru ? "Два коротких сигнала" : "Two short beeps"));
+        Assert.That(text, Does.Contain(ru ? "натяжение 24% или меньше" : "24% tension or less"));
+        Assert.That(text, Does.Contain(ru ? "натяжении от 36%" : "rearms at 36% tension"));
+        Assert.That(text, Does.Contain(ru ? "1,5 секунды" : "1.5-second cooldown"));
+        Assert.That(text, Does.Contain(ru ? "При извлечении пассивных предметов" : "does not sound for passive objects"));
         Assert.That(text, Does.Contain(loc.GetString("float-fishing-strike-unbound")));
         Assert.That(text, Does.Contain(ru ? "под кругом" : "below the circle"));
         Assert.That(text, Does.Contain(ru ? "на нескольких строках" : "wraps across lines"));

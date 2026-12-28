@@ -22,6 +22,8 @@ public sealed class FishingInspectorComparisonTest
         Assert.That(before.Limit, Is.EqualTo((0.9d, FishingRodFailure.Line)));
         Assert.That(preview.Limit, Is.EqualTo(before.Limit));
         Assert.That(before.BaseCastTiles, Is.EqualTo(7d));
+        Assert.That(before.LoadedLineM, Is.EqualTo(65));
+        Assert.That(preview.LoadedLineM, Is.EqualTo(65));
         Assert.That(preview.BaseCastTiles, Is.EqualTo(7d * 6.5 / 4.5).Within(1e-8));
         Assert.That(FishingDepotInspectorModel.MeasurePlan(stock, true).BaseCastTiles, Is.EqualTo(7d));
     }
@@ -121,6 +123,38 @@ public sealed class FishingInspectorComparisonTest
         var blocked = Option(FishingRigSlot.Line, braid) with { StageResult = FishingDepotResult.Incompatible };
         Assert.That(FishingDepotInspectorModel.MeasurePlan(wrong, true, blocked),
             Is.EqualTo(FishingDepotInspectorModel.MeasurePlan(wrong, true)));
+    }
+
+    [Test]
+    public void ActualPaidTeleFineMonoPencilHasVerifiedCapacityAndNeutralCast()
+    {
+        const string fine = "ArcaneFishingTackleReelFineSpin", pencil = "ArcaneFishingTackleFloatPencil";
+        var starter = Stock();
+        var draft = starter with
+        {
+            Slots = starter.Slots.Select(x => x.Slot switch
+            {
+                FishingRigSlot.Body => x with { Proposed = new(new NetEntity(101), Tele, Tele) },
+                FishingRigSlot.Float => x with { Proposed = new(new NetEntity(103), pencil, pencil) },
+                _ => x,
+            }).ToArray(),
+        };
+        var proposed = FishingDepotInspectorModel.MeasurePlan(draft, true, Option(FishingRigSlot.Reel, fine));
+        Assert.That(proposed.Limit, Is.EqualTo((0.9d, FishingRodFailure.Line)));
+        Assert.That(proposed.LoadedLineM, Is.EqualTo(100));
+        Assert.That(proposed.BaseCastTiles, Is.EqualTo(7d * 6.5 / 4.5).Within(1e-8));
+        Assert.That(FishingDepotInspectorModel.MeasurePlan(draft, false),
+            Is.EqualTo(FishingDepotInspectorModel.MeasurePlan(starter, false)));
+
+        // A physically measurable spool is not itself evidence for a new Float cast layout.
+        var wrongBody = draft with
+        {
+            Slots = draft.Slots.Select(x => x.Slot == FishingRigSlot.Body
+                ? x with { Proposed = x.Installed } : x).ToArray(),
+        };
+        var unknown = FishingDepotInspectorModel.MeasurePlan(wrongBody, true, Option(FishingRigSlot.Reel, fine));
+        Assert.That(unknown.LoadedLineM, Is.EqualTo(100));
+        Assert.That(unknown.BaseCastTiles, Is.Null);
     }
 
     private static FishingDepotEntry Option(FishingRigSlot slot, string model)

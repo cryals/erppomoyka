@@ -27,7 +27,9 @@ fishing-depot-reel-values =
     Pickup: { $pickup } cm/turn
     Reference values
 fishing-depot-reel-values-compact = { $drag } kgf · { $pickup } cm/turn
-fishing-depot-line-values = Reference: { $mm } mm · { $force } kgf
+fishing-depot-line-values = Reference: { $mm } mm · break { $force } kgf
+fishing-depot-line-spool = Retail line length: { $length } m (not loaded length).
+fishing-depot-line-spool-change = Retail line length: { $from } → { $to } m (not loaded length).
 fishing-depot-body-values = Reference length: { $length } m
 fishing-depot-compare-reel =
     Max. drag: { $drag } → { $nextDrag } kgf
@@ -95,12 +97,16 @@ fishing-depot-break-known = Break limit: { $value } kgf ({ $part }).
 fishing-depot-break-unchanged = Break limit unchanged: { $value } kgf ({ $part }).
 fishing-depot-break-changed = Break limit: { $from } → { $to } kgf ({ $part }).
 fishing-depot-break-unknown = New break limit unknown: blank and line ratings are needed.
-fishing-depot-base-cast = Cast without skill bonus: ≈ { $from } → { $to } tiles.
+fishing-depot-break-current-unknown = Break limit unknown: blank and line ratings are needed.
+fishing-depot-base-cast = Estimated cast without skill bonus: ≈ { $from } → { $to } tiles ({ $fromM } → { $toM } m).
+fishing-depot-base-cast-known = Estimated cast without skill bonus: ≈ { $tiles } tiles ({ $metres } m).
+fishing-depot-base-cast-unknown = No verified float cast estimate without a skill bonus for this setup.
+fishing-depot-loaded-line-unknown = Loaded line length for this assembly is not verified.
 fishing-depot-rear-pair-capacity = Rated loaded line: { $length } m (not cast distance).
 fishing-depot-rear-pair-capacity-change = Rated loaded line: { $from } → { $to } m (not cast distance).
 fishing-depot-rear-pair-capacity-unknown = No verified spool capacity for this reel and line. The measured float cast is unavailable.
 fishing-depot-comparison-info = About stats
-fishing-depot-comparison-help = The break limit is the load at which the blank or line fails, not fish weight. Max. drag is the rated value, not the current setting. The reel can release line before the break limit if drag is set lower. Cm/turn is per handle revolution. Cast distance is an in-game estimate without a skill bonus for the basic float rig on compatible water, not line capacity. 1 tile ≈ 2 m.
+fishing-depot-comparison-help = The break limit is the load at which the blank or line fails, not fish weight. Max. drag is the rated value, not the current setting. The reel can release line before the break limit if drag is set lower. Cm/turn is per handle revolution. Cast distance is an in-game estimate without a skill bonus for the basic float rig on compatible water, not line capacity. Retail and loaded line lengths can differ: the reel spool limits the line carried on the rod. 1 tile ≈ 2 m.
 
 fishing-depot-profile-partial = Partial side profile. Parts without their own layer are visible on the attachment buttons.
 fishing-depot-start-entry-hint = 1. Select a rod.  2. Select an attachment and compare parts.  3. Assemble and collect at the bench.
