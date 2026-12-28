@@ -137,6 +137,9 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
         await Client.WaitAssertion(() => Assert.That(
             Descendants<FishingWeatherAdvicePanel>(GetWindow<QuantumConsoleWindow>()).Any(p => p.VisibleInTree), Is.False));
 
+        await PhysicalTap(Keyboard.Key.Tab);
+        await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(Planning())));
+
         // The normally installed scanner is tier 1. Mutating this fixture input tests the real
         // existing disclosure predicate; it is not a scanner-upgrade interaction test.
         await Server.WaitAssertion(() => SComp<QuantumServerComponent>(serverUid).ScannerTier = 1);
@@ -395,8 +398,135 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
             Assert.That(SComp<QuantumServerComponent>(serverUid).Points, Is.EqualTo(1));
         });
 
-        // Native deployment creates the physical map. Reading the forecast must not mutate it.
-        await SendBui(QuantumConsoleUiKey.Key, new QuantumConsoleLoadDomainMessage("LoneStarLake"), netConsole);
+        // The real selected deploy control is reachable by the user's mapped physical keys,
+        // at both requested scales. Tab always changes focus; Enter on the forecast never deploys.
+        Button Deploy(FishingWeatherAdvicePanel selected) => Descendants<Button>(selected.Parent!)
+            .Single(button => button.Text == Loc.GetString("bitrunning-ui-button-deploy"));
+        var priorDeployScale = 0f;
+        var priorDeployAutoScale = false;
+        await Client.WaitPost(() =>
+        {
+            var config = Client.ResolveDependency<IConfigurationManager>();
+            priorDeployScale = config.GetCVar(CVars.DisplayUIScale);
+            priorDeployAutoScale = config.GetCVar(CVars.ResAutoScaleEnabled);
+            config.SetCVar(CVars.ResAutoScaleEnabled, false);
+        });
+        try
+        {
+            foreach (var scale in new[] { 1f, 1.75f })
+            {
+                await Client.WaitPost(() => Client.ResolveDependency<IConfigurationManager>()
+                    .SetCVar(CVars.DisplayUIScale, scale));
+                await RunTicks(3);
+                await Client.WaitAssertion(() =>
+                {
+                    Assert.That(GetWindow<QuantumConsoleWindow>().UIScale, Is.EqualTo(scale).Within(0.001f));
+                    Assert.That(UiMan.KeyboardFocused, Is.SameAs(Planning()));
+                    Assert.That(Deploy(panel).CanKeyboardFocus, Is.True);
+                });
+                await PhysicalTap(Keyboard.Key.Tab);
+                await RunTicks(20); // native scroll easing only; no manual positioning
+                await Client.WaitAssertion(() =>
+                {
+                    var button = Deploy(panel);
+                    Assert.That(UiMan.KeyboardFocused, Is.SameAs(button));
+                    Assert.That(button.VisibleInTree && !button.Disabled, Is.True);
+                    var y = button.GlobalPosition.Y - Planning().GlobalPosition.Y;
+                    Assert.That(y, Is.GreaterThanOrEqualTo(-1));
+                    Assert.That(y + button.Height, Is.LessThanOrEqualTo(Planning().Height + 1));
+                });
+                await NoDeployment();
+                await PhysicalTap(Keyboard.Key.Tab);
+                await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(Planning())));
+                await NoDeployment();
+            }
+
+            // The currently selected Missouri row cannot be keyboard-focused without its
+            // existing cost. This does not install a scanner or override server authority.
+            await Server.WaitAssertion(() => SComp<QuantumServerComponent>(serverUid).Points = 0);
+            await Refresh();
+            await Press(EngineKeyFunctions.TextSubmit);
+            await Press(EngineKeyFunctions.TextCursorRight);
+            await Press(EngineKeyFunctions.TextSubmit);
+            await Client.WaitAssertion(() =>
+            {
+                Assert.That(missouriPanel.VisibleInTree, Is.True);
+                Assert.That(Deploy(missouriPanel).Disabled, Is.True);
+                Assert.That(Deploy(missouriPanel).CanKeyboardFocus, Is.False);
+            });
+            await PhysicalTap(Keyboard.Key.Tab);
+            await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(Planning())));
+            await NoDeployment();
+            await Press(EngineKeyFunctions.TextSubmit);
+            await Press(EngineKeyFunctions.TextCursorLeft);
+            await Press(EngineKeyFunctions.TextSubmit);
+            await Server.WaitAssertion(() => SComp<QuantumServerComponent>(serverUid).Points = 1);
+            await Refresh();
+            await Client.WaitAssertion(() => Assert.That(panel.VisibleInTree, Is.True));
+
+            // Close the long forecast at 100% by its real keyboard action so the
+            // existing refresh control is visible, without manually changing scroll geometry.
+            await Client.WaitPost(() => Client.ResolveDependency<IConfigurationManager>().SetCVar(CVars.DisplayUIScale, 1f));
+            await RunTicks(3);
+            await Press(EngineKeyFunctions.TextSubmit);
+            await RunTicks(20);
+            await Client.WaitAssertion(() => Assert.That(panel.VisibleInTree, Is.False));
+            await PhysicalTap(Keyboard.Key.Tab);
+            await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(Deploy(panel))));
+            // The user presses Enter, but deliberately requests a real console refresh
+            // before release. A stale arm must not dispatch; a fresh press remains usable.
+            await PhysicalKey(Keyboard.Key.Return, true);
+            await NoDeployment();
+            Button refresh = null!;
+            await Client.WaitAssertion(() =>
+            {
+                refresh = Descendants<Button>(GetWindow<QuantumConsoleWindow>())
+                    .Single(button => button.Name == "RefreshButton");
+                var center = new ScreenCoordinates(refresh.GlobalPixelPosition + refresh.PixelSize / 2, refresh.Window!.Id);
+                Assert.That(UiMan.MouseGetControl(center), Is.SameAs(refresh), "Actual refresh pointer target must be visible.");
+            });
+            await ClickControl(refresh, EngineKeyFunctions.UIClick);
+            await PhysicalKey(Keyboard.Key.Return, false);
+            await NoDeployment();
+            await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(Planning())));
+            await Press(EngineKeyFunctions.TextSubmit);
+            await Client.WaitAssertion(() => Assert.That(panel.VisibleInTree, Is.True));
+            await PhysicalTap(Keyboard.Key.Tab);
+            await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(Deploy(panel))));
+
+            // Normal real keyboard activation: only the release of a fresh mapped key on the
+            // same still-selected button may send the native BUI's existing deploy message.
+            await PhysicalKey(Keyboard.Key.Return, true);
+            await NoDeployment();
+            await PhysicalKey(Keyboard.Key.Return, false);
+            await RunTicks(3);
+            await Pair.RunUntilSynced();
+        }
+        finally
+        {
+            await Client.WaitPost(() =>
+            {
+                Client.ResolveDependency<IInputManager>().ReleaseAllKeys();
+                var config = Client.ResolveDependency<IConfigurationManager>();
+                config.SetCVar(CVars.ResAutoScaleEnabled, priorDeployAutoScale);
+                config.SetCVar(CVars.DisplayUIScale, priorDeployScale);
+            });
+        }
+        var deployed = false;
+        for (var attempt = 0; attempt < 30 && !deployed; attempt++)
+        {
+            await RunTicks(4);
+            await Server.WaitAssertion(() => deployed = SComp<QuantumServerComponent>(serverUid).DomainMapUid != null);
+        }
+        Assert.That(deployed, Is.True, "Actual mapped Tab/Enter must deploy the selected public lake through its native BUI.");
+        await Server.WaitAssertion(() =>
+        {
+            var server = SComp<QuantumServerComponent>(serverUid);
+            Assert.That(server.Points, Is.EqualTo(1));
+            Assert.That(server.State, Is.EqualTo(BitrunningServerState.Running));
+            Assert.That(server.CurrentDomain, Is.EqualTo("LoneStarLake"));
+        });
+
         EntityUid mapUid = default, snowUid = default;
         await Server.WaitAssertion(() =>
         {
@@ -453,14 +583,24 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
         void AssertHint(bool expanded)
         {
             var input = Client.ResolveDependency<IInputManager>();
-            Assert.That(Hint().Text, Is.EqualTo(Loc.GetString(expanded
+            var text = Loc.GetString(expanded
                     ? "bitrunning-fishing-advice-keyboard-close" : "bitrunning-fishing-advice-keyboard-open",
                 ("submit", ExpectedBinding(input, EngineKeyFunctions.TextSubmit)),
                 ("up", ExpectedBinding(input, EngineKeyFunctions.TextCursorUp)),
                 ("down", ExpectedBinding(input, EngineKeyFunctions.TextCursorDown)),
                 ("left", ExpectedBinding(input, EngineKeyFunctions.TextCursorLeft)),
                 ("right", ExpectedBinding(input, EngineKeyFunctions.TextCursorRight)),
-                ("location", Loc.GetString("bitrunning-domain-lone-star-lake-name")))));
+                ("location", Loc.GetString("bitrunning-domain-lone-star-lake-name")));
+            if (Descendants<Button>(GetWindow<QuantumConsoleWindow>()).Any(button =>
+                button.VisibleInTree && !button.Disabled && button.CanKeyboardFocus &&
+                button.Text == Loc.GetString("bitrunning-ui-button-deploy")))
+            {
+                var tab = input.TryGetKeyBinding(EngineKeyFunctions.GuiTabNavigateNext, out _)
+                    ? EngineKeyFunctions.GuiTabNavigateNext : EngineKeyFunctions.TextTabComplete;
+                text = Loc.GetString("bitrunning-fishing-advice-keyboard-deploy", ("forecast", text),
+                    ("tab", ExpectedBinding(input, tab)), ("submit", ExpectedBinding(input, EngineKeyFunctions.TextSubmit)));
+            }
+            Assert.That(Hint().Text, Is.EqualTo(text));
         }
         void AssertNowText(string?[] texts)
         {
@@ -492,6 +632,28 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
                 "Forecast toggles on release, never on a repeated key-down."));
             await Client.WaitPost(() => Client.ResolveDependency<IInputManager>().KeyUp(key));
             await RunTicks(3);
+        }
+        Task NoDeployment() => Server.WaitAssertion(() =>
+            Assert.That(SComp<QuantumServerComponent>(serverUid).DomainMapUid, Is.Null));
+        async Task PhysicalKey(Keyboard.Key key, bool pressed)
+        {
+            var evt = new KeyEventArgs(key, false, false, false, false, false, 0);
+            await Client.WaitPost(() =>
+            {
+                var input = Client.ResolveDependency<IInputManager>();
+                if (pressed)
+                    input.KeyDown(evt);
+                else
+                    input.KeyUp(evt);
+            });
+            await RunTicks(pressed ? 1 : 3);
+            await Pair.RunUntilSynced();
+        }
+        async Task PhysicalTap(Keyboard.Key key)
+        {
+            await PhysicalKey(key, true);
+            await NoDeployment();
+            await PhysicalKey(key, false);
         }
         Task Refresh() => SendBui(QuantumConsoleUiKey.Key, new QuantumConsoleRefreshMessage(), netConsole);
         QuantumConsoleBoundUiState State()

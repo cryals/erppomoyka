@@ -25,3 +25,4 @@ bitrunning-fishing-advice-activity-elevated = Elevated
 bitrunning-fishing-advice-activity-high = High
 bitrunning-fishing-advice-chart-tooltip = Select a time on the graph. The curve shows relative activity, not catch probability.
 bitrunning-fishing-advice-morning = Morning
+bitrunning-fishing-advice-keyboard-deploy = { $forecast } · { $tab }: deploy button / forecast · { $submit } on deploy: launch

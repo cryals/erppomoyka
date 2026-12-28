@@ -25,3 +25,4 @@ bitrunning-fishing-advice-activity-elevated = Повышенная
 bitrunning-fishing-advice-activity-high = Высокая
 bitrunning-fishing-advice-chart-tooltip = Выберите время на графике. Линия показывает относительную активность, а не вероятность улова.
 bitrunning-fishing-advice-morning = Утро
+bitrunning-fishing-advice-keyboard-deploy = { $forecast } · { $tab }: кнопка запуска / прогноз · { $submit } на кнопке: запуск
