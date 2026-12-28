@@ -3034,6 +3034,232 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
             control.Window!.Id);
     }
 
+
+    [TestCase(1f, "en-US")]
+    [TestCase(1.75f, "ru-RU")]
+    public async Task SilverCastingSpoonUsesExactPortraitInBothSelectedInspectors(float scale, string culture)
+    {
+        const string silver = "ArcaneFishingTackleCastingSpoonSilver7g";
+        const string willow = "ArcaneFishingTackleSpoonWillow";
+        const string silverName = "native-portrait-silver";
+        const string willowName = "native-portrait-willow";
+        Station station = null!;
+        EntityUid rig = default, mountedWillow = default, looseSilver = default;
+        NetEntity netBench = default, netRack = default, netRig = default, netSilver = default, netWillow = default;
+        var oldScale = 0f;
+        var oldAuto = true;
+        var oldCulture = "";
+        await Client.WaitAssertion(() =>
+        {
+            oldScale = Client.CfgMan.GetCVar(Robust.Shared.CVars.DisplayUIScale);
+            oldAuto = Client.CfgMan.GetCVar(Robust.Shared.CVars.ResAutoScaleEnabled);
+            oldCulture = Client.CfgMan.GetCVar(Robust.Shared.CVars.LocCultureName);
+        });
+
+        try
+        {
+            await Client.WaitPost(() =>
+            {
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.ResAutoScaleEnabled, false);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, scale);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.LocCultureName, culture);
+            });
+            await RunTicks(8);
+            await Server.WaitAssertion(() =>
+            {
+                station = SpawnStation(MapData.MapUid, MapData.MapId, MapData.Grid);
+                netBench = SEntMan.GetNetEntity(station.Bench);
+                netRack = SEntMan.GetNetEntity(station.Rack);
+            });
+            await WaitForPower(station.Bench);
+            await Server.WaitAssertion(() =>
+            {
+                // Real physical stock; fixture assembles one accepted but non-castable Spin
+                // rig through the normal owner-ready transaction, not injected UI rows.
+                rig = SSpawnAtPosition("ArcaneFishingRig", At(station.Grid, 0, 0));
+                Deposit(rig);
+                var parts = new (FishingRigSlot Slot, string Proto)[]
+                {
+                    (FishingRigSlot.Body, "ArcaneFishingBodyUltralight"),
+                    (FishingRigSlot.Reel, "ArcaneFishingTackleReelFineSpin"),
+                    (FishingRigSlot.Line, "ArcaneFishingTackleLineBraid"),
+                    (FishingRigSlot.Terminal, willow),
+                };
+                // Deposit all physical parts before opening the draft.
+                var fixtureParts = new Dictionary<FishingRigSlot, EntityUid>();
+                foreach (var (slot, proto) in parts)
+                {
+                    var item = SSpawnAtPosition(proto, At(station.Grid, 0, 0));
+                    if (slot == FishingRigSlot.Terminal)
+                    {
+                        mountedWillow = item;
+                        Server.System<MetaDataSystem>().SetEntityName(item, willowName);
+                    }
+                    Deposit(item);
+                    fixtureParts.Add(slot, item);
+                }
+                looseSilver = SSpawnAtPosition(silver, At(station.Grid, 0, 0));
+                Server.System<MetaDataSystem>().SetEntityName(looseSilver, silverName);
+                Deposit(looseSilver);
+                var view = Depot.GetSnapshot(SPlayer, station.Bench);
+                Assert.That(Depot.Begin(SPlayer, station.Bench, rig, view.InventoryGeneration),
+                    Is.EqualTo(FishingDepotResult.Success));
+                foreach (var (slot, item) in fixtureParts)
+                {
+                    view = Depot.GetSnapshot(SPlayer, station.Bench);
+                    Assert.That(Depot.Stage(SPlayer, station.Bench, view.DraftId, view.Revision, slot, item),
+                        Is.EqualTo(FishingDepotResult.Success));
+                }
+                view = Depot.GetSnapshot(SPlayer, station.Bench);
+                Assert.That(Depot.Commit(SPlayer, station.Bench, view.DraftId, view.Revision, requireOwnerReady: true),
+                    Is.EqualTo(FishingDepotResult.Success));
+                var ticket = Depot.GetSnapshot(SPlayer, station.Bench).ReadyTicket;
+                Assert.That(ticket, Is.Not.Zero);
+                Assert.That(Depot.CollectReady(SPlayer, station.Rack, rig, ticket), Is.EqualTo(FishingDepotResult.Success));
+                Assert.That(Depot.TryDeposit(SPlayer, station.Rack, rig), Is.EqualTo(FishingDepotResult.Success));
+                Assert.That(Containers.GetContainer(rig, "fishing-terminal").ContainedEntities, Is.EqualTo(new[] { mountedWillow }));
+                Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.StockContainer).ContainedEntities,
+                    Is.EqualTo(new[] { looseSilver }));
+                netRig = SEntMan.GetNetEntity(rig);
+                netSilver = SEntMan.GetNetEntity(looseSilver);
+                netWillow = SEntMan.GetNetEntity(mountedWillow);
+            });
+
+            // Ordinary actual rack activation, its real snapshot and actual selected detail.
+            await Activate(netRack, awaitDoAfters: false);
+            await Sync();
+            await Server.WaitAssertion(() => Assert.That(SUiSys.IsUiOpen(station.Rack, FishingRackUiKey.Key, SPlayer), Is.True));
+            ContainerButton rackRow = null!;
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingRackWindow>();
+                Assert.That(window.UIScale, Is.EqualTo(scale).Within(.001f));
+                Assert.That(window.CurrentSnapshot!.Rows.Single(row => row.Item == netSilver).PrototypeId, Is.EqualTo(silver));
+                rackRow = GetControlFromField<BoxContainer>("_rows", window).Children.OfType<ContainerButton>()
+                    .Single(row => row.VisibleInTree && row.ToolTip?.Contains(silverName, StringComparison.Ordinal) == true);
+            });
+            await ActivateFocused(rackRow);
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingRackWindow>();
+                var preview = GetControlFromField<TextureRect>("_preview", window);
+                Assert.That(GetControlFromField<RichTextLabel>("_selection", window).GetMessage(), Does.Contain(silverName));
+                Assert.That(preview.Texture, Is.SameAs(Portrait(silver)));
+                Assert.That(preview.VisibleInTree && preview.Width > 0 && preview.Height > 0, Is.True,
+                    "The selected rack inspector, not its small stock row, must show the exact 128 portrait.");
+            });
+            await CloseBui(FishingRackUiKey.Key, netRack);
+            await Sync();
+
+            // Real workbench verb, real owner BUI, actual row and terminal slot, then
+            // select the loose Silver by UID. No direct preview/texture or filter assignment.
+            await OpenActualAssembly(station);
+            await Client.WaitAssertion(() => Assert.That(GetWindow<FishingDepotWindow>().UIScale, Is.EqualTo(scale).Within(.001f)));
+            await ChooseRow(netRig);
+            await WaitForDraft(station);
+            await Sync();
+            Button slotButton = null!;
+            await Client.WaitAssertion(() => slotButton = ControlsUnder(GetWindow<FishingDepotWindow>())
+                .OfType<FishingDepotBoardButton>().Single(button => button.VisibleInTree && button.CanKeyboardFocus &&
+                    button.Text == Loc.GetString("fishing-depot-slot-terminal-short")));
+            await ActivateFocused(slotButton);
+            uint revision = 0;
+            await Server.WaitAssertion(() =>
+            {
+                var view = Depot.GetSnapshot(SPlayer, station.Bench);
+                revision = view.Revision;
+                Assert.That(view.Slots.Single(slot => slot.Slot == FishingRigSlot.Terminal).Installed?.Item, Is.EqualTo(netWillow));
+                Assert.That(view.Inventory.Single(row => row.Item == netSilver).Prototype, Is.EqualTo(silver));
+            });
+            await ChooseRow(netSilver);
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                var proposed = GetControlFromField<TextureRect>("_proposedPortrait", window);
+                var installed = GetControlFromField<TextureRect>("_installedPortrait", window);
+                var comparison = GetControlFromField<RichTextLabel>("_estimate", window);
+                Assert.That(comparison.GetMessage(), Does.Contain(silverName).And.Contain(willowName));
+                Assert.That(proposed.Parent, Is.SameAs(comparison.Parent));
+                Assert.That(proposed.Texture, Is.SameAs(Portrait(silver)));
+                Assert.That(installed.Texture, Is.SameAs(Portrait(willow)));
+                Assert.That(proposed.VisibleInTree && proposed.Width > 0 && proposed.Height > 0, Is.True,
+                    "The selected proposal inspector must show the exact Silver portrait.");
+                Assert.That(installed.VisibleInTree && installed.Width > 0 && installed.Height > 0, Is.True);
+                Assert.That(GetControlFromField<RichTextLabel>("_portraitStatus", window).VisibleInTree, Is.False);
+            });
+            await Server.WaitAssertion(() =>
+            {
+                var view = Depot.GetSnapshot(SPlayer, station.Bench);
+                Assert.That(view.Revision, Is.EqualTo(revision), "Selecting a portrait never stages a physical item.");
+                Assert.That(view.Slots.Single(slot => slot.Slot == FishingRigSlot.Terminal).Installed?.Item, Is.EqualTo(netWillow));
+                Assert.That(Containers.GetContainer(rig, "fishing-terminal").ContainedEntities, Is.EqualTo(new[] { mountedWillow }));
+                Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.StockContainer).ContainedEntities,
+                    Is.EqualTo(new[] { looseSilver }));
+            });
+            await CloseBui(Key, netBench);
+        }
+        finally
+        {
+            if (station is not null)
+                await Server.WaitPost(() =>
+                {
+                    SUiSys.CloseUi(station.Rack, FishingRackUiKey.Key, SPlayer);
+                    SUiSys.CloseUi(station.Bench, Key, SPlayer);
+                });
+            await Client.WaitPost(() =>
+            {
+                Client.ResolveDependency<IInputManager>().ReleaseAllKeys();
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.LocCultureName, oldCulture);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.ResAutoScaleEnabled, oldAuto);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, oldScale);
+            });
+        }
+
+        void Deposit(EntityUid item)
+        {
+            Assert.That(HandSys.TryPickupAnyHand(SPlayer, item, animate: false), Is.True);
+            Assert.That(Depot.TryDeposit(SPlayer, station.Rack, item), Is.EqualTo(FishingDepotResult.Success));
+        }
+
+        async Task Sync()
+        {
+            await RunTicks(20);
+            await Pair.RunUntilSynced();
+        }
+
+        async Task ChooseRow(NetEntity uid)
+        {
+            FishingDepotBoardButton row = null!;
+            await Client.WaitAssertion(() => row = ControlsUnder(GetWindow<FishingDepotWindow>())
+                .OfType<FishingDepotBoardButton>().Single(button => button.Item == uid));
+            await ActivateFocused(row);
+        }
+
+        async Task ActivateFocused(Control control)
+        {
+            await Client.WaitAssertion(() =>
+            {
+                Assert.That(control.VisibleInTree && control.CanKeyboardFocus, Is.True);
+                control.GrabKeyboardFocus(); // actual native keyboard stop; no direct UI result mutation
+                Assert.That(UiMan.KeyboardFocused, Is.SameAs(control));
+            });
+            var key = new KeyEventArgs(Keyboard.Key.Return, false, false, false, false, false, 0);
+            await Client.WaitPost(() => Client.ResolveDependency<IInputManager>().KeyDown(key));
+            try { await RunTicks(1); }
+            finally { await Client.WaitPost(() => Client.ResolveDependency<IInputManager>().KeyUp(key)); }
+            await Sync();
+        }
+
+        Robust.Client.Graphics.Texture Portrait(string proto)
+        {
+            var cache = Client.ResolveDependency<Robust.Client.ResourceManagement.IResourceCache>();
+            var texture = cache.GetResource<Robust.Client.ResourceManagement.TextureResource>(
+                $"/Textures/_Arcane/Interface/Fishing/GearPreviews/terminal/{proto}.png", useFallback: false).Texture;
+            Assert.That(texture.Size, Is.EqualTo(new Vector2i(128, 128)));
+            return texture;
+        }
+    }
+
     private void StageAll(Station station, Rig rig, bool alreadyBegun)
     {
         var view = Depot.GetSnapshot(SPlayer, station.Bench);

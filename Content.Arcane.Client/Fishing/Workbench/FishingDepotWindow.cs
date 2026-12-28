@@ -1096,7 +1096,8 @@ public sealed partial class FishingDepotWindow : FancyWindow
             FishingRigSlot.Terminal when prototype.StartsWith("ArcaneFishingTackleHook", StringComparison.Ordinal) => "hook",
             FishingRigSlot.Line when prototype.StartsWith("ArcaneFishingTackleLine", StringComparison.Ordinal) => "line",
             FishingRigSlot.Float when prototype.StartsWith("ArcaneFishingTackleFloat", StringComparison.Ordinal) => "float",
-            FishingRigSlot.Terminal when prototype.StartsWith("ArcaneFishingTackleMormyshka", StringComparison.Ordinal) ||
+            FishingRigSlot.Terminal when prototype == "ArcaneFishingTackleCastingSpoonSilver7g" ||
+                                         prototype.StartsWith("ArcaneFishingTackleMormyshka", StringComparison.Ordinal) ||
                                          prototype.StartsWith("ArcaneFishingTackleSpoon", StringComparison.Ordinal) ||
                                          prototype.StartsWith("ArcaneFishingTackleFly", StringComparison.Ordinal) => "terminal",
             FishingRigSlot.Accessory when prototype.StartsWith("ArcaneFishingTackleSinker", StringComparison.Ordinal) ||

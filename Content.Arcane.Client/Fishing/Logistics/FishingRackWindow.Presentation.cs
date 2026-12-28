@@ -66,6 +66,7 @@ public sealed partial class FishingRackWindow
             "ArcaneFishingBodySurf" or
             "ArcaneFishingBodyUltralight" or
             "ArcaneFishingBodyWood" => "rod",
+            "ArcaneFishingTackleCastingSpoonSilver7g" or
             "ArcaneFishingTackleFlyDry" or
             "ArcaneFishingTackleFlyNymph" or
             "ArcaneFishingTackleFlyStreamer" or
