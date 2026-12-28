@@ -1,3 +1,73 @@
 Original UI-only fishing profile layers. Art: by cryals; CC-BY-SA-3.0.
 Native RGBA 384x144, shared coordinates, recovered original unmodified pixels.
 No 32px item/world assets changed; no claim of 576px detailed hero.
+
+reel-lowcast-dark-red.png: original hand-authored pixel-coordinate UI art, variant C.
+Art: by cryals; CC-BY-SA-3.0. No copied reference pixels, no thumbnail scaling.
+Reference geometry only (not model identity or specification):
+https://github.com/cryals/fish-planet-folk/blob/88d31253318f33206726785a02c880b3415969011c6815a6621b3247971a6cb1/FishingPlanetWiki/images/LowDex.png
+https://github.com/cryals/fish-planet-folk/blob/88d31253318f33206726785a02c880b3415969011c6815a6621b3247971a6cb1/FishingPlanetWiki/images/LowDex1.png
+Native RGBA 384x144, same feeder socket, verified line lead at (133,56).
+
+accessory-feeder-cage-feeder-mono.png: original hand-authored pixel-coordinate UI art, variant B.
+Art: by cryals; CC-BY-SA-3.0. No copied reference pixels, no thumbnail scaling.
+Reference geometry only (not model identity or specification):
+https://github.com/cryals/fish-planet-folk/blob/88d31253318f33206726785a02c880b3415969011c6815a6621b3247971a6cb1/FishingPlanetWiki/images/5317.png
+Native RGBA 384x144, exact feeder mono leads share attachment (338,74).
+Schematic side branch is UI-only, no simulated knot, no bait/load/weight assertion.
+
+blank-ultralight.png: original hand-authored pixel-coordinate UI art, variant B.
+Art: by cryals; CC-BY-SA-3.0. No copied reference pixels, no thumbnail scaling.
+Reference geometry only (not model identity or specification):
+https://github.com/cryals/fish-planet-folk/blob/88d31253318f33206726785a02c880b3415969011c6815a6621b3247971a6cb1/FishingPlanetWiki/images/Elemental.png
+Native RGBA 384x144, spinning seat shares the recovered OpenSpin foot.
+
+line-ultralight-open-spin-mono.png and line-ultralight-open-spin-braid.png: original independent UI pixel-coordinate leads; same geometry and line width, differing visual material hues only.
+Art: by cryals; CC-BY-SA-3.0. No copied reference pixels.
+Braid color reference only: https://github.com/cryals/fish-planet-folk/blob/88d31253318f33206726785a02c880b3415969011c6815a6621b3247971a6cb1/FishingPlanetWiki/images/385.png
+Mono color reference only: https://github.com/cryals/fish-planet-folk/blob/88d31253318f33206726785a02c880b3415969011c6815a6621b3247971a6cb1/FishingPlanetWiki/images/376.png
+Actual clear guide centers: (147,78), (180,70), (218,64), (250,57), (283,52), (315,45); spool lead (132,86), free end (318,106). No terminal layer or new mechanics.
+
+terminal-spoon-willow-ultralight.png: original hand-authored pixel-coordinate UI art, variant A.
+Art: by cryals; CC-BY-SA-3.0. No copied reference pixels, no thumbnail scaling.
+Reference silver narrow spoon body geometry only (not model identity or specification):
+https://github.com/cryals/fish-planet-folk/blob/88d31253318f33206726785a02c880b3415969011c6815a6621b3247971a6cb1/FishingPlanetWiki/images/936.png
+One integrated hook as shown by actual Arcane 32px item and selected 128px portrait, not a copied treble.
+Native RGBA 384x144, exact Ultralight mono/braid lead endpoint (318,106). No mass, load or physics assertion.
+
+float-slip-telescopic.png: original hand-authored pixel-coordinate UI art, variant A.
+Art: by cryals; CC-BY-SA-3.0. No copied reference pixels, no thumbnail scaling.
+Reference slider visual geometry only (not model identity or specification):
+https://github.com/cryals/fish-planet-folk/blob/88d31253318f33206726785a02c880b3415969011c6815a6621b3247971a6cb1/FishingPlanetWiki/images/8800.png
+Copper body based on actual Arcane item and selected 128 portrait, not copied color/size/material from reference.
+line-telescopic-slip.png: original native RGBA 384x144 illustrative lead, same established guide and spool/terminal joints; only the local straight channel portion differs.
+Channel entry (337,68), exit (329,102); no simulated slide, stopper, mass or physics assertion.
+
+FlyTaper/FlyCenter/LineFly/FlyDry: original hand-authored pixel-coordinate UI art, set C.
+blank-fly-taper.png: original variant B.
+reel-fly-center.png: original variant A.
+line-fly-tapered-center.png: original variant B.
+terminal-fly-dry.png: original variant B.
+Art: by cryals; CC-BY-SA-3.0. No copied reference pixels, no thumbnail scaling.
+Reference: existing Arcane exact stock32 and archived/provisional 128 portraits (Fly-specific original design; no direct pictured Fishing Planet model asserted). The archived blank/reel portrait manifests previously consulted Orvis Superfine Glass and Battenkill Click as visual analogues only; not a claim this is their model.
+Native RGBA 384x144, actual rear seat and separate line winding. Spool lead (58,104), emerges (69,102), ends at (338,106); seven clear lower guide centers.
+DryFly integrated single hook, no separate terminal item. Taper and scale are illustrative, no physical measurements or simulation changes.
+
+blank-reinforced.png: original hand-authored pixel-coordinate UI art, variant B.
+Art: by cryals; CC-BY-SA-3.0. No copied reference pixels, no thumbnail scaling.
+Reference visual geometry only (existing game rating already maps to ValueSpin 2.60; no new model or measurements):
+https://github.com/cryals/fish-planet-folk/blob/88d31253318f33206726785a02c880b3415969011c6815a6621b3247971a6cb1/FishingPlanetWiki/images/ValueSpin.png
+Native RGBA 384x144, graphite split grip and genuine OpenSpin mounting. Lower-guide geometry does not accept existing upper Feeder LowCast illustration.
+
+line-reinforced-open-spin-mono.png and line-reinforced-open-spin-braid.png: original independent native 384x144 guide paths, same actual spool (132,86) and precise existing Willow endpoint (318,106), same geometry and line width across materials.
+Art: by cryals; CC-BY-SA-3.0. No copied reference pixels.
+Mono/Braid color visually referenced as before: https://github.com/cryals/fish-planet-folk/blob/88d31253318f33206726785a02c880b3415969011c6815a6621b3247971a6cb1/FishingPlanetWiki/images/376.png and https://github.com/cryals/fish-planet-folk/blob/88d31253318f33206726785a02c880b3415969011c6815a6621b3247971a6cb1/FishingPlanetWiki/images/385.png
+Six clear guide centers (151,78),(190,70),(230,64),(270,57),(309,51),(343,43). Actual existing Willow side art unchanged and reused only due verified shared exact endpoint. No new compatibility or measurements.
+
+
+spin-terminal-wide, spin-terminal-treble, spin-terminal-offset: UI-only mounted projections, fixed 384x144 shared plane, top eye touches (318,106).
+Art: by cryals; CC-BY-SA-3.0. Original game stock and portraits unchanged. Existing Arcane portraits informed the silhouette and material colors. Mounted B variants were created with machine assistance; A variants are schematic projections of owned game portraits. No wiki pixels are embedded.
+Source visual references: cryals/fish-planet-folk, pinned 88d31253318f33206726785a02c880b3415969011c6815a6621b3247971a6cb1, FishingPlanetWiki/en/tackle/hooks/Offset Hooks.md and en/tackle/lures/Spoons.md: images/7451.png (offset shoulder), images/389.png (gold analogue of Arcane's copper wide spoon), images/936.png (treble on a silver lure; not a standalone Arcane hook source). No source stats, physical compatibility or catch rules added.
+
+float-night-eye-tele, accessory-feeder-inline-olive, accessory-feeder-pyramid-branch: original mounted workbench schematics, 384x144, by cryals, CC-BY-SA-3.0. Night A projects the actual game portrait; selected olive and pyramid B were generated as original material studies, sampled and mounted in the game palette. No Wiki pixels embedded and stock world/128px portraits unchanged.
+Pinned cryals/fish-planet-folk 88d31253318f33206726785a02c880b3415969011c6815a6621b3247971a6cb1 FishingPlanetWiki/images/2683.png glowing pear reference; 12506.png Pyramid Sinker; 7454.png is a Bullet Sinker, a material/axial-bore analogue only, NOT a source designation or shape for the game's oval. Night and feeder mounts are conditional schematics, not physical simulation.
