@@ -121,6 +121,13 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
                 "Braid, feeder and the two physical Spin designs are dedicated-workbench recipes.");
             Assert.That(lathe.GetAvailableRecipes(bench, SComp<LatheComponent>(bench), getUnavailable: true)
                 .Select(x => x.Id), Does.Contain(Braid).And.Contain(Feeder).And.Contain(Ultralight).And.Contain(CastingSpoon));
+            foreach (var dedicated in new[] { "ArcaneFishingBodyReinforced", "ArcaneFishingTackleReelLowCast", "ArcaneFishingTackleLineFluorocarbon" })
+            {
+                Assert.That(lathe.GetAvailableRecipes(service, SComp<LatheComponent>(service), getUnavailable: true)
+                    .Select(x => x.Id), Does.Not.Contain(dedicated));
+                Assert.That(lathe.GetAvailableRecipes(bench, SComp<LatheComponent>(bench), getUnavailable: true)
+                    .Select(x => x.Id), Does.Contain(dedicated));
+            }
             var storage = Server.System<SharedMaterialStorageSystem>();
             foreach (var sheet in new[] { "SheetSteel1", "SheetGlass1", "SheetPlastic1" })
             {
@@ -937,7 +944,7 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
                 Assert.That(serviceRecipes.Any(x => x.Id == paired), Is.EqualTo(onService));
                 Assert.That(stationRecipes.Any(x => x.Id == paired), Is.EqualTo(onService));
             }
-            foreach (var dedicated in new[] { Braid, Feeder, Ultralight, CastingSpoon })
+            foreach (var dedicated in new[] { Braid, Feeder, Ultralight, CastingSpoon, "ArcaneFishingBodyReinforced", "ArcaneFishingTackleReelLowCast", "ArcaneFishingTackleLineFluorocarbon" })
             {
                 Assert.That(serviceRecipes.Any(x => x.Id == dedicated), Is.False);
                 Assert.That(stationRecipes.Any(x => x.Id == dedicated), Is.EqualTo(onService),

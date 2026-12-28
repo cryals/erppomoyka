@@ -173,3 +173,40 @@
   applyMaterialDiscount: false
   materials:
     Steel: 100
+
+# SS14 station-material adaptations for existing rated parts; no source retail costs.
+# ValueSpin reference: additional plastic for the reinforced graphite composite.
+- type: latheRecipe
+  id: ArcaneFishingBodyReinforced
+  result: ArcaneFishingBodyReinforced
+  categories:
+  - Service
+  completetime: 4
+  applyMaterialDiscount: false
+  materials:
+    Steel: 100
+    Glass: 100
+    Plastic: 200
+
+# LowDex reference: same station reel materials as other advanced spinning reels.
+- type: latheRecipe
+  id: ArcaneFishingTackleReelLowCast
+  result: ArcaneFishingTackleReelLowCast
+  categories:
+  - Service
+  completetime: 4
+  applyMaterialDiscount: false
+  materials:
+    Steel: 100
+    Plastic: 100
+
+# Known fluorocarbon strength, but no verified loaded capacity with the current reels.
+- type: latheRecipe
+  id: ArcaneFishingTackleLineFluorocarbon
+  result: ArcaneFishingTackleLineFluorocarbon
+  categories:
+  - Service
+  completetime: 2
+  applyMaterialDiscount: false
+  materials:
+    Plastic: 100

@@ -280,6 +280,9 @@
   - ArcaneFishingBodyFeeder
   - ArcaneFishingBodyUltralight
   - ArcaneFishingTackleCastingSpoonSilver7g
+  - ArcaneFishingBodyReinforced
+  - ArcaneFishingTackleReelLowCast
+  - ArcaneFishingTackleLineFluorocarbon
   position: 11,-3
 
 - type: technology
