@@ -4,6 +4,7 @@
 <controls:FancyWindow xmlns="https://spacestation14.io"
                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                xmlns:controls="using:Content.Client.UserInterface.Controls"
+               xmlns:fishing="using:Content.Arcane.Client.Bitrunning.UI"
                MinSize="360 224"
                SetSize="640 640"
                Title="{Loc 'bitrunning-ui-title'}">
@@ -16,7 +17,7 @@
                 <BoxContainer Orientation="Horizontal" SeparationOverride="6">
                     <Label Name="VirtualDomainsHeader" HorizontalExpand="True" Text="{Loc 'bitrunning-ui-virtual-domains'}"/>
                     <BoxContainer Orientation="Horizontal" SeparationOverride="4">
-                        <Button Name="FishingButton" Visible="False" Text="{Loc 'bitrunning-ui-category-fishing'}"/>
+                        <fishing:FishingConsoleActionButton Name="FishingButton" Visible="False" Text="{Loc 'bitrunning-ui-category-fishing'}"/>
                         <Button Name="RandomButton" Text="{Loc 'bitrunning-ui-button-random-short'}"/>
                         <PanelContainer Name="PointsBadge">
                             <Label Name="PointsValue" Margin="6 1 6 1" Text="0"/>
@@ -24,6 +25,7 @@
                     </BoxContainer>
                 </BoxContainer>
 
+                <RichTextLabel Name="FishingCategoryKeyHint" HorizontalExpand="True" Margin="2 0 2 0" Visible="False"/>
                 <GridContainer Name="DifficultyContainer" Columns="3" HSeparationOverride="3" VSeparationOverride="2"/>
 
                 <BoxContainer Name="DomainList" Orientation="Vertical" SeparationOverride="2"/>

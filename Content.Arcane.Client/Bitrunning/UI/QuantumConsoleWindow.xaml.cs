@@ -26,7 +26,7 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
 
     private readonly IInputManager _input = IoCManager.Resolve<IInputManager>();
     private bool _forecastSubmitPressed;
-    private FishingDeployButton? _deployTabTarget;
+    private FishingConsoleActionButton? _fishingTabTarget;
     private string? _selectedForecastId;
     private QuantumConsoleBoundUiState? _lastState;
     private BitrunningDifficulty? _selectedDifficulty;
@@ -47,11 +47,13 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
         ApplyStaticStyling();
         ConfigureDifficultyButtons();
 
-        FishingButton.OnPressed += _ =>
+        FishingButton.OnPressed += _ => SelectFishingCategory();
+        FishingButton.OnKeyboardSubmit = () =>
         {
-            ToggleFishing();
-            PlanningScroll.GrabKeyboardFocus();
+            if (IsOpen && ReferenceEquals(VisibleFishingCategory(), FishingButton))
+                SelectFishingCategory();
         };
+        FishingButton.OnKeyboardReturn = () => PlanningScroll.GrabKeyboardFocus();
         RandomButton.OnPressed += _ =>
         {
             if (!_fishingSelected)
@@ -60,9 +62,11 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
         StopButton.OnPressed += _ => OnStopDomain?.Invoke();
         RefreshButton.OnPressed += _ =>
         {
-            var restorePlanningFocus = _deployTabTarget != null ||
+            var restorePlanningFocus = _fishingTabTarget != null || FishingButton.HasKeyboardFocus() ||
+                FishingButton.SubmitPending ||
                 _domainRows.Values.Any(row => row.DeployButton.HasKeyboardFocus() || row.DeployButton.SubmitPending);
-            _deployTabTarget = null;
+            _fishingTabTarget = null;
+            FishingButton.CancelSubmit();
             foreach (var row in _domainRows.Values)
                 row.DeployButton.CancelSubmit();
             if (restorePlanningFocus)
@@ -88,7 +92,8 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
             _trackedRoot.OnResized -= FitWindowRoot;
         _trackedRoot = null;
         _forecastSubmitPressed = false;
-        _deployTabTarget = null;
+        _fishingTabTarget = null;
+        FishingButton.CancelSubmit();
         foreach (var row in _domainRows.Values)
             row.DeployButton.CancelSubmit();
         base.ExitedTree();
@@ -115,9 +120,9 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
         if (!PlanningScroll.HasKeyboardFocus())
             return;
 
-        if (IsDeployTab(args.Function) && !IsPreviousDeployTab(args.Function) && SelectedDeployButton() is { } deploy)
+        if (IsFishingActionTab(args.Function) && FishingTabTarget(args.Function) is { } target)
         {
-            _deployTabTarget = deploy;
+            _fishingTabTarget = target;
             args.Handle();
             return;
         }
@@ -147,11 +152,11 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
 
     private void OnPlanningKeyReleased(GUIBoundKeyEventArgs args)
     {
-        if (IsDeployTab(args.Function) && _deployTabTarget is { } target)
+        if (IsFishingActionTab(args.Function) && _fishingTabTarget is { } target)
         {
-            _deployTabTarget = null;
+            _fishingTabTarget = null;
             args.Handle();
-            if (PlanningScroll.HasKeyboardFocus() && ReferenceEquals(SelectedDeployButton(), target))
+            if (PlanningScroll.HasKeyboardFocus() && ReferenceEquals(FishingTabTarget(args.Function), target))
             {
                 _forecastSubmitPressed = false;
                 target.GrabKeyboardFocus();
@@ -216,15 +221,32 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
         UpdateForecastHint();
     }
 
-    private static bool IsDeployTab(BoundKeyFunction function)
+    internal static bool IsFishingActionTab(BoundKeyFunction function)
         => function == EngineKeyFunctions.TextTabComplete || function == EngineKeyFunctions.GuiTabNavigateNext ||
            function == EngineKeyFunctions.GuiTabNavigatePrev;
 
-    private bool IsPreviousDeployTab(BoundKeyFunction function)
+    private bool IsPreviousFishingTab(BoundKeyFunction function)
         => function == EngineKeyFunctions.GuiTabNavigatePrev ||
            function == EngineKeyFunctions.TextTabComplete && _input.IsKeyDown(Keyboard.Key.Shift);
 
-    private FishingDeployButton? SelectedDeployButton()
+    private FishingConsoleActionButton? VisibleFishingCategory()
+        => _lastState is { Connected: true } state && state.Domains.Any(domain => domain.IsFishing) &&
+           FishingButton.VisibleInTree && !FishingButton.Disabled ? FishingButton : null;
+
+    // Forward Tab retains the deployed route when the selected disclosed row is eligible.
+    // Backward Tab explicitly reaches the category; if no deploy is eligible, forward Tab
+    // also reaches the category without revealing a redacted name or dispatching a domain.
+    private FishingConsoleActionButton? FishingTabTarget(BoundKeyFunction function)
+        => IsPreviousFishingTab(function) ? VisibleFishingCategory() :
+           SelectedDeployButton() ?? VisibleFishingCategory();
+
+    private void SelectFishingCategory()
+    {
+        ToggleFishing();
+        PlanningScroll.GrabKeyboardFocus();
+    }
+
+    private FishingConsoleActionButton? SelectedDeployButton()
     {
         if (!_fishingSelected || _lastState is not { Connected: true, State: BitrunningServerState.Ready } state ||
             DisclosedForecastDomain() is not { } domain || state.ServerPoints < domain.Cost ||
@@ -250,9 +272,38 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
         }
     }
 
+    private void UpdateFishingCategoryHint()
+    {
+        var category = VisibleFishingCategory();
+        var eligible = category != null;
+        if (!eligible && FishingButton.HasKeyboardFocus())
+            PlanningScroll.GrabKeyboardFocus();
+        FishingButton.CanKeyboardFocus = eligible;
+        FishingCategoryKeyHint.Visible = eligible;
+        if (!eligible)
+        {
+            FishingButton.CancelSubmit();
+            if (ReferenceEquals(_fishingTabTarget, FishingButton))
+                _fishingTabTarget = null;
+            if (FishingCategoryKeyHint.Text != null)
+                FishingCategoryKeyHint.Clear();
+            return;
+        }
+
+        var forward = _input.TryGetKeyBinding(EngineKeyFunctions.GuiTabNavigateNext, out _)
+            ? EngineKeyFunctions.GuiTabNavigateNext : EngineKeyFunctions.TextTabComplete;
+        var focus = SelectedDeployButton() != null ? EngineKeyFunctions.GuiTabNavigatePrev : forward;
+        var text = Loc.GetString("bitrunning-fishing-category-keyboard",
+            ("focus", ForecastKey(focus)), ("submit", ForecastKey(EngineKeyFunctions.TextSubmit)),
+            ("back", ForecastKey(forward)));
+        if (FishingCategoryKeyHint.Text != text)
+            FishingCategoryKeyHint.SetMessage(text);
+    }
+
     private void UpdateForecastHint()
     {
         UpdateDeployFocus();
+        UpdateFishingCategoryHint();
         var domain = DisclosedForecastDomain();
         ForecastKeyHint.Visible = domain != null;
         if (domain == null)
@@ -321,10 +372,13 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
             !state.Connected || state.State != BitrunningServerState.Ready))
         {
             oldTarget.CancelSubmit();
-            _deployTabTarget = null;
+            _fishingTabTarget = null;
         }
 
-        FishingButton.Visible = state.Connected && state.Domains.Any(domain => domain.IsFishing);
+        var showFishing = state.Connected && state.Domains.Any(domain => domain.IsFishing);
+        if (!showFishing && FishingButton.HasKeyboardFocus())
+            PlanningScroll.GrabKeyboardFocus();
+        FishingButton.Visible = showFishing;
         if (_fishingSelected && !FishingButton.Visible)
         {
             _fishingSelected = false;
@@ -503,7 +557,7 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
                 PlanningScroll.GrabKeyboardFocus();
         };
 
-        var deployButton = new FishingDeployButton
+        var deployButton = new FishingConsoleActionButton
         {
             MinSize = new Vector2(90f, 23f),
         };
@@ -836,115 +890,17 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
 
     private sealed record DifficultyOption(Button Button, BitrunningDifficulty Difficulty);
 
-    private sealed class FishingDeployButton : Button
-    {
-        public Action? OnKeyboardSubmit;
-        public Action? OnKeyboardReturn;
-        private bool _submitDown;
-        private bool _submitArmed;
-        private bool _tabDown;
-
-        public FishingDeployButton()
-        {
-            CanKeyboardFocus = false;
-            KeyboardFocusOnClick = false;
-        }
-
-        public bool SubmitPending => _submitArmed;
-
-        public void CancelSubmit() => _submitArmed = false;
-
-        protected override void KeyboardFocusEntered()
-        {
-            base.KeyboardFocusEntered();
-            for (var parent = Parent; parent != null; parent = parent.Parent)
-            {
-                if (parent is not ScrollContainer { VScrollEnabled: true } scroll || scroll.Height <= 0 || Height <= 0)
-                    continue;
-                var top = GlobalPosition.Y - scroll.GlobalPosition.Y;
-                if (top < 0)
-                    scroll.VScrollTarget = scroll.VScroll + top;
-                else if (top + Height > scroll.Height)
-                    scroll.VScrollTarget = scroll.VScroll + top + Height - scroll.Height;
-            }
-        }
-
-        protected override void KeyboardFocusExited()
-        {
-            CancelSubmit();
-            _submitDown = false;
-            _tabDown = false;
-            base.KeyboardFocusExited();
-        }
-
-        protected override void KeyBindDown(GUIBoundKeyEventArgs args)
-        {
-            if (args.Function == EngineKeyFunctions.TextSubmit)
-            {
-                if (HasKeyboardFocus())
-                {
-                    if (!_submitDown)
-                        _submitArmed = !Disabled && CanKeyboardFocus;
-                    _submitDown = true;
-                }
-                args.Handle();
-                return;
-            }
-            if (HasKeyboardFocus() && IsDeployTab(args.Function))
-            {
-                CancelSubmit();
-                _tabDown = true;
-                args.Handle();
-                return;
-            }
-            base.KeyBindDown(args);
-        }
-
-        protected override void KeyBindUp(GUIBoundKeyEventArgs args)
-        {
-            if (args.Function == EngineKeyFunctions.TextSubmit)
-            {
-                // Even a release after focus loss is consumed here; never fall through to
-                // the base button's native pointer activation path.
-                var activate = _submitDown && _submitArmed && HasKeyboardFocus() && !Disabled && CanKeyboardFocus;
-                _submitDown = false;
-                CancelSubmit();
-                args.Handle();
-                if (activate)
-                    OnKeyboardSubmit?.Invoke();
-                return;
-            }
-            if (IsDeployTab(args.Function) && _tabDown)
-            {
-                _tabDown = false;
-                args.Handle();
-                if (HasKeyboardFocus())
-                    OnKeyboardReturn?.Invoke();
-                return;
-            }
-            base.KeyBindUp(args);
-        }
-
-        protected override void Draw(DrawingHandleScreen handle)
-        {
-            base.Draw(handle);
-            if (HasKeyboardFocus() && PixelSize.X > 2 && PixelSize.Y > 2)
-                handle.DrawRect(UIBox2.FromDimensions(Vector2.One, (Vector2) PixelSize - 2 * Vector2.One),
-                    Color.FromHex("#E6C58E"), false);
-        }
-    }
-
     private sealed class DomainRowWidgets
     {
         public BoxContainer Holder { get; }
         public Button DomainButton { get; }
-        public FishingDeployButton DeployButton { get; }
+        public FishingConsoleActionButton DeployButton { get; }
         public BoxContainer DetailsRow { get; }
         public RichTextLabel Description { get; }
         public Label CostLabel { get; }
         public FishingWeatherAdvicePanel Forecast { get; }
 
-        public DomainRowWidgets(BoxContainer holder, Button domainButton, FishingDeployButton deployButton, BoxContainer detailsRow, RichTextLabel description, Label costLabel, FishingWeatherAdvicePanel forecast)
+        public DomainRowWidgets(BoxContainer holder, Button domainButton, FishingConsoleActionButton deployButton, BoxContainer detailsRow, RichTextLabel description, Label costLabel, FishingWeatherAdvicePanel forecast)
         {
             Holder = holder;
             DomainButton = domainButton;
@@ -954,5 +910,103 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
             CostLabel = costLabel;
             Forecast = forecast;
         }
+    }
+}
+
+public sealed class FishingConsoleActionButton : Button
+{
+    public Action? OnKeyboardSubmit;
+    public Action? OnKeyboardReturn;
+    private bool _submitDown;
+    private bool _submitArmed;
+    private bool _tabDown;
+
+    public FishingConsoleActionButton()
+    {
+        CanKeyboardFocus = false;
+        KeyboardFocusOnClick = false;
+    }
+
+    public bool SubmitPending => _submitArmed;
+
+    public void CancelSubmit() => _submitArmed = false;
+
+    protected override void KeyboardFocusEntered()
+    {
+        base.KeyboardFocusEntered();
+        for (var parent = Parent; parent != null; parent = parent.Parent)
+        {
+            if (parent is not ScrollContainer { VScrollEnabled: true } scroll || scroll.Height <= 0 || Height <= 0)
+                continue;
+            var top = GlobalPosition.Y - scroll.GlobalPosition.Y;
+            if (top < 0)
+                scroll.VScrollTarget = scroll.VScroll + top;
+            else if (top + Height > scroll.Height)
+                scroll.VScrollTarget = scroll.VScroll + top + Height - scroll.Height;
+        }
+    }
+
+    protected override void KeyboardFocusExited()
+    {
+        CancelSubmit();
+        _submitDown = false;
+        _tabDown = false;
+        base.KeyboardFocusExited();
+    }
+
+    protected override void KeyBindDown(GUIBoundKeyEventArgs args)
+    {
+        if (args.Function == EngineKeyFunctions.TextSubmit)
+        {
+            if (HasKeyboardFocus())
+            {
+                if (!_submitDown)
+                    _submitArmed = !Disabled && CanKeyboardFocus;
+                _submitDown = true;
+            }
+            args.Handle();
+            return;
+        }
+        if (HasKeyboardFocus() && QuantumConsoleWindow.IsFishingActionTab(args.Function))
+        {
+            CancelSubmit();
+            _tabDown = true;
+            args.Handle();
+            return;
+        }
+        base.KeyBindDown(args);
+    }
+
+    protected override void KeyBindUp(GUIBoundKeyEventArgs args)
+    {
+        if (args.Function == EngineKeyFunctions.TextSubmit)
+        {
+            // Even a release after focus loss is consumed here; never fall through to
+            // the base button's native pointer activation path.
+            var activate = _submitDown && _submitArmed && HasKeyboardFocus() && !Disabled && CanKeyboardFocus;
+            _submitDown = false;
+            CancelSubmit();
+            args.Handle();
+            if (activate)
+                OnKeyboardSubmit?.Invoke();
+            return;
+        }
+        if (QuantumConsoleWindow.IsFishingActionTab(args.Function) && _tabDown)
+        {
+            _tabDown = false;
+            args.Handle();
+            if (HasKeyboardFocus())
+                OnKeyboardReturn?.Invoke();
+            return;
+        }
+        base.KeyBindUp(args);
+    }
+
+    protected override void Draw(DrawingHandleScreen handle)
+    {
+        base.Draw(handle);
+        if (HasKeyboardFocus() && PixelSize.X > 2 && PixelSize.Y > 2)
+            handle.DrawRect(UIBox2.FromDimensions(Vector2.One, (Vector2) PixelSize - 2 * Vector2.One),
+                Color.FromHex("#E6C58E"), false);
     }
 }

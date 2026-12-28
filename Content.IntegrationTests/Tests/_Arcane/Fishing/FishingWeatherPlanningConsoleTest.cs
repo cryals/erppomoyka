@@ -137,8 +137,68 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
         await Client.WaitAssertion(() => Assert.That(
             Descendants<FishingWeatherAdvicePanel>(GetWindow<QuantumConsoleWindow>()).Any(p => p.VisibleInTree), Is.False));
 
+        // The actual category remains reachable even with no disclosed forecast. The
+        // physical keyboard toggles the existing filter on release, never deploys.
+        await FocusCategory(previous: false);
+        await Client.WaitAssertion(() =>
+        {
+            AssertCategory(false);
+            AssertCategoryHint();
+            Assert.That(Hint().VisibleInTree, Is.False);
+        });
+        await ToggleCategory(wasSelected: false);
+        await Client.WaitAssertion(() =>
+        {
+            AssertCategory(true);
+            AssertCategoryHint();
+            Assert.That(Hint().VisibleInTree, Is.False);
+            var domains = Descendants<BoxContainer>(GetWindow<QuantumConsoleWindow>())
+                .Single(control => control.Name == "DomainList");
+            var headers = Descendants<Button>(domains).Where(button => button.VisibleInTree &&
+                button.Text?.StartsWith("▸ ", StringComparison.Ordinal) == true).ToArray();
+            var state = State();
+            var fishing = state.Domains.Where(domain => domain.IsFishing).ToArray();
+            string CodeUnits(string? value) => value == null ? "<null>" :
+                string.Join(" ", value.Select(character => ((int) character).ToString("X4")));
+            TestContext.Progress.WriteLine($"CATEGORY-NATIVE tier={state.ScannerTier} points={state.ServerPoints} " +
+                $"rows={string.Join(" | ", fishing.Select(row => $"{row.Id}=[{row.Name}]<{CodeUnits(row.Name)}>"))} " +
+                $"headers={string.Join(" | ", headers.Select(button => $"[{button.Text}]<{CodeUnits(button.Text)}>"))}");
+            Assert.That(state.ScannerTier, Is.Zero);
+            Assert.That(state.ServerPoints, Is.EqualTo(1));
+            Assert.That(fishing.Select(row => row.Id).Distinct().Count(), Is.EqualTo(fishing.Length));
+            var redacted = Loc.GetString("bitrunning-console-redacted");
+            Assert.That(fishing.Single(row => row.Id == "LoneStarLake").Name, Is.EqualTo(redacted));
+            Assert.That(fishing.Single(row => row.Id == "MudwaterRiver").Name, Is.EqualTo(redacted));
+            // The globally loaded FishingMapEnvironmentTest TestPrototypes explicitly
+            // declare these two peaceful fishing identities hiddenUntilScanned:false.
+            // They are test-only, not additional disclosed public domains. Lighting
+            // fixtures omit difficulty (default Easy), so the fishing filter excludes them.
+            foreach (var row in fishing)
+            {
+                if (row.Id is "LoneStarLake" or "MudwaterRiver")
+                    Assert.That(row.Name, Is.EqualTo(redacted));
+                else
+                {
+                    Assert.That(row.Id, Is.AnyOf("TestFishingEnvironmentClockDomain", "TestFishingEnvironmentConflictDomain"));
+                    Assert.That(row.Name, Is.EqualTo(Loc.GetString("bitrunning-domain-lone-star-lake-name")));
+                }
+            }
+            Assert.That(headers.Select(button => button.Text), Is.EquivalentTo(fishing.Select(row => $"▸ {row.Name}")));
+            Assert.That(state.Domains.All(domain => domain.WeatherAdvice == null), Is.True);
+            Assert.That(Descendants<FishingWeatherAdvicePanel>(domains).Any(panel => panel.VisibleInTree), Is.False);
+            Assert.That(Descendants<Button>(domains).Any(button => button.CanKeyboardFocus), Is.False,
+                "The tier-zero category does not create an undisclosed deploy focus target.");
+        });
+        await FocusCategory(previous: true);
         await PhysicalTap(Keyboard.Key.Tab);
-        await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(Planning())));
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(UiMan.KeyboardFocused, Is.SameAs(Planning()));
+            AssertCategory(true);
+        });
+        await FocusCategory(previous: true);
+        await ToggleCategory(wasSelected: true);
+        await Server.WaitAssertion(() => Assert.That(SComp<QuantumServerComponent>(serverUid).Points, Is.EqualTo(1)));
 
         // The normally installed scanner is tier 1. Mutating this fixture input tests the real
         // existing disclosure predicate; it is not a scanner-upgrade interaction test.
@@ -186,6 +246,19 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
                     Assert.That(Hint().VisibleInTree, Is.True);
                     AssertHint(false);
                 });
+
+                // Direct category entry at both real scales, without opening the forecast.
+                // Restore the exact prior filter before the original forecast/deploy regression.
+                bool wasFishing = false;
+                await Client.WaitAssertion(() => wasFishing = !RandomDomainButton().Visible);
+                await FocusCategory(previous: wasFishing);
+                await ToggleCategory(wasSelected: wasFishing);
+                await Client.WaitAssertion(() =>
+                    Assert.That(Descendants<FishingWeatherAdvicePanel>(GetWindow<QuantumConsoleWindow>())
+                        .Any(forecast => forecast.VisibleInTree), Is.False));
+                await FocusCategory(previous: true);
+                await ToggleCategory(wasSelected: !wasFishing);
+                await Server.WaitAssertion(() => Assert.That(SComp<QuantumServerComponent>(serverUid).Points, Is.EqualTo(1)));
 
                 await Press(EngineKeyFunctions.TextSubmit);
                 await Client.WaitAssertion(() =>
@@ -454,6 +527,10 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
                 Assert.That(Deploy(missouriPanel).Disabled, Is.True);
                 Assert.That(Deploy(missouriPanel).CanKeyboardFocus, Is.False);
             });
+            // With a disabled selected deploy, forward Tab falls back to the real category,
+            // not the unavailable deploy control. Return without changing the existing filter.
+            await FocusCategory(previous: false);
+            await Client.WaitAssertion(() => AssertCategory(true));
             await PhysicalTap(Keyboard.Key.Tab);
             await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(Planning())));
             await NoDeployment();
@@ -580,8 +657,37 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
             .Single(control => control.Name == "PlanningScroll");
         RichTextLabel Hint() => Descendants<RichTextLabel>(GetWindow<QuantumConsoleWindow>())
             .Single(control => control.Name == "ForecastKeyHint");
+        Button FishingCategoryButton() => Descendants<Button>(GetWindow<QuantumConsoleWindow>())
+            .Single(button => button.Name == "FishingButton");
+        Button RandomDomainButton() => Descendants<Button>(GetWindow<QuantumConsoleWindow>())
+            .Single(button => button.Name == "RandomButton");
+        RichTextLabel CategoryHint() => Descendants<RichTextLabel>(GetWindow<QuantumConsoleWindow>())
+            .Single(control => control.Name == "FishingCategoryKeyHint");
+        void AssertCategory(bool selected)
+        {
+            var name = Loc.GetString("bitrunning-ui-category-fishing");
+            Assert.That(FishingCategoryButton().VisibleInTree && FishingCategoryButton().CanKeyboardFocus, Is.True);
+            Assert.That(FishingCategoryButton().Text, Is.EqualTo(selected
+                ? Loc.GetString("bitrunning-ui-difficulty-selected", ("name", name)) : name));
+            Assert.That(RandomDomainButton().Visible, Is.EqualTo(!selected));
+        }
+        void AssertCategoryHint()
+        {
+            var input = Client.ResolveDependency<IInputManager>();
+            var forward = input.TryGetKeyBinding(EngineKeyFunctions.GuiTabNavigateNext, out _)
+                ? EngineKeyFunctions.GuiTabNavigateNext : EngineKeyFunctions.TextTabComplete;
+            var hasDeploy = Descendants<Button>(GetWindow<QuantumConsoleWindow>()).Any(button =>
+                button.VisibleInTree && !button.Disabled && button.CanKeyboardFocus &&
+                button.Text == Loc.GetString("bitrunning-ui-button-deploy"));
+            var focus = hasDeploy ? EngineKeyFunctions.GuiTabNavigatePrev : forward;
+            Assert.That(CategoryHint().VisibleInTree, Is.True);
+            Assert.That(CategoryHint().Text, Is.EqualTo(Loc.GetString("bitrunning-fishing-category-keyboard",
+                ("focus", ExpectedBinding(input, focus)), ("submit", ExpectedBinding(input, EngineKeyFunctions.TextSubmit)),
+                ("back", ExpectedBinding(input, forward)))));
+        }
         void AssertHint(bool expanded)
         {
+            AssertCategoryHint();
             var input = Client.ResolveDependency<IInputManager>();
             var text = Loc.GetString(expanded
                     ? "bitrunning-fishing-advice-keyboard-close" : "bitrunning-fishing-advice-keyboard-open",
@@ -654,6 +760,66 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
             await PhysicalKey(key, true);
             await NoDeployment();
             await PhysicalKey(key, false);
+        }
+        async Task FocusCategory(bool previous)
+        {
+            if (previous)
+            {
+                var shift = new KeyEventArgs(Keyboard.Key.Shift, false, false, false, true, false, 0);
+                var tab = new KeyEventArgs(Keyboard.Key.Tab, false, false, false, true, false, 0);
+                await Client.WaitPost(() =>
+                {
+                    var input = Client.ResolveDependency<IInputManager>();
+                    input.KeyDown(shift);
+                    input.KeyDown(tab);
+                });
+                try
+                {
+                    await RunTicks(1);
+                    await NoDeployment();
+                }
+                finally
+                {
+                    await Client.WaitPost(() =>
+                    {
+                        var input = Client.ResolveDependency<IInputManager>();
+                        input.KeyUp(tab);
+                        input.KeyUp(new KeyEventArgs(Keyboard.Key.Shift, false, false, false, false, false, 0));
+                    });
+                }
+                await RunTicks(3);
+                await Pair.RunUntilSynced();
+            }
+            else
+                await PhysicalTap(Keyboard.Key.Tab);
+            await RunTicks(20); // native scroll easing only
+            await Client.WaitAssertion(() =>
+            {
+                var category = FishingCategoryButton();
+                Assert.That(UiMan.KeyboardFocused, Is.SameAs(category));
+                var y = category.GlobalPosition.Y - Planning().GlobalPosition.Y;
+                Assert.That(y, Is.GreaterThanOrEqualTo(-1));
+                Assert.That(y + category.Height, Is.LessThanOrEqualTo(Planning().Height + 1));
+            });
+            await NoDeployment();
+        }
+        async Task ToggleCategory(bool wasSelected)
+        {
+            await PhysicalKey(Keyboard.Key.Return, true);
+            await Client.WaitAssertion(() =>
+            {
+                Assert.That(UiMan.KeyboardFocused, Is.SameAs(FishingCategoryButton()));
+                AssertCategory(wasSelected);
+            });
+            await NoDeployment();
+            await PhysicalKey(Keyboard.Key.Return, false);
+            await Client.WaitAssertion(() =>
+            {
+                Assert.That(UiMan.KeyboardFocused, Is.SameAs(Planning()));
+                AssertCategory(!wasSelected);
+                AssertCategoryHint();
+            });
+            await NoDeployment();
         }
         Task Refresh() => SendBui(QuantumConsoleUiKey.Key, new QuantumConsoleRefreshMessage(), netConsole);
         QuantumConsoleBoundUiState State()
