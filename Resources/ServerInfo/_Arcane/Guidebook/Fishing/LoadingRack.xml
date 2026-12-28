@@ -45,11 +45,17 @@ Hold one full, clean plain bread slice in your active hand. At the anchored, pow
 
 Pick it up and store it on the linked tackle rack. This station recipe does not grant personal bait admission to Bitrun.
 
+## Carry prepared bait on the station
+
+Make a [bold]fishing bait pouch[/bold] in a powered uniform printer. In its Service category, select the standard pouch recipe: 100 Cloth and 50 Durathread (material units). This is a built-in printer design, not an additional research unlock or a fishing workbench recipe.
+
+Wear it in the belt slot. The pouch has two cells for Tiny prepared bait portions: one station-prepared bread or dough bait portion per cell. It rejects ordinary food, raw ingredients, stacked or nested items and bait issued by a virtual domain. Use it to carry prepared bait on the station; owning the pouch does not grant a personal Bitrun bait or rod permit or admission.
+
 ## Assemble or change a rod
 
 The starting Fishing Equipment technology unlocks six starter designs in the bench or Service TechFab: modular fishing rig (100 Steel, 100 Plastic); ash rod blank (200 Wood, 100 Steel); open spinning reel (100 Steel, 100 Plastic); monofilament line (100 Plastic); barbed single hook (100 Steel); pear float (100 Plastic). The rig is the empty chassis. The five parts occupy Blank, Reel, Line, Hook or lure, and Float respectively; Accessory is optional for this set.
 
-Put the rig and parts in the linked rack. Right-click the workbench and choose [bold]Assemble fishing rod[/bold], or open Rod assembly from the bench window. Select the rig, select an attachment, and inspect its installed part and available replacements. Use the compatibility filter and reference characteristics to compare parts. Add a replacement to the draft; the actual items have not moved yet.
+Put the rig and parts in the linked rack. Ordinary interaction with the workbench opens its fabrication catalogue, not the assembly interface. Right-click the workbench and choose [bold]Assemble fishing rod[/bold] to open its Rod assembly tab. Select the rig, select an attachment, and inspect its installed part and available replacements. Use the compatibility filter and reference characteristics to compare parts. Add a replacement to the draft; the actual items have not moved yet.
 
 Use [bold]Assemble and dispense[/bold] to complete the valid assembly, then [bold]Collect rig[/bold] with a free hand. The completed rod is the original physical rod, not a separate copy. A cancelled draft releases its reservations.
 
