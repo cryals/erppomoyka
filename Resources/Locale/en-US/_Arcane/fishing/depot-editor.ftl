@@ -51,6 +51,9 @@ fishing-depot-slot-accessory = Accessory
 fishing-depot-missing-link = No depot is linked
 fishing-depot-ambiguous-link = Multiple depots are linked
 fishing-depot-reserved = Part reserved in another draft
+fishing-depot-rod-reserved =
+    { $name }
+    Rod reserved in another draft
 fishing-depot-incompatible = Does not fit this rig
 fishing-depot-stale = Stock or draft changed; check the current view
 fishing-depot-full = Linked stock is full

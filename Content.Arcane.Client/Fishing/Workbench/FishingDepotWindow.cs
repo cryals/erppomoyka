@@ -988,9 +988,21 @@ public sealed partial class FishingDepotWindow : FancyWindow
         });
         row.AddChild(texts);
         // Plain text is measured and wrapped to the actual scroll viewport, not parsed as markup.
-        var name = new RichTextLabel { MouseFilter = MouseFilterMode.Ignore };
-        name.SetMessage(item.Name, Ink);
-        texts.AddChild(name);
+        if (selectingRig && item.Availability == FishingDepotAvailability.ReservedElsewhere)
+        {
+            // A disabled rod is not an actionable command. Its named, read-only
+            // status remains in the existing keyboard traversal and can be scrolled.
+            var reserved = new FishingDepotComparisonText { Name = "FishingDepotReservedRodStatus" };
+            reserved.SetMessage(Loc.GetString("fishing-depot-rod-reserved", ("name", item.Name)),
+                Color.FromHex("#DCB29A"));
+            texts.AddChild(reserved);
+        }
+        else
+        {
+            var name = new RichTextLabel { MouseFilter = MouseFilterMode.Ignore };
+            name.SetMessage(item.Name, Ink);
+            texts.AddChild(name);
+        }
         if (!selectingRig)
         {
             var ratingText = compatible

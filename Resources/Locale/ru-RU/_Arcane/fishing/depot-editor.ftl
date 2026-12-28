@@ -51,6 +51,9 @@ fishing-depot-slot-accessory = Оснастка
 fishing-depot-missing-link = Накопитель не подключён
 fishing-depot-ambiguous-link = Подключено несколько накопителей
 fishing-depot-reserved = Деталь занята другой сборкой
+fishing-depot-rod-reserved =
+    { $name }
+    Удочка занята другой сборкой
 fishing-depot-incompatible = Не подходит для этой снасти
 fishing-depot-stale = Запас или сборка изменились: проверь текущие детали
 fishing-depot-full = В накопителе нет места
