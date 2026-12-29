@@ -38,7 +38,7 @@ public sealed partial class LatheMenu
         MiningPointsContainer.Visible = _entityManager.TryGetComponent<MiningPointsComponent>(Entity, out var points);
         MiningPointsClaimButton.OnPressed += _ => OnClaimMiningPoints?.Invoke();
 
-        MaterialsList.SetOwner(Entity);
+        MaterialsList.SetOwner(Entity, confirmedOnly: true); // Arcane: authoritative UI projection, no predicted material counts.
 
         if (points is null)
             return;
@@ -86,7 +86,7 @@ public sealed partial class LatheMenu
         if (AlertLevel != previousAlert)
             PopulateRecipes();
         UpdateFishingAdaptiveLayout(); // Concrete fishing workbench only.
-        RefreshFishingRecipeMaterials(); // Exact local+silo materials may arrive after the queue BUI update.
+        RefreshRecipeMaterials(); // Confirmed local+silo materials may arrive after the queue BUI update.
         // Arcane-End
     }
 }

@@ -163,14 +163,14 @@ public sealed partial class LatheMenu : FancyWindow
         var oldChildCount = RecipeList.ChildCount;
         _entityManager.TryGetComponent(Entity, out LatheComponent? lathe);
 
-        var materials = _materialStorage.GetStoredMaterials(Entity);
-        RememberFishingRecipeMaterials(materials); // Arcane: concrete fishing workbench only.
+        var confirmed = MaterialsList.TryGetConfirmedMaterials(out var materials);
+        RememberRecipeMaterials(confirmed ? MaterialsList.ConfirmedRevision : null); // Arcane: same authoritative view as native material rows.
 
         int idx = 0;
         foreach (var recipe in sortedRecipesToShow)
         {
             // Trauma - added alertLevel
-            var canProduce = validQuantity && _lathe.CanProduce((Entity, lathe), recipe.Proto, materials, quantity, alertLevel: AlertLevel); // Arcane-Edit: _lathe.CanProduce > validQuantity && _lathe.CanProduce
+            var canProduce = validQuantity && confirmed && _lathe.CanProduce((Entity, lathe), recipe.Proto, materials, quantity, alertLevel: AlertLevel); // Arcane-Edit: _lathe.CanProduce > validQuantity && _lathe.CanProduce
             var tooltipFunction = () => GenerateTooltipText(recipe.Proto);
 
             if (idx >= oldChildCount)
@@ -237,6 +237,8 @@ public sealed partial class LatheMenu : FancyWindow
         var batchQuantity = 1;
         if (_fishingKeyboard && !TryGetFishingBatchQuantity(out batchQuantity))
             return FishingBatchRangeText();
+        if (!MaterialsList.TryGetConfirmedMaterials(out var materials))
+            return Loc.GetString("lathe-menu-materials-updating");
         // Arcane-End
 
         // Arcane-Start
@@ -266,7 +268,7 @@ public sealed partial class LatheMenu : FancyWindow
             var unit = Loc.GetString(proto.Unit);
             var sheets = adjustedAmount / (float)sheetVolume;
 
-            var availableAmount = _materialStorage.GetMaterialAmount(Entity, id);
+            var availableAmount = materials.GetValueOrDefault(id);
             var missingAmount = Math.Max(0, adjustedAmount - availableAmount);
             var missingSheets = missingAmount / (float)sheetVolume;
 

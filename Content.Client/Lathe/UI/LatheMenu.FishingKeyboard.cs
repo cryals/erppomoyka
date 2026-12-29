@@ -1,7 +1,6 @@
 using System.Linq;
 using System.Numerics;
 using Content.Shared.Lathe;
-using Content.Shared.Materials;
 using Content.Shared.Research.Prototypes;
 using Robust.Client.Graphics;
 using Robust.Client.Input;
@@ -22,7 +21,7 @@ public sealed partial class LatheMenu
     private BaseButton? _fishingCloseButton;
     private (ProtoId<LatheRecipePrototype> Recipe, int Requested, int Printed)[] _fishingQueue = [];
     private ProtoId<LatheRecipePrototype>? _fishingCurrent;
-    private Dictionary<ProtoId<MaterialPrototype>, int>? _fishingRecipeMaterials;
+    private ulong? _confirmedRecipeRevision;
 
     private bool TryGetFishingBatchQuantity(out int amount)
         => int.TryParse(AmountLineEdit.Text, out amount)
@@ -31,26 +30,21 @@ public sealed partial class LatheMenu
     private static string FishingBatchRangeText()
         => Loc.GetString("fishing-workbench-batch-range", ("maximum", FishingWorkbenchBatchLimits.MaximumQuantity));
 
-    private void RememberFishingRecipeMaterials(Dictionary<ProtoId<MaterialPrototype>, int> materials)
-    {
-        if (_fishingKeyboard)
-            _fishingRecipeMaterials = materials;
-    }
+    private void RememberRecipeMaterials(ulong? revision)
+        => _confirmedRecipeRevision = revision;
 
-    private void RefreshFishingRecipeMaterials()
+    private void RefreshRecipeMaterials()
     {
-        if (!_fishingKeyboard || !VisibleInTree)
+        if (!VisibleInTree)
             return;
 
-        // The native queue BUI and networked MaterialStorageComponent need not be
-        // applied in the same order. Re-evaluate the exact effective physical stocks
-        // (including the connected silo) when they actually change, not each frame.
-        var materials = _materialStorage.GetStoredMaterials(Entity);
-        if (_fishingRecipeMaterials is { } previous && previous.Count == materials.Count &&
-            previous.All(entry => materials.TryGetValue(entry.Key, out var amount) && amount == entry.Value))
+        // The native queue BUI and networked MaterialStorageComponent need not
+        // be applied in the same order. Only refresh on changes to the exact
+        // confirmed effective materials, including pending vs actual zero.
+        if (MaterialsList.ConfirmedRevision == _confirmedRecipeRevision)
             return;
 
-        PopulateRecipes(); // Preserves the existing logical recipe focus or returns to search.
+        PopulateRecipes(); // Preserves the existing fishing logical recipe focus or returns to search.
     }
 
     private void EnableFishingKeyboard(EntityUid uid)

@@ -29,7 +29,9 @@ lathe-menu-material-amount-missing =
        *[other] { NATURALFIXED($amount, 2) } { $unit } { $material } ([color=red]{ NATURALFIXED($missingAmount, 2) } { $unit } не хватает[/color])
     }
 lathe-menu-no-materials-message = Материалы не загружены
+lathe-menu-materials-updating = Обновление материалов…
 lathe-menu-silo-linked-message = Хранилище связано
+lathe-menu-silo-local-only = Силос вне обзора · местные запасы
 lathe-menu-fabricating-message = Производится...
 lathe-menu-materials-title = Материалы
 lathe-menu-queue-title = Очередь производства
