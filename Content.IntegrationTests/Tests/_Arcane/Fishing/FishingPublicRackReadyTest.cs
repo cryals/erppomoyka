@@ -2545,11 +2545,17 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
             await Sync();
 
             Button info = null!;
+            FishingDepotSnapshot original = null!;
             ulong draft = 0;
             uint revision = 0;
             await Server.WaitAssertion(() =>
             {
                 var state = Depot.GetSnapshot(SPlayer, station.Bench);
+                original = state;
+                Assert.That(state.SelectedRig, Is.EqualTo(netRod));
+                Assert.That(state.Inventory.Single(row => row.Item == netBody).StageResult, Is.EqualTo(FishingDepotResult.Success));
+                Assert.That(state.Slots.Single(slot => slot.Slot == FishingRigSlot.Body).Installed, Is.Null);
+                Assert.That(state.Slots.Single(slot => slot.Slot == FishingRigSlot.Body).Proposed, Is.Null);
                 draft = state.DraftId;
                 revision = state.Revision;
                 Assert.That(draft, Is.Not.Zero);
@@ -2566,6 +2572,88 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                 info.GrabKeyboardFocus();
                 Assert.That(UiMan.KeyboardFocused, Is.SameAs(info));
             });
+            // The currently selected compatible physical part has a separate before/after
+            // paragraph. It must itself be reachable, not merely its generic help button.
+            var explanation = reader;
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                reader = GetControlFromField<RichTextLabel>("_estimate", window);
+                Assert.That(reader.VisibleInTree && reader.CanKeyboardFocus, Is.True);
+                Assert.That(reader.GetMessage(), Does.Contain(longName));
+                Assert.That(reader.GetMessage(), Does.Contain(Loc.GetString("fishing-depot-break-unknown")));
+                Assert.That(reader.GetMessage(), Does.Contain(Loc.GetString("fishing-depot-base-cast-unknown")));
+                for (var parent = reader.Parent; parent != null; parent = parent.Parent)
+                {
+                    if (parent is not ScrollContainer { VScrollEnabled: true } enabled || enabled.Height <= 0)
+                        continue;
+                    scroll = enabled;
+                    break;
+                }
+                Assert.That(scroll, Is.Not.Null);
+                Assert.That(scroll.Height, Is.Positive);
+                if (compact)
+                    Assert.That(reader.Height, Is.GreaterThan(scroll.Height + 1f),
+                        "The actual long selected comparison must require scrolling at the supported minimum.");
+            });
+            await PressReaderKey(Keyboard.Key.Tab, shift: true);
+            await RunTicks(4);
+            await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(reader)));
+            await ReadToEdge(down: true);
+            await ReadToEdge(down: false);
+            await PressReaderKey(Keyboard.Key.Tab);
+            await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(info)));
+
+            if (!compact)
+            {
+                // A live scale change hides this same focused paragraph: recover to the
+                // existing compact Details/Compare disclosure, not a different slot/action.
+                await PressReaderKey(Keyboard.Key.Tab, shift: true);
+                await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(reader)));
+                Vector2 requested = default;
+                await Client.WaitPost(() =>
+                {
+                    var window = GetWindow<FishingDepotWindow>();
+                    requested = window.SetSize;
+                    Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, 1.75f);
+                    window.SetSize = new Vector2(390, 285);
+                    window.FitWindow();
+                });
+                await RunTicks(12);
+                await Client.WaitAssertion(() =>
+                {
+                    var window = GetWindow<FishingDepotWindow>();
+                    var details = GetControlFromField<Button>("_detailsDisclosure", window);
+                    Assert.That(ReadField<bool>(window, "_compactCatalogue"), Is.True);
+                    Assert.That(reader.VisibleInTree, Is.False);
+                    Assert.That(reader.CanKeyboardFocus, Is.False);
+                    Assert.That(UiMan.KeyboardFocused, Is.SameAs(details));
+                    Assert.That(ReadField<FishingRigSlot?>(window, "_focusedSlot"), Is.EqualTo(FishingRigSlot.Body));
+                });
+                // Restore the player's prior requested outer-window size, not the
+                // child's bounds or scrollbar. The original explanation regression follows.
+                await Client.WaitPost(() =>
+                {
+                    var window = GetWindow<FishingDepotWindow>();
+                    Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, scale);
+                    window.SetSize = requested;
+                    window.FitWindow();
+                });
+                await RunTicks(12);
+                await Client.WaitAssertion(() =>
+                {
+                    var window = GetWindow<FishingDepotWindow>();
+                    Assert.That(window.UIScale, Is.EqualTo(scale).Within(.001f));
+                    Assert.That(ReadField<bool>(window, "_compactCatalogue"), Is.False);
+                    Assert.That(reader.VisibleInTree && reader.CanKeyboardFocus, Is.True);
+                    Assert.That(info.VisibleInTree && !info.Disabled, Is.True);
+                    info.GrabKeyboardFocus();
+                    Assert.That(UiMan.KeyboardFocused, Is.SameAs(info));
+                });
+            }
+
+            reader = explanation;
+            scroll = null!;
             await PressReaderKey(Keyboard.Key.Return);
             await RunTicks(8);
             await Client.WaitAssertion(() =>
@@ -2643,6 +2731,15 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                 var state = Depot.GetSnapshot(SPlayer, station.Bench);
                 Assert.That(state.DraftId, Is.EqualTo(draft));
                 Assert.That(state.Revision, Is.EqualTo(revision));
+                Assert.That(state.SelectedRig, Is.EqualTo(original.SelectedRig));
+                Assert.That(state.InventoryGeneration, Is.EqualTo(original.InventoryGeneration));
+                Assert.That(state.Slots, Is.EqualTo(original.Slots));
+                Assert.That(state.Inventory.Select(row => row.Item), Is.EquivalentTo(original.Inventory.Select(row => row.Item)));
+                var actualBody = SEntMan.GetEntity(netBody);
+                var actualRod = SEntMan.GetEntity(netRod);
+                Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.StockContainer).ContainedEntities,
+                    Does.Contain(actualBody));
+                Assert.That(Containers.GetContainer(actualRod, "fishing-body").ContainedEntities, Is.Empty);
             });
         }
         finally

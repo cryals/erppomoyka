@@ -40,7 +40,7 @@ public sealed partial class FishingDepotWindow : FancyWindow
     private readonly RichTextLabel _entryHint = new() { MouseFilter = MouseFilterMode.Ignore };
     private readonly RichTextLabel _current = new();
     private readonly FishingDepotComparisonText _currentStats = new() { Name = "FishingDepotCurrentStats" };
-    private readonly RichTextLabel _estimate = new() { MouseFilter = MouseFilterMode.Pass };
+    private readonly FishingDepotComparisonText _estimate = new() { Name = "FishingDepotSelectedComparison", CanKeyboardFocus = false };
     private readonly FishingDepotComparisonText _comparisonExplanation = new();
     private readonly FishingDepotBoardButton _comparisonInfo;
     private bool _comparisonInfoOpen;
@@ -422,7 +422,7 @@ public sealed partial class FishingDepotWindow : FancyWindow
         if (compact && _filtersDisclosure.Visible &&
             (focused == _search || focused == _compatible || focused == _sort))
             _filtersDisclosure.GrabKeyboardFocus();
-        else if (compact && (focused == _comparisonInfo || focused == _comparisonExplanation || focused == _currentStats) &&
+        else if (compact && (focused == _comparisonInfo || focused == _comparisonExplanation || focused == _currentStats || focused == _estimate) &&
                  focused is { VisibleInTree: false } && _detailsDisclosure.VisibleInTree)
             _detailsDisclosure.GrabKeyboardFocus();
         else if (!compact && (focused == _detailsDisclosure || focused == _filtersDisclosure))
@@ -622,6 +622,7 @@ public sealed partial class FishingDepotWindow : FancyWindow
         ResizePortrait(_proposedPortrait, _compactCatalogue ? 32 : 48);
         UpdatePortraits(current);
         _estimate.Visible = hasComparison && showDetails;
+        _estimate.CanKeyboardFocus = _estimate.Visible;
         UpdateInspectorScroll(drafting);
     }
 
