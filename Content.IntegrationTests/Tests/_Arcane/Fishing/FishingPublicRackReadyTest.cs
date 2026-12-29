@@ -3527,6 +3527,19 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                 Assert.That(view.Slots.Single(slot => slot.Slot == FishingRigSlot.Terminal).Installed?.Item, Is.EqualTo(netWillow));
                 Assert.That(view.Inventory.Single(row => row.Item == netSilver).Prototype, Is.EqualTo(silver));
             });
+            var silverReference = culture == "ru-RU"
+                ? "Справочно: 7 г · 5 см · встроенный крючок № 1/0"
+                : "Reference: 7 g · 5 cm · integral hook #1/0";
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                var row = ControlsUnder(window).OfType<FishingDepotBoardButton>()
+                    .Single(button => button.VisibleInTree && button.Item == netSilver);
+                Assert.That(row.Disabled, Is.False);
+                Assert.That(ControlsUnder(row).OfType<RichTextLabel>()
+                    .Any(label => label.GetMessage().Contains(silverReference, StringComparison.Ordinal)),
+                    Is.True, "Actual catalogue row exposes all measured source-reference fields.");
+            });
             await ChooseRow(netSilver);
             await Client.WaitAssertion(() =>
             {
@@ -3535,6 +3548,11 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                 var installed = GetControlFromField<TextureRect>("_installedPortrait", window);
                 var comparison = GetControlFromField<RichTextLabel>("_estimate", window);
                 Assert.That(comparison.GetMessage(), Does.Contain(silverName).And.Contain(willowName));
+                Assert.That(comparison.VisibleInTree && comparison.Width > 0 && comparison.Height > 0, Is.True);
+                Assert.That(Loc.GetString("fishing-depot-silver-spoon-reference"), Is.EqualTo(silverReference));
+                Assert.That(comparison.GetMessage(), Does.Contain(silverReference));
+                // Willow still has no source-rated terminal fields: do not infer them from Silver.
+                Assert.That(comparison.GetMessage(), Does.Contain(Loc.GetString("fishing-depot-no-rating")));
                 Assert.That(proposed.Parent, Is.SameAs(comparison.Parent));
                 Assert.That(proposed.Texture, Is.SameAs(Portrait(silver)));
                 Assert.That(installed.Texture, Is.SameAs(Portrait(willow)));

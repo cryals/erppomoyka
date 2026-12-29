@@ -13,6 +13,7 @@ fishing-depot-refresh = Refresh
 fishing-depot-pending = Waiting for the bench…
 fishing-depot-empty = Empty
 fishing-depot-no-rating = Reference ratings unavailable
+fishing-depot-silver-spoon-reference = Reference: 7 g · 5 cm · integral hook #1/0
 fishing-depot-pick-rig = Select a rod from the linked stock
 fishing-depot-no-rods = No rods in storage. Put a rod in the linked tackle rack to start assembling.
 fishing-depot-no-matching-rods = No rods match this search. Change or clear the search.

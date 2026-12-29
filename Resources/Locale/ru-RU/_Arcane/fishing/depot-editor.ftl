@@ -13,6 +13,7 @@ fishing-depot-refresh = Обновить
 fishing-depot-pending = Ждём подтверждения станка…
 fishing-depot-empty = Пусто
 fishing-depot-no-rating = Нет справочных характеристик
+fishing-depot-silver-spoon-reference = Справочно: 7 г · 5 см · встроенный крючок № 1/0
 fishing-depot-pick-rig = Выбери удочку в связанном накопителе
 fishing-depot-no-rods = В накопителе нет удочек. Положи удочку на подключённую стойку, чтобы начать сборку.
 fishing-depot-no-matching-rods = По этому запросу нет удочек. Измени или очисти поиск.

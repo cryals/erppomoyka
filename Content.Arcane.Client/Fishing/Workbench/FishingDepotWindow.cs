@@ -1174,6 +1174,11 @@ public sealed partial class FishingDepotWindow : FancyWindow
 
     private string Describe(string? id, FishingRigSlot? slot, bool compact = false)
     {
+        // Source-backed physical component reference only (Casting Spoon Silver, modular_tackle.yml).
+        // This is not a measured cast, catch chance or a generic terminal rating.
+        if (slot == FishingRigSlot.Terminal && id == "ArcaneFishingTackleCastingSpoonSilver7g")
+            return Loc.GetString("fishing-depot-silver-spoon-reference");
+
         if (slot == FishingRigSlot.Reel && FishingGearWikiRatings.Reel(id) is { } reel)
             return Loc.GetString(compact ? "fishing-depot-reel-values-compact" : "fishing-depot-reel-values",
                 ("drag", DisplayNumber(reel.MaxDragKgf)), ("pickup", DisplayNumber(reel.PickupCm)));
