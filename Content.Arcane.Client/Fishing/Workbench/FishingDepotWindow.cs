@@ -998,20 +998,28 @@ public sealed partial class FishingDepotWindow : FancyWindow
                 Color.FromHex("#DCB29A"));
             texts.AddChild(reserved);
         }
+        else if (!selectingRig && !compatible)
+        {
+            // Showing all parts must expose the exact disabled row reason through
+            // the same read-only keyboard traversal as a reserved rod. The parent
+            // stays disabled, so reading this cannot preview, stage or drag a part.
+            var reason = FormatResult(item.StageResult) ?? Loc.GetString("fishing-depot-reserved");
+            var unavailable = new FishingDepotComparisonText { Name = "FishingDepotUnavailablePartStatus" };
+            unavailable.SetMessage($"{item.Name}\n{reason}", Color.FromHex("#DCB29A"));
+            texts.AddChild(unavailable);
+        }
         else
         {
             var name = new RichTextLabel { MouseFilter = MouseFilterMode.Ignore };
             name.SetMessage(item.Name, Ink);
             texts.AddChild(name);
-        }
-        if (!selectingRig)
-        {
-            var ratingText = compatible
-                ? Loc.GetString("fishing-depot-compatible-row", ("stats", Describe(item.Prototype, _focusedSlot, compact: true)))
-                : FormatResult(item.StageResult) ?? Loc.GetString("fishing-depot-reserved");
-            var rating = new RichTextLabel { MouseFilter = MouseFilterMode.Ignore };
-            rating.SetMessage(ratingText, compatible ? Light : Color.FromHex("#DCB29A"));
-            texts.AddChild(rating);
+            if (!selectingRig)
+            {
+                var rating = new RichTextLabel { MouseFilter = MouseFilterMode.Ignore };
+                rating.SetMessage(Loc.GetString("fishing-depot-compatible-row",
+                    ("stats", Describe(item.Prototype, _focusedSlot, compact: true))), Light);
+                texts.AddChild(rating);
+            }
         }
         button.Label.Visible = false;
         button.AddChild(row);

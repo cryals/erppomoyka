@@ -2,6 +2,7 @@
 using System.Linq;
 using Content.Arcane.Client.Fishing.Workbench;
 using Content.Arcane.Server.Fishing.Logistics;
+using Content.Arcane.Shared.Fishing;
 using Content.Arcane.Shared.Fishing.Logistics;
 using Content.Client.Gameplay;
 using Content.IntegrationTests.Fixtures;
@@ -40,6 +41,8 @@ public sealed class FishingDepotReservedRodNativeTest : GameTest
     private const FishingDepotUiKey Key = FishingDepotUiKey.Workbench;
     private const string RodName = "Original shared rod";
     private const string Status = "FishingDepotReservedRodStatus";
+    private const string PartStatus = "FishingDepotUnavailablePartStatus";
+    private const string PartName = "Original shared blank — длинное название бланка, занятого другой сборкой";
     public override PoolSettings PoolSettings => new()
     {
         Connected = true, InLobby = true, DummyTicker = false, Fresh = true, Destructive = true,
@@ -48,7 +51,15 @@ public sealed class FishingDepotReservedRodNativeTest : GameTest
 
     [TestCase(1f, "en-US")]
     [TestCase(1.75f, "ru-RU")]
-    public async Task ActualReservedRodShowsKeyboardReadableReasonAndRestoresSelection(float scale, string culture)
+    public Task ActualReservedRodShowsKeyboardReadableReasonAndRestoresSelection(float scale, string culture)
+        => SharedReservation(scale, culture, reservePart: false);
+
+    [TestCase(1f, "en-US")]
+    [TestCase(1.75f, "ru-RU")]
+    public Task ActualReservedPartShowsKeyboardReadableReasonAndRestoresSamePhysicalPart(float scale, string culture)
+        => SharedReservation(scale, culture, reservePart: true);
+
+    private async Task SharedReservation(float scale, string culture, bool reservePart)
     {
         var ticker = SEntMan.System<ServerGameTicker>();
         var stationSystem = SEntMan.System<ServerStationSystem>();
@@ -63,8 +74,8 @@ public sealed class FishingDepotReservedRodNativeTest : GameTest
         var containers = SEntMan.System<SharedContainerSystem>();
         var firstGui = Client.ResolveDependency<IUserInterfaceManager>();
         EntityUid station = default, map = default, grid = default, bench = default, rack = default;
-        EntityUid owner = default, rod = default;
-        NetEntity netBench = default, netRod = default;
+        EntityUid owner = default, rod = default, secondRod = default, part = default;
+        NetEntity netBench = default, netRod = default, netSecondRod = default, netPart = default;
         MapId mapId = default;
         Entity<MindComponent>? mind = null;
         var oldScale = 1f;
@@ -150,6 +161,18 @@ public sealed class FishingDepotReservedRodNativeTest : GameTest
                 Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(owner, rod, animate: false), Is.True);
                 Assert.That(depot.TryDeposit(owner, rack, rod), Is.EqualTo(FishingDepotResult.Success));
                 netRod = SEntMan.GetNetEntity(rod);
+                if (reservePart)
+                {
+                    secondRod = SSpawnAtPosition("ArcaneFishingRig", At(0, 1));
+                    SEntMan.System<MetaDataSystem>().SetEntityName(secondRod, "Separate late viewer rig");
+                    Deposit(secondRod);
+                    netSecondRod = SEntMan.GetNetEntity(secondRod);
+                    part = SSpawnAtPosition("ArcaneFishingBodyWood", At(0, 1));
+                    SEntMan.System<MetaDataSystem>().SetEntityName(part, PartName);
+                    Deposit(part);
+                    netPart = SEntMan.GetNetEntity(part);
+                    Assert.That(secondRod, Is.Not.EqualTo(rod));
+                }
                 AssertStock();
             });
             await Client.WaitPost(() => Client.ResolveDependency<IStateManager>().RequestStateChange<GameplayState>());
@@ -175,6 +198,34 @@ public sealed class FishingDepotReservedRodNativeTest : GameTest
                 AssertStock();
             });
 
+            uint ownerRevision = 0;
+            if (reservePart)
+            {
+                // Both rods are genuinely empty. The first owner reserves the sole
+                // physical loose Wood blank by using the existing native Preview and Stage.
+                await Pair.RunTicksSync(16);
+                await Pair.RunUntilSynced();
+                await FirstFocus(() => Row(firstGui, netPart));
+                await FirstKey(Keyboard.Key.Return);
+                await Pair.RunTicksSync(4);
+                await FirstFocus(() => NamedButton(firstGui, "fishing-depot-stage"));
+                await FirstKey(Keyboard.Key.Return);
+                for (var i = 0; i < 60 && ownerRevision == 0; i++)
+                {
+                    await Pair.RunTicksSync(4);
+                    await Server.WaitAssertion(() => ownerRevision = depot.GetSnapshot(owner, bench).Revision);
+                }
+                await Server.WaitAssertion(() =>
+                {
+                    var first = depot.GetSnapshot(owner, bench);
+                    Assert.That(ownerRevision, Is.EqualTo(1));
+                    Assert.That(first.DraftId, Is.EqualTo(ownerDraftId));
+                    Assert.That(first.Slots.Single(slot => slot.Slot == FishingRigSlot.Body).Proposed?.Item, Is.EqualTo(netPart));
+                    Assert.That(first.Inventory.Single(row => row.Item == netPart).Availability, Is.EqualTo(FishingDepotAvailability.OwnDraft));
+                    AssertStock();
+                });
+            }
+
             // Independently connected late viewer, with actual native recipient state.
             await using var other = await PoolManager.GetServerClient(new PoolSettings
             {
@@ -185,6 +236,8 @@ public sealed class FishingDepotReservedRodNativeTest : GameTest
             EntityUid body = default;
             NetEntity netBody = default;
             var otherOpened = false;
+            FishingDepotSnapshot? lateBaseline = null;
+            FishingDepotSnapshot? firstBaseline = null;
             try
             {
                 await other.Client.WaitPost(() =>
@@ -235,19 +288,83 @@ public sealed class FishingDepotReservedRodNativeTest : GameTest
                 await PumpClientUntil(() => Window(lateGui) is { } w &&
                     Descendants(w).OfType<FishingDepotBoardButton>().Any(row => row.Item == netRod &&
                         row.Disabled && Descendants(row).Any(c => c.Name == Status)), "native reserved row arrives");
-                FishingDepotComparisonText Reason() => Descendants(RodRow(lateGui)).OfType<FishingDepotComparisonText>()
-                    .Single(c => c.Name == Status);
+                if (reservePart)
+                {
+                    await other.Client.WaitAssertion(() =>
+                    {
+                        if (scale > 1f)
+                        {
+                            var window = Window(lateGui)!;
+                            window.SetSize = new Vector2(390, 285);
+                            window.FitWindow();
+                        }
+                    });
+                    await Pump(12);
+                    await LateFocus(() => Row(lateGui, netSecondRod));
+                    await LateKey(Keyboard.Key.Return);
+                    await PumpServerUntil(() => depot.GetSnapshot(body, bench).DraftId != 0,
+                        "late viewer opens separate original rod draft");
+                    await PumpClientUntil(() => Window(lateGui) is { } w &&
+                        Descendants(w).OfType<FishingDepotBoardButton>().Any(button =>
+                            button.VisibleInTree && button.CanKeyboardFocus && button.Pressed &&
+                            button.Text == FishingDepotWindow.SlotName(FishingRigSlot.Body)),
+                        "the second client's actual selected Body catalogue opens");
+                    await Server.WaitAssertion(() =>
+                    {
+                        firstBaseline = depot.GetSnapshot(owner, bench);
+                        lateBaseline = depot.GetSnapshot(body, bench);
+                        Assert.That(lateBaseline.SelectedRig, Is.EqualTo(netSecondRod));
+                        Assert.That(lateBaseline.DraftId, Is.Not.EqualTo(ownerDraftId));
+                        Assert.That(lateBaseline.Revision, Is.Zero);
+                        AssertReserved();
+                    });
+                    bool discloseFilters = false;
+                    await other.Client.WaitAssertion(() =>
+                    {
+                        Assert.That(Descendants(Window(lateGui)!).OfType<FishingDepotBoardButton>()
+                            .Any(row => row.Item == netPart && row.VisibleInTree), Is.False);
+                        discloseFilters = !Descendants(Window(lateGui)!).OfType<FishingDepotBoardButton>()
+                            .Any(button => button.VisibleInTree && button.Text == Loc.GetString("fishing-depot-compatible"));
+                    });
+                    if (discloseFilters)
+                    {
+                        await LateFocus(() => NamedButton(lateGui, "fishing-depot-compact-filters"));
+                        await LateKey(Keyboard.Key.Return);
+                        await Pump(8);
+                    }
+                    await LateFocus(() => NamedButton(lateGui, "fishing-depot-compatible"));
+                    await LateKey(Keyboard.Key.Return);
+                    await PumpClientUntil(() => Window(lateGui) is { } w &&
+                        Descendants(w).OfType<FishingDepotBoardButton>().Any(row => row.Item == netPart &&
+                            row.VisibleInTree && row.Disabled && Descendants(row).Any(c => c.Name == PartStatus)),
+                        "native reserved part appears only with compatible filter off");
+                }
+
+                var target = reservePart ? netPart : netRod;
+                var statusName = reservePart ? PartStatus : Status;
+                FishingDepotComparisonText Reason() => Descendants(Row(lateGui, target)).OfType<FishingDepotComparisonText>()
+                    .Single(c => c.Name == statusName);
                 await other.Client.WaitAssertion(() =>
                 {
-                    var row = RodRow(lateGui);
+                    var row = Row(lateGui, target);
                     var reason = Reason();
                     Assert.That(row.Disabled && row.VisibleInTree, Is.True);
                     Assert.That(reason.VisibleInTree && reason.CanKeyboardFocus, Is.True);
-                    Assert.That(reason.GetMessage(), Is.EqualTo(Loc.GetString("fishing-depot-rod-reserved", ("name", RodName))));
+                    Assert.That(reason.GetMessage(), Is.EqualTo(reservePart
+                        ? $"{PartName}\n{Loc.GetString("fishing-depot-reserved")}"
+                        : Loc.GetString("fishing-depot-rod-reserved", ("name", RodName))));
                 });
 
                 // Only real mapped Tab navigation; no focus forcing or geometry changes.
                 await LateFocus(Reason);
+                if (reservePart)
+                {
+                    await LateKey(Keyboard.Key.Tab, shift: true);
+                    await other.Client.WaitAssertion(() => Assert.That(lateGui.KeyboardFocused,
+                        Is.SameAs(NamedButton(lateGui, "fishing-depot-sort-length", suffix: " ↓"))));
+                    await LateKey(Keyboard.Key.Tab);
+                    await other.Client.WaitAssertion(() => Assert.That(lateGui.KeyboardFocused, Is.SameAs(Reason())));
+                }
                 await other.Client.WaitAssertion(() =>
                 {
                     var reason = Reason();
@@ -260,8 +377,15 @@ public sealed class FishingDepotReservedRodNativeTest : GameTest
                 });
                 // A wrapped status at compact scale can be read using ordinary Down,
                 // without activating the disabled parent or widening the window.
-                for (var i = 0; i < 4; i++)
-                    await LateKey(Keyboard.Key.Down);
+                if (reservePart)
+                {
+                    await ReadPartEdge(down: true);
+                }
+                else
+                {
+                    for (var i = 0; i < 4; i++)
+                        await LateKey(Keyboard.Key.Down);
+                }
                 await other.Client.WaitAssertion(() =>
                 {
                     var reason = Reason();
@@ -270,7 +394,14 @@ public sealed class FishingDepotReservedRodNativeTest : GameTest
                     Assert.That(reason.GlobalPixelRect.Bottom, Is.LessThanOrEqualTo(scroll.GlobalPixelRect.Bottom + 2));
                     Assert.That(reason.GlobalPixelRect.Bottom, Is.LessThanOrEqualTo(Window(lateGui)!.GlobalPixelRect.Bottom + 2));
                 });
+                if (reservePart)
+                    await ReadPartEdge(down: false);
                 await LateKey(Keyboard.Key.Return);
+                if (reservePart)
+                {
+                    await LateKey(Keyboard.Key.Space);
+                    await other.Client.WaitAssertion(() => Assert.That(lateGui.KeyboardFocused, Is.SameAs(Reason())));
+                }
                 await Pump(20);
                 await Server.WaitAssertion(AssertReserved);
 
@@ -281,22 +412,61 @@ public sealed class FishingDepotReservedRodNativeTest : GameTest
                 await FirstKey(Keyboard.Key.Return);
                 await PumpServerUntil(() => depot.GetSnapshot(owner, bench).DraftId == 0, "native owner cancel");
                 await PumpClientUntil(() => Window(lateGui) is { } w &&
-                    Descendants(w).OfType<FishingDepotBoardButton>().Any(row => row.Item == netRod &&
-                        !row.Disabled && !Descendants(row).Any(c => c.Name == Status)), "same rod becomes available");
+                    Descendants(w).OfType<FishingDepotBoardButton>().Any(row => row.Item == target &&
+                        row.VisibleInTree && !row.Disabled && !Descendants(row).Any(c => c.Name == statusName)),
+                    "same physical row becomes available");
                 await Server.WaitAssertion(() =>
                 {
                     var state = depot.GetSnapshot(body, bench);
-                    Assert.That(state.DraftId, Is.Zero);
-                    Assert.That(state.Inventory.Single(entry => entry.Item == netRod).Availability,
-                        Is.EqualTo(FishingDepotAvailability.Free));
+                    var released = state.Inventory.Single(entry => entry.Item == target);
+                    Assert.That(released.Availability, Is.EqualTo(FishingDepotAvailability.Free));
+                    if (reservePart)
+                    {
+                        var baseline = lateBaseline!;
+                        Assert.That(state.DraftId, Is.EqualTo(baseline.DraftId));
+                        Assert.That(state.Revision, Is.EqualTo(baseline.Revision));
+                        Assert.That(state.Slots, Is.EqualTo(baseline.Slots));
+                        Assert.That(state.InventoryGeneration, Is.Not.EqualTo(baseline.InventoryGeneration));
+                        Assert.That(released.StageResult, Is.EqualTo(FishingDepotResult.Success));
+                    }
+                    else
+                        Assert.That(state.DraftId, Is.Zero);
                     AssertStock();
                 });
-                await LateFocus(() => RodRow(lateGui));
+                await LateFocus(() => Row(lateGui, target));
                 await LateKey(Keyboard.Key.Return);
-                await PumpServerUntil(() => depot.GetSnapshot(body, bench).DraftId != 0, "late viewer selects released rod");
+                if (reservePart)
+                {
+                    await Pump(8);
+                    // Preview itself does not move or reserve the released part.
+                    await Server.WaitAssertion(() =>
+                    {
+                        var state = depot.GetSnapshot(body, bench);
+                        Assert.That(state.Revision, Is.EqualTo(lateBaseline!.Revision));
+                        Assert.That(state.Inventory.Single(entry => entry.Item == netPart).Availability,
+                            Is.EqualTo(FishingDepotAvailability.Free));
+                        AssertStock();
+                    });
+                    await LateFocus(() => NamedButton(lateGui, "fishing-depot-stage"));
+                    await LateKey(Keyboard.Key.Return);
+                    await PumpServerUntil(() => depot.GetSnapshot(body, bench).Revision == lateBaseline!.Revision + 1,
+                        "late viewer stages the same released part");
+                }
+                else
+                {
+                    await PumpServerUntil(() => depot.GetSnapshot(body, bench).DraftId != 0, "late viewer selects released rod");
+                }
                 await Server.WaitAssertion(() =>
                 {
-                    Assert.That(depot.GetSnapshot(body, bench).SelectedRig, Is.EqualTo(netRod));
+                    var state = depot.GetSnapshot(body, bench);
+                    Assert.That(state.SelectedRig, Is.EqualTo(reservePart ? netSecondRod : netRod));
+                    if (reservePart)
+                    {
+                        Assert.That(state.DraftId, Is.EqualTo(lateBaseline!.DraftId));
+                        Assert.That(state.Slots.Single(slot => slot.Slot == FishingRigSlot.Body).Proposed?.Item, Is.EqualTo(netPart));
+                        Assert.That(state.Inventory.Single(entry => entry.Item == netPart).Availability,
+                            Is.EqualTo(FishingDepotAvailability.OwnDraft));
+                    }
                     Assert.That(depot.GetSnapshot(owner, bench).DraftId, Is.Zero);
                     AssertStock();
                 });
@@ -305,18 +475,67 @@ public sealed class FishingDepotReservedRodNativeTest : GameTest
                 {
                     Assert.That(ServerSession!.AttachedEntity, Is.EqualTo(owner));
                     Assert.That(session!.AttachedEntity, Is.EqualTo(body));
-                    Assert.That(depot.GetSnapshot(owner, bench).DraftId, Is.EqualTo(ownerDraftId));
+                    var first = depot.GetSnapshot(owner, bench);
+                    Assert.That(first.DraftId, Is.EqualTo(ownerDraftId));
                     var state = depot.GetSnapshot(body, bench);
-                    Assert.That(state.DraftId, Is.Zero);
-                    Assert.That(state.SelectedRig, Is.Null);
+                    if (reservePart && lateBaseline is not null)
+                    {
+                        Assert.That(first.Revision, Is.EqualTo(ownerRevision));
+                        var firstWitness = firstBaseline!;
+                        Assert.That(first.Slots, Is.EqualTo(firstWitness.Slots));
+                        Assert.That(first.InventoryGeneration, Is.EqualTo(firstWitness.InventoryGeneration));
+                        Assert.That(state.DraftId, Is.EqualTo(lateBaseline.DraftId));
+                        Assert.That(state.Revision, Is.EqualTo(lateBaseline.Revision));
+                        Assert.That(state.Slots, Is.EqualTo(lateBaseline.Slots));
+                        Assert.That(state.InventoryGeneration, Is.EqualTo(lateBaseline.InventoryGeneration));
+                        Assert.That(state.SelectedRig, Is.EqualTo(netSecondRod));
+                        var reserved = state.Inventory.Single(entry => entry.Item == netPart);
+                        Assert.That(reserved.Availability, Is.EqualTo(FishingDepotAvailability.ReservedElsewhere));
+                        Assert.That(reserved.StageResult, Is.EqualTo(FishingDepotResult.Reserved));
+                    }
+                    else
+                    {
+                        Assert.That(state.DraftId, Is.Zero);
+                        Assert.That(state.SelectedRig, Is.Null);
+                    }
                     Assert.That(state.Inventory.Single(entry => entry.Item == netRod).Availability,
                         Is.EqualTo(FishingDepotAvailability.ReservedElsewhere));
                     AssertStock();
                 }
 
+                async Task ReadPartEdge(bool down)
+                {
+                    var reached = false;
+                    for (var i = 0; i < 100 && !reached; i++)
+                    {
+                        var beforeScroll = 0f;
+                        await other.Client.WaitAssertion(() =>
+                        {
+                            var reader = Reason();
+                            Assert.That(lateGui.KeyboardFocused, Is.SameAs(reader));
+                            var scroll = Ancestors(reader).OfType<ScrollContainer>().First(s => s.VScrollEnabled);
+                            var top = reader.GlobalPosition.Y - scroll.GlobalPosition.Y;
+                            reached = down ? top + reader.Height <= scroll.Height + 2f : top >= -2f;
+                            beforeScroll = scroll.VScroll;
+                        });
+                        if (reached)
+                            break;
+                        await LateKey(down ? Keyboard.Key.Down : Keyboard.Key.Up);
+                        await Pump(3);
+                        await other.Client.WaitAssertion(() =>
+                        {
+                            var reader = Reason();
+                            Assert.That(lateGui.KeyboardFocused, Is.SameAs(reader));
+                            var scroll = Ancestors(reader).OfType<ScrollContainer>().First(s => s.VScrollEnabled);
+                            Assert.That(down ? scroll.VScroll - beforeScroll : beforeScroll - scroll.VScroll, Is.Positive);
+                        });
+                    }
+                    Assert.That(reached, Is.True);
+                }
+
                 async Task LateFocus(Func<Control> target)
                 {
-                    for (var i = 0; i < 16; i++)
+                    for (var i = 0; i < (reservePart ? 48 : 16); i++)
                     {
                         var focused = false;
                         await other.Client.WaitAssertion(() => focused = lateGui.KeyboardFocused == target());
@@ -355,12 +574,27 @@ public sealed class FishingDepotReservedRodNativeTest : GameTest
                 await other.CleanReturnAsync();
             }
 
-            async Task LateKey(Keyboard.Key key)
+            async Task LateKey(Keyboard.Key key, bool shift = false)
             {
-                var args = new KeyEventArgs(key, false, false, false, false, false, 0);
-                await other.Client.WaitPost(() => other.Client.ResolveDependency<IInputManager>().KeyDown(args));
+                var args = new KeyEventArgs(key, false, false, false, shift, false, 0);
+                await other.Client.WaitPost(() =>
+                {
+                    var input = other.Client.ResolveDependency<IInputManager>();
+                    if (shift)
+                        input.KeyDown(new KeyEventArgs(Keyboard.Key.Shift, false, false, false, true, false, 0));
+                    input.KeyDown(args);
+                });
                 try { await Pump(1); }
-                finally { await other.Client.WaitPost(() => other.Client.ResolveDependency<IInputManager>().KeyUp(args)); }
+                finally
+                {
+                    await other.Client.WaitPost(() =>
+                    {
+                        var input = other.Client.ResolveDependency<IInputManager>();
+                        input.KeyUp(args);
+                        if (shift)
+                            input.KeyUp(new KeyEventArgs(Keyboard.Key.Shift, false, false, false, false, false, 0));
+                    });
+                }
                 await Pump(1);
             }
 
@@ -431,8 +665,27 @@ public sealed class FishingDepotReservedRodNativeTest : GameTest
         }
 
         EntityCoordinates At(int x, int y) => new(grid, new Vector2(x + .5f, y + .5f));
-        void AssertStock() => Assert.That(containers.GetContainer(rack, FishingDepotSystem.RodsContainer)
-            .ContainedEntities, Is.EqualTo(new[] { rod }));
+        void Deposit(EntityUid item)
+        {
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(owner, item, animate: false), Is.True);
+            Assert.That(depot.TryDeposit(owner, rack, item), Is.EqualTo(FishingDepotResult.Success));
+            Assert.That(SEntMan.System<SharedHandsSystem>().IsHolding(owner, item), Is.False);
+        }
+
+        void AssertStock()
+        {
+            var rods = containers.GetContainer(rack, FishingDepotSystem.RodsContainer).ContainedEntities;
+            if (!reservePart)
+            {
+                Assert.That(rods, Is.EqualTo(new[] { rod }));
+                return;
+            }
+            Assert.That(rods, Is.EquivalentTo(new[] { rod, secondRod }));
+            Assert.That(containers.GetContainer(rack, FishingDepotSystem.StockContainer).ContainedEntities,
+                Is.EqualTo(new[] { part }));
+            foreach (var original in new[] { rod, secondRod })
+                Assert.That(containers.GetContainer(original, "fishing-body").ContainedEntities, Is.Empty);
+        }
 
         void Open(EntityUid actor)
         {
@@ -444,7 +697,7 @@ public sealed class FishingDepotReservedRodNativeTest : GameTest
 
         async Task FirstFocus(Func<Control> target)
         {
-            for (var i = 0; i < 24; i++)
+            for (var i = 0; i < (reservePart ? 48 : 24); i++)
             {
                 var focused = false;
                 await Client.WaitAssertion(() => focused = firstGui.KeyboardFocused == target());
@@ -477,8 +730,14 @@ public sealed class FishingDepotReservedRodNativeTest : GameTest
             Assert.Fail("Owner's actual native BUI did not begin a draft.");
         }
 
-        FishingDepotBoardButton RodRow(IUserInterfaceManager gui) =>
-            Descendants(Window(gui)!).OfType<FishingDepotBoardButton>().Single(button => button.Item == netRod);
+        FishingDepotBoardButton RodRow(IUserInterfaceManager gui) => Row(gui, netRod);
+
+        FishingDepotBoardButton Row(IUserInterfaceManager gui, NetEntity uid) =>
+            Descendants(Window(gui)!).OfType<FishingDepotBoardButton>().Single(button => button.Item == uid);
+
+        FishingDepotBoardButton NamedButton(IUserInterfaceManager gui, string key, string suffix = "") =>
+            Descendants(Window(gui)!).OfType<FishingDepotBoardButton>().Single(button =>
+                button.VisibleInTree && button.CanKeyboardFocus && !button.Disabled && button.Text == Loc.GetString(key) + suffix);
     }
 
     private static FishingDepotWindow? Window(IUserInterfaceManager gui) =>

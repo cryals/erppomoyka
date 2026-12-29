@@ -1176,8 +1176,8 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                 var window = GetWindow<FishingDepotWindow>();
                 var incompatible = VisibleRows(window).Single(row => row.Item == netFine);
                 Assert.That(incompatible.Disabled, Is.True);
-                Assert.That(ControlsUnder(incompatible).OfType<RichTextLabel>().Any(label =>
-                    label.VisibleInTree && label.GetMessage() == Loc.GetString("fishing-depot-incompatible")), Is.True);
+                Assert.That(VisibleNamed<FishingDepotComparisonText>(incompatible, "FishingDepotUnavailablePartStatus").GetMessage(),
+                    Is.EqualTo($"scope-grade-two-reel\n{Loc.GetString("fishing-depot-incompatible")}"));
                 Assert.That(VisibleRows(window).Single(row => row.Item == netReel).Disabled, Is.False);
             });
             await ClickVisibleText(() => Loc.GetString("fishing-depot-compatible"));
@@ -2484,6 +2484,265 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                 foreach (var descendant in Descendants(child))
                     yield return descendant;
             }
+        }
+    }
+
+    [TestCase(1f, false, "en-US")]
+    [TestCase(1.75f, true, "ru-RU")]
+    public async Task WorkbenchIncompatiblePartReasonIsKeyboardReadableWithoutStaging(float scale, bool compact, string culture)
+    {
+        const string longName = "Катушка для телескопической удочки с очень длинным названием: проверка видимости причины " +
+                                "несовместимости при прокрутке списка рыболовных принадлежностей от самого начала " +
+                                "до последней строки в маленьком окне станка с увеличенным интерфейсом; " +
+                                "полное название физической детали в накопителе";
+        const string reasonKey = "fishing-depot-incompatible";
+        const string readerName = "FishingDepotUnavailablePartStatus";
+        Station station = null!;
+        Rig original = null!;
+        EntityUid spare = default;
+        NetEntity netRod = default, netBody = default, netReel = default, netFine = default;
+        FishingDepotSnapshot unchanged = null!;
+        FishingDepotComparisonText reader = null!;
+        ScrollContainer scroll = null!;
+        var oldScale = 0f;
+        var oldAuto = true;
+        var oldCulture = "";
+        await Client.WaitAssertion(() =>
+        {
+            oldScale = Client.CfgMan.GetCVar(Robust.Shared.CVars.DisplayUIScale);
+            oldAuto = Client.CfgMan.GetCVar(Robust.Shared.CVars.ResAutoScaleEnabled);
+            oldCulture = Client.CfgMan.GetCVar(Robust.Shared.CVars.LocCultureName);
+        });
+
+        try
+        {
+            await Client.WaitAssertion(() =>
+            {
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.ResAutoScaleEnabled, false);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, scale);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.LocCultureName, culture);
+                Assert.That(Client.ResolveDependency<Robust.Shared.Localization.ILocalizationManager>().DefaultCulture!.Name,
+                    Is.EqualTo(culture));
+            });
+            await RunTicks(8);
+            await Server.WaitAssertion(() => station = SpawnStation(MapData.MapUid, MapData.MapId, MapData.Grid));
+            await WaitForPower(station.Bench);
+            await Server.WaitAssertion(() =>
+            {
+                original = DepositOriginal(station, "incompatible-reader-original");
+                netRod = SEntMan.GetNetEntity(original.Item);
+                netBody = SEntMan.GetNetEntity(original.Parts[FishingRigSlot.Body]);
+                netReel = SEntMan.GetNetEntity(original.Parts[FishingRigSlot.Reel]);
+                spare = SSpawnAtPosition("ArcaneFishingTackleReelFineSpin", At(station.Grid, 0, 0));
+                Server.System<MetaDataSystem>().SetEntityName(spare, longName);
+                Assert.That(HandSys.TryPickupAnyHand(SPlayer, spare, animate: false), Is.True);
+                Assert.That(Depot.TryDeposit(SPlayer, station.Rack, spare), Is.EqualTo(FishingDepotResult.Success));
+                Assert.That(HandSys.IsHolding(SPlayer, spare), Is.False);
+                netFine = SEntMan.GetNetEntity(spare);
+            });
+            await OpenActualAssembly(station);
+            if (compact)
+            {
+                await Client.WaitPost(() =>
+                {
+                    var window = GetWindow<FishingDepotWindow>();
+                    window.SetSize = new Vector2(390, 285);
+                    window.FitWindow();
+                });
+                await RunTicks(8);
+            }
+
+            // Select the real stored rod and stage its real grade-one Wood blank.
+            // FineSpin needs grade two; the server must report actual incompatibility.
+            await Activate(() => Row(netRod));
+            await WaitForDraft(station);
+            await Sync();
+            await Activate(() => Row(netBody));
+            await Activate(() => FieldButton("_stage"));
+            await Sync();
+            await Activate(() => (Button) ReadField<System.Collections.IDictionary>(
+                GetWindow<FishingDepotWindow>(), "_shortcutButtons")[FishingRigSlot.Reel]!);
+            await RunTicks(4);
+            await Server.WaitAssertion(() =>
+            {
+                unchanged = Depot.GetSnapshot(SPlayer, station.Bench);
+                Assert.That(unchanged.Status, Is.EqualTo(FishingDepotResult.Success));
+                Assert.That(unchanged.DraftId, Is.Not.Zero);
+                Assert.That(unchanged.SelectedRig, Is.EqualTo(netRod));
+                Assert.That(unchanged.Revision, Is.EqualTo(1));
+                Assert.That(unchanged.Slots.Single(slot => slot.Slot == FishingRigSlot.Body).Proposed?.Item, Is.EqualTo(netBody));
+                Assert.That(unchanged.Slots.Single(slot => slot.Slot == FishingRigSlot.Reel).Proposed, Is.Null);
+                Assert.That(unchanged.Inventory.Single(row => row.Item == netFine).StageResult, Is.EqualTo(FishingDepotResult.Incompatible));
+                Assert.That(unchanged.Inventory.Single(row => row.Item == netReel).StageResult, Is.EqualTo(FishingDepotResult.Success));
+                Assert.That(Containers.GetContainer(original.Item, "fishing-body").ContainedEntities, Is.Empty);
+                Assert.That(Containers.GetContainer(original.Item, "fishing-reel").ContainedEntities, Is.Empty);
+            });
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                Assert.That(window.UIScale, Is.EqualTo(scale).Within(.001f));
+                Assert.That(ReadField<bool>(window, "_compactCatalogue"), Is.EqualTo(compact));
+                Assert.That(Rows().Select(row => row.Item), Is.EqualTo(new NetEntity?[] { netReel }));
+            });
+            if (compact)
+                await Activate(() => FieldButton("_filtersDisclosure"));
+            await Activate(() => FieldButton("_compatible"));
+            await RunTicks(8);
+            await Client.WaitAssertion(() =>
+            {
+                // Both rows are visible in the correct max-drag order when the filter is off.
+                Assert.That(Rows().Select(row => row.Item), Is.EqualTo(new NetEntity?[] { netFine, netReel }));
+                var unavailable = Row(netFine);
+                Assert.That(unavailable.VisibleInTree && unavailable.Disabled, Is.True);
+                Assert.That(Row(netReel).Disabled, Is.False);
+                reader = VisibleNamed<FishingDepotComparisonText>(unavailable, readerName);
+                Assert.That(reader.CanKeyboardFocus, Is.True);
+                Assert.That(reader.GetMessage(), Is.EqualTo($"{longName}\n{Loc.GetString(reasonKey)}"));
+                for (var parent = reader.Parent; parent != null; parent = parent.Parent)
+                {
+                    if (parent is not ScrollContainer { VScrollEnabled: true } enabled || enabled.Height <= 0)
+                        continue;
+                    scroll = enabled;
+                    break;
+                }
+                Assert.That(scroll, Is.Not.Null);
+                Assert.That(scroll.Height, Is.Positive);
+                if (compact)
+                    Assert.That(reader.Height, Is.GreaterThan(scroll.Height + 1f),
+                        "The supported minimum at 175% must actually need scrolling for the long part reason.");
+                TestContext.Progress.WriteLine($"Actual disabled part {scale:0.##}: reader={reader.Size}, inspector={scroll.Size}.");
+                // Start on the existing sort control; the reason itself must be reached
+                // through physical Tab dispatch, never direct programmatic focus.
+                FieldButton("_sort").GrabKeyboardFocus();
+            });
+            await Press(Keyboard.Key.Tab);
+            await RunTicks(4);
+            await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(reader)));
+            await ReadToEdge(down: true);
+            await ReadToEdge(down: false);
+            await Press(Keyboard.Key.Return);
+            await Press(Keyboard.Key.Space);
+            await Sync();
+            await Client.WaitAssertion(() =>
+            {
+                Assert.That(UiMan.KeyboardFocused, Is.SameAs(reader));
+                var window = GetWindow<FishingDepotWindow>();
+                Assert.That(ReadField<FishingDepotEntry?>(window, "_candidate"), Is.Null);
+                Assert.That(FieldButton("_stage").VisibleInTree, Is.False);
+            });
+            await Press(Keyboard.Key.Tab);
+            await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(Row(netReel))));
+            await Press(Keyboard.Key.Tab, shift: true);
+            await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(reader)));
+            await Press(Keyboard.Key.Tab, shift: true);
+            await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(FieldButton("_sort"))));
+            await Press(Keyboard.Key.Tab, shift: true);
+            await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(FieldButton("_compatible"))));
+            await Press(Keyboard.Key.Return);
+            await RunTicks(4);
+            await Client.WaitAssertion(() =>
+            {
+                Assert.That(Rows().Select(row => row.Item), Is.EqualTo(new NetEntity?[] { netReel }));
+                Assert.That(UiMan.KeyboardFocused, Is.SameAs(FieldButton("_compatible")));
+            });
+            await Server.WaitAssertion(() =>
+            {
+                var actual = Depot.GetSnapshot(SPlayer, station.Bench);
+                Assert.That(actual.DraftId, Is.EqualTo(unchanged.DraftId));
+                Assert.That(actual.Revision, Is.EqualTo(unchanged.Revision));
+                Assert.That(actual.InventoryGeneration, Is.EqualTo(unchanged.InventoryGeneration));
+                Assert.That(actual.SelectedRig, Is.EqualTo(unchanged.SelectedRig));
+                Assert.That(actual.Slots, Is.EqualTo(unchanged.Slots));
+                Assert.That(actual.Inventory.Select(row => row.Item), Is.EquivalentTo(unchanged.Inventory.Select(row => row.Item)));
+                var stock = Containers.GetContainer(station.Rack, FishingDepotSystem.StockContainer).ContainedEntities;
+                Assert.That(stock, Is.EquivalentTo(original.Parts.Values.Append(spare)));
+                Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.RodsContainer).ContainedEntities,
+                    Is.EqualTo(new[] { original.Item }));
+                Assert.That(Containers.GetContainer(original.Item, "fishing-body").ContainedEntities, Is.Empty);
+                Assert.That(Containers.GetContainer(original.Item, "fishing-reel").ContainedEntities, Is.Empty);
+            });
+        }
+        finally
+        {
+            if (station is not null)
+                await Server.WaitPost(() => SUiSys.CloseUi(station.Bench, Key, SPlayer));
+            await Client.WaitPost(() =>
+            {
+                Client.ResolveDependency<IInputManager>().ReleaseAllKeys();
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.LocCultureName, oldCulture);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.ResAutoScaleEnabled, oldAuto);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, oldScale);
+            });
+        }
+
+        FishingDepotBoardButton[] Rows() => GetControlFromField<BoxContainer>("_entries", GetWindow<FishingDepotWindow>())
+            .Children.OfType<FishingDepotBoardButton>().ToArray();
+        FishingDepotBoardButton Row(NetEntity uid) => Rows().Single(row => row.Item == uid);
+        Button FieldButton(string field) => GetControlFromField<Button>(field, GetWindow<FishingDepotWindow>());
+
+        async Task Activate(Func<Button> control)
+        {
+            await Client.WaitAssertion(() =>
+            {
+                var button = control();
+                Assert.That(button.VisibleInTree && !button.Disabled, Is.True);
+                button.GrabKeyboardFocus();
+            });
+            await Press(Keyboard.Key.Return);
+            await Sync();
+        }
+
+        async Task Press(Keyboard.Key key, bool shift = false)
+        {
+            await Client.WaitPost(() =>
+            {
+                var input = Client.ResolveDependency<IInputManager>();
+                if (shift)
+                    input.KeyDown(new KeyEventArgs(Keyboard.Key.Shift, false, false, false, true, false, 0));
+                input.KeyDown(new KeyEventArgs(key, false, false, false, shift, false, 0));
+            });
+            await RunTicks(1);
+            await Client.WaitPost(() =>
+            {
+                var input = Client.ResolveDependency<IInputManager>();
+                input.KeyUp(new KeyEventArgs(key, false, false, false, shift, false, 0));
+                if (shift)
+                    input.KeyUp(new KeyEventArgs(Keyboard.Key.Shift, false, false, false, false, false, 0));
+            });
+            await RunTicks(1);
+        }
+
+        async Task Sync()
+        {
+            await RunTicks(20);
+            await Pair.RunUntilSynced();
+        }
+
+        async Task ReadToEdge(bool down)
+        {
+            var reached = false;
+            for (var i = 0; i < 100 && !reached; i++)
+            {
+                var before = 0f;
+                await Client.WaitAssertion(() =>
+                {
+                    Assert.That(UiMan.KeyboardFocused, Is.SameAs(reader));
+                    var top = reader.GlobalPosition.Y - scroll.GlobalPosition.Y;
+                    var bottom = top + reader.Height;
+                    reached = down ? bottom <= scroll.Height + 2f : top >= -2f;
+                    before = scroll.VScroll;
+                });
+                if (reached)
+                    break;
+                await Press(down ? Keyboard.Key.Down : Keyboard.Key.Up);
+                await RunTicks(3);
+                await Client.WaitAssertion(() =>
+                {
+                    Assert.That(UiMan.KeyboardFocused, Is.SameAs(reader));
+                    Assert.That(down ? scroll.VScroll - before : before - scroll.VScroll, Is.Positive);
+                });
+            }
+            Assert.That(reached, Is.True, down ? "The final reason must be visible." : "The first line must be visible again.");
         }
     }
 
