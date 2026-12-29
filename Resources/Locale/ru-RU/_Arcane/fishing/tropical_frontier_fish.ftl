@@ -44,3 +44,5 @@ ent-ArcaneFishYellowstripeScad = Желтополосый селар
     .desc = Рыба вида Selaroides leptolepis.
 ent-ArcaneFishJapaneseAnchovy = Японский анчоус
     .desc = Рыба вида Engraulis japonicus.
+ent-ArcaneFishRedPeacockBass = Красный павлиний окунь
+    .desc = Рыба вида Cichla mirianae.

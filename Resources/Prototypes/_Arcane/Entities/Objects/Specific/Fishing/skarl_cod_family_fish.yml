@@ -1,0 +1,45 @@
+# Ordinary local physical cod-family specimens in Burbot's existing handling
+# and appraisal class; not measured Wiki weights, rewards or larger forms.
+# No location, catch eligibility, admission, forms, or odds are registered here.
+- type: entity
+  abstract: true
+  parent: BaseFish
+  id: ArcaneBaseSkarlCodFamilySpecimen
+- type: entity
+  parent: ArcaneBaseSkarlCodFamilySpecimen
+  id: ArcaneFishCusk
+  name: Cusk
+  description: An elongated deep-water fish with a long continuous dorsal fin.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: cusk
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
+- type: entity
+  parent: ArcaneBaseSkarlCodFamilySpecimen
+  id: ArcaneFishHaddock
+  name: Haddock
+  description: A cold-water bottom fish with a dark side stripe and a prominent shoulder spot.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: haddock
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2

@@ -17,7 +17,9 @@ using Robust.Shared.Utility;
 
 namespace Content.IntegrationTests.Tests._Arcane.Fishing;
 
-/// <summary>Local QA only: selected final sprite assets must load, with exactly six isolated physical identities and no catch pool exposure.</summary>
+/// <summary>
+/// Selected final sprite assets must load, with exactly seven isolated physical identities and no catch pool exposure.
+/// </summary>
 public sealed class FinalTenOrdinaryFishArtResourceGateTest : GameTest
 {
     private static readonly ResPath RelativeRsi = new("_Arcane/Objects/Specific/Fishing/final_ten_ordinary_fish.rsi");
@@ -45,6 +47,7 @@ public sealed class FinalTenOrdinaryFishArtResourceGateTest : GameTest
         ["ArcaneFishCrucianCarp"] = "crucian_carp",
         ["ArcaneFishFloridaGar"] = "florida_gar",
         ["ArcaneFishSteelhead"] = "steelhead",
+        ["ArcaneFishWelsCatfish"] = "wels_catfish",
     };
 
     private static readonly (string File, string Sha256)[] ExactFiles =
@@ -63,7 +66,7 @@ public sealed class FinalTenOrdinaryFishArtResourceGateTest : GameTest
     ];
 
     [Test]
-    public async Task SelectedArtLoadsAndOnlySixIsolatedPhysicalIdentitiesAreBound()
+    public async Task SelectedArtLoadsAndOnlySevenIsolatedPhysicalIdentitiesAreBound()
     {
         await Client.WaitAssertion(() =>
         {
@@ -90,7 +93,7 @@ public sealed class FinalTenOrdinaryFishArtResourceGateTest : GameTest
                 Assert.That(state.Frame0.Size, Is.EqualTo(new Vector2i(32, 32)), name);
             }
 
-            // Every atlas reference must belong to exactly one of the six approved physical IDs.
+            // Every atlas reference must belong to exactly one of the seven approved physical IDs.
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var proto in CProtoMan.EnumeratePrototypes<EntityPrototype>())
             {

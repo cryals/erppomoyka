@@ -47,6 +47,7 @@ public sealed class TropicalFrontierFishBalanceCandidateTest : InteractionTest
         "ArcaneFishTwoSpotRedSnapper",
         "ArcaneFishYellowstripeScad",
         "ArcaneFishJapaneseAnchovy",
+        "ArcaneFishRedPeacockBass",
     ];
 
     [TestCase("ArcaneFishBandedTilapia", 0.023f, 110, 1)]
@@ -72,6 +73,7 @@ public sealed class TropicalFrontierFishBalanceCandidateTest : InteractionTest
     [TestCase("ArcaneFishTwoSpotRedSnapper", 0.034f, 200, 2)]
     [TestCase("ArcaneFishYellowstripeScad", 0.022f, 100, 1)]
     [TestCase("ArcaneFishJapaneseAnchovy", 0.022f, 100, 1)]
+    [TestCase("ArcaneFishRedPeacockBass", 0.034f, 200, 2)]
     public async Task ResolvedFishAppraisesAndSlicesAsProposed(string species, float difficulty, int price, int quantity)
     {
         var whole = await SpawnTarget(species);
