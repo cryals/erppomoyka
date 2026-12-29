@@ -346,6 +346,22 @@ public sealed class LoneStarBankGuideTest : GameTest
                         Assert.That(rackText, Does.Contain(ru
                             ? "общий доступный запас станка и подключённого силоса" : "combined available stock in the bench and linked silo"));
                         Assert.That(rackText, Does.Contain(loc.GetString("fishing-depot-tab-assembly")));
+                        // Parsed instructions for the already-published keyboard comparison
+                        // and read-only disabled-part reasons, not a new game mechanic.
+                        foreach (var key in new[] { "fishing-depot-compact-compare", "fishing-depot-stage",
+                                     "fishing-depot-comparison-info", "fishing-depot-compact-filters",
+                                     "fishing-depot-compatible", "fishing-depot-incompatible",
+                                     "fishing-depot-reserved" })
+                            Assert.That(rackText, Does.Contain(loc.GetString(key)));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "Enter на совместимой детали делает только примерку" : "Enter on a compatible replacement only previews it"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "текст сравнения «было — станет»" : "before-and-after comparison text"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "Чтение не меняет черновик" : "Reading it does not change the draft"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "Нажатие Enter или пробела на статусе не примеряет деталь, не добавляет её в сборку и не перемещает"
+                            : "Enter or Space on the status does not preview, stage or move the part"));
                         Assert.That(rackText, Does.Contain(ru
                             ? "Если другое окно получило фокус или станок стал недоступен, фокус не перехватывается"
                             : "If another window takes focus, or the bench becomes unavailable, it will not take focus back"));
