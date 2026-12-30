@@ -1,0 +1,23 @@
+# Physical-only local ordinary specimen, using the existing African sharptooth
+# catfish handling and appraisal tuple; not measured Wiki reward/weight or odds.
+# Matches the existing AnyFish and RareFish scan conditions at 0.036 difficulty.
+# No location, catch eligibility, forms, admission or progression authority is registered here.
+- type: entity
+  parent: BaseFish
+  id: ArcaneFishVunduCatfish
+  name: Vundu catfish
+  description: A large southern African catfish with long barbels and a large second dorsal fin.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/final_ten_ordinary_fish.rsi
+    state: vundu_catfish
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/final_ten_ordinary_fish.rsi
+  - type: Fish
+    difficulty: 0.036
+  - type: StaticPrice
+    price: 245
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 3

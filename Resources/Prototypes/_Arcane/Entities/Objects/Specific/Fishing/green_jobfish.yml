@@ -1,0 +1,22 @@
+# Closed ordinary physical specimen only; local Lutjanidae snapper stock appraisal, slicing and legacy fight comparator.
+# Pinned Wiki identity and existing original sprite. No catch table, domain, odds, license or progression grant.
+
+- type: entity
+  parent: BaseFish
+  id: ArcaneFishGreenJobfish
+  name: Green jobfish
+  description: A fish of the species Aprion virescens.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/pacific_resident_fish.rsi
+    state: green_jobfish
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/pacific_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2

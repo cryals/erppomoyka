@@ -1,0 +1,22 @@
+# Closed ordinary physical specimen only; local barbel/labeo stock appraisal, slicing and legacy fight comparator.
+# Pinned Wiki identity and existing original sprite. No catch table, domain, odds, license or progression grant.
+
+- type: entity
+  parent: BaseFish
+  id: ArcaneFishCongoYellowfish
+  name: Congo yellowfish
+  description: A fish of the species Labeobarbus stappersii.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/congo_resident_fish.rsi
+    state: congo_yellowfish
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/congo_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.031
+  - type: StaticPrice
+    price: 175
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
