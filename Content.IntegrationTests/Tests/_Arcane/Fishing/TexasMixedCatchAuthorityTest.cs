@@ -152,10 +152,14 @@ public sealed class TexasMixedCatchAuthorityTest : GameTest
     id: Bucket
 """;
 
-    private sealed class MixedCatchEventObserver : EntitySystem
+    // One directed ItemComponent/FishCaughtEvent subscription shared by the test assembly.
+    // The existing mixed-catch event stream is unchanged; the legacy achievement fixture
+    // also checks the event's Fish payload against the real receiver UID.
+    internal sealed class MixedCatchEventObserver : EntitySystem
     {
         private EntityUid? _actor;
         public List<EntityUid> Events { get; } = [];
+        public List<EntityUid> FishPayloads { get; } = [];
 
         public override void Initialize()
         {
@@ -166,12 +170,23 @@ public sealed class TexasMixedCatchAuthorityTest : GameTest
         {
             _actor = actor;
             Events.Clear();
+            FishPayloads.Clear();
+        }
+
+        public void Disarm()
+        {
+            _actor = null;
+            Events.Clear();
+            FishPayloads.Clear();
         }
 
         private void OnCaught(Entity<ItemComponent> item, ref FishCaughtEvent args)
         {
             if (_actor is not null && _actor == args.User)
+            {
                 Events.Add(item.Owner);
+                FishPayloads.Add(args.Fish);
+            }
         }
     }
 
