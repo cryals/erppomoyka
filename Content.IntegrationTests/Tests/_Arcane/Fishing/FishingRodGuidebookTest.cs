@@ -56,7 +56,9 @@ public sealed class FishingRodGuidebookTest : GameTest
 
                 AssertArticle(expectedGuide, title,
                     russian ? "Как улучшить модульную поплавочную удочку" : "Upgrade a modular float rod",
-                    russian ? "длина намотанной лески 75 м." : "loaded length is 75 m.");
+                    russian ? "длина намотанной лески 75 м." : "loaded length is 75 m.",
+                    russian ? "Достижения за вылов рыбы учитывают настоящие уловы рыбы, а не мусор и другие предметы." :
+                        "Fish-catching achievements count successful catches of fish, not junk or other non-fish objects.");
 
                 var bitrun = new ProtoId<GuideEntryPrototype>("ArcaneFishingBitrun");
                 Assert.That(children, Does.Contain(bitrun));
@@ -65,7 +67,15 @@ public sealed class FishingRodGuidebookTest : GameTest
                 AssertArticle(bitrun,
                     russian ? "Рыбалка в битране" : "Bitrunning: Fishing",
                     russian ? "Возвращение на станцию" : "Return to the station",
-                    russian ? "Отключиться от аватара" : "Disconnect avatar");
+                    russian ? "Отключиться от аватара" : "Disconnect avatar",
+                    russian ? "Ctrl+ЛКМ" : "Ctrl+left click",
+                    russian ? "Ctrl+ПКМ по площадке" : "Ctrl+right click",
+                    russian ? "двух обозначенных напольных площадок сдачи" : "two marked delivery floor tiles",
+                    russian ? "Вернитесь через выход хижины" : "Use the cabin exit",
+                    russian ? "Остановить домен" : "Stop Domain",
+                    russian ? "недоставленный кэш исчезают" : "an undelivered cache",
+                    russian ? "охлаждение стандартного квантового сервера длится две минуты" : "the normal cooldown is two minutes",
+                    russian ? "Мусора в действующих таблицах улова нет" : "Junk is not in their active catch tables");
                 AssertArticle(bitrun,
                     russian ? "Рыбалка в битране" : "Bitrunning: Fishing",
                     russian ? "Клавиатура в квантовой консоли" : "Keyboard on the quantum console",
@@ -75,6 +85,17 @@ public sealed class FishingRodGuidebookTest : GameTest
                         "Undisclosed rows do not become keyboard deploy targets.",
                     russian ? "Enter в списке открывает или закрывает доступный прогноз, но не запускает домен." :
                         "Enter on the list opens or closes the available forecast; it never deploys.");
+
+                var rack = new ProtoId<GuideEntryPrototype>("ArcaneFishingLoadingRack");
+                Assert.That(children, Does.Contain(rack));
+                AssertArticle(rack,
+                    russian ? "Хранилище рыболовных снастей" : "Fishing tackle stock",
+                    russian ? "Собрать или изменить удочку" : "Assemble or change a rod",
+                    russian ? "Снять в черновике" : "Remove in draft",
+                    russian ? "фокус переходит на первую доступную строку" : "focuses its first available row",
+                    russian ? "фокус остаётся на креплении" : "focus stays on the slot",
+                    russian ? "ответ не вернёт его назад" : "the reply does not move it back",
+                    russian ? "Новая деталь не ставится автоматически" : "No replacement is installed automatically");
             }
             finally
             {
@@ -107,9 +128,21 @@ public sealed class FishingRodGuidebookTest : GameTest
                 var body = string.Concat(nodes.Where(node => node.IsPlainText).Select(node => node.Value.StringValue));
                 foreach (var phrase in phrases)
                     Assert.That(body, Does.Contain(phrase));
+                var inHandBindings = id.Id switch
+                {
+                    "ArcaneFishingBitrun" => 2,
+                    "ArcaneFishingLegacyRod" => 1,
+                    _ => 0
+                };
                 Assert.That(nodes.Count(node => node.Name == "keybind" && !node.Closing &&
                     node.Value.TryGetString(out var binding) && binding == "ActivateItemInHand"),
-                    Is.EqualTo(id.Id == "ArcaneFishingBitrun" ? 2 : 1));
+                    Is.EqualTo(inHandBindings));
+                if (id.Id == "ArcaneFishingBitrun")
+                {
+                    foreach (var action in new[] { "TryPullObject", "MovePulledObject" })
+                        Assert.That(nodes.Count(node => node.Name == "keybind" && !node.Closing &&
+                            node.Value.TryGetString(out var binding) && binding == action), Is.EqualTo(1));
+                }
             }
         });
     }
