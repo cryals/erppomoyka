@@ -45,6 +45,8 @@ public sealed partial class FishingDepotWindow : FancyWindow
     private readonly FishingDepotBoardButton _comparisonInfo;
     private bool _comparisonInfoOpen;
     private bool _revealComparisonInfoAfterLayout;
+    private (ulong Draft, uint Revision, FishingRigSlot Slot)? _ownedRemovalRequest;
+    private (ulong Draft, uint Revision, FishingRigSlot Slot)? _replacementFocusAfterLayout;
     private readonly RichTextLabel _status = new() { Name = "FishingDepotStatus" };
     private readonly LineEdit _search = new();
     private readonly BoxContainer _entries = Stack(3);
@@ -388,6 +390,7 @@ public sealed partial class FishingDepotWindow : FancyWindow
 
         UpdateCatalogueLayout();
         ObserveRecipeReturn(args.DeltaSeconds);
+        FocusReplacementAfterLayout();
         if (_revealComparisonInfoAfterLayout)
         {
             if (!_comparisonExplanation.VisibleInTree)
@@ -398,6 +401,44 @@ public sealed partial class FishingDepotWindow : FancyWindow
                 RevealComparisonExplanation();
             }
         }
+    }
+
+    private void FocusReplacementAfterLayout()
+    {
+        if (_replacementFocusAfterLayout is not { } request)
+            return;
+
+        // Only continue the same acknowledged removal while this window still
+        // owns focus on its exact slot. Never steal focus after another gesture,
+        // new server plan, disclosure/tab change or a user moving to chat.
+        if (_pending || _showRecipes || _focusedSlot != request.Slot ||
+            _snapshot is not { Status: FishingDepotResult.Success } state ||
+            state.DraftId != request.Draft || state.Revision != request.Revision ||
+            UserInterfaceManager.KeyboardFocused != _shortcutButtons[request.Slot] ||
+            UserInterfaceManager.ControlFocused != null)
+        {
+            _replacementFocusAfterLayout = null;
+            return;
+        }
+
+        var row = _entries.Children.OfType<FishingDepotBoardButton>().FirstOrDefault(CanFocus);
+        if (row == null)
+        {
+            _replacementFocusAfterLayout = null;
+            return;
+        }
+
+        // Snapshot rebuild creates fresh rows. Focusing unarranged controls
+        // cannot scroll their real bounds into view. Wait for normal layout,
+        // then let the existing button keyboard-focus path reveal nested scrolls.
+        if (!row.IsArrangeValid || row.Height <= 0)
+            return;
+        for (var parent = row.Parent; parent != null && parent != this; parent = parent.Parent)
+            if (parent is ScrollContainer scroll && (!scroll.IsArrangeValid || scroll.Height <= 0))
+                return;
+
+        _replacementFocusAfterLayout = null;
+        row.GrabKeyboardFocus();
     }
 
     private void UpdateCatalogueLayout()
@@ -729,6 +770,42 @@ public sealed partial class FishingDepotWindow : FancyWindow
         FishingDepotCommand? completed, bool completionJustArrived = false, bool resetCatalogue = false)
     {
         var ownedKeyboard = ContainsFocus(UserInterfaceManager.KeyboardFocused);
+        var requestedRemoval = _ownedRemovalRequest;
+        if (completionJustArrived || resetCatalogue)
+        {
+            _ownedRemovalRequest = null;
+            _replacementFocusAfterLayout = null;
+        }
+
+        // Match the exact outgoing removal, not any unrelated changed slot in a
+        // periodic snapshot. The user may have moved focus while it was pending.
+        var removalCompleted = completionJustArrived && completed == FishingDepotCommand.Stage &&
+                               requestedRemoval != null;
+        FishingRigSlot? clearedSlot = null;
+        FishingRigSlot? replacementSlot = null;
+        if (ownedKeyboard && !resetCatalogue && !pending && !_showRecipes &&
+            !CatalogueHasPointerGesture() && removalCompleted && requestedRemoval is { } request &&
+            result == FishingDepotResult.Success && snapshot.Status == FishingDepotResult.Success &&
+            _snapshot is { DraftId: not 0 } previous && previous.DraftId == request.Draft &&
+            previous.Revision == request.Revision && snapshot.DraftId == request.Draft &&
+            snapshot.Revision > request.Revision && _focusedSlot == request.Slot &&
+            UserInterfaceManager.KeyboardFocused == _shortcutButtons[request.Slot] &&
+            previous.Slots.Any(state => state.Slot == request.Slot && state.Proposed != null) &&
+            snapshot.Slots.Any(state => state.Slot == request.Slot && state.Proposed == null))
+        {
+            clearedSlot = request.Slot;
+            // Keep the search/filter/sort. Only reveal if actual compatible
+            // stock exists; otherwise keep the meaningful selected slot anchor.
+            if (FishingDepotInspectorModel.Query(snapshot, request.Slot, _search.Text, _sortBy, _descending,
+                    _onlyCompatible, _localizer.DefaultCulture).Any(FishingDepotInspectorModel.IsCompatible))
+            {
+                replacementSlot = request.Slot;
+                _revealComparisonInfoAfterLayout = false;
+                if (_compactCatalogue)
+                    _detailsOpen = false;
+            }
+        }
+
         if (resetCatalogue)
         {
             // The first real body is already selected visually on Begin; this is a
@@ -779,18 +856,24 @@ public sealed partial class FishingDepotWindow : FancyWindow
         if (!ownedKeyboard)
             return;
 
-        if (completionJustArrived && result == FishingDepotResult.Success && !_showRecipes)
+        if (completionJustArrived && result == FishingDepotResult.Success && !_showRecipes &&
+            (!removalCompleted || clearedSlot != null))
         {
             var next = completed switch
             {
                 FishingDepotCommand.Begin => _shortcutButtons[FishingRigSlot.Body],
+                FishingDepotCommand.Stage when clearedSlot is { } slotToReplace => _shortcutButtons[slotToReplace],
                 FishingDepotCommand.Stage => _commit,
                 FishingDepotCommand.Commit => _collect,
                 FishingDepotCommand.Collect or FishingDepotCommand.Cancel => _assemblyTab,
                 _ => null,
             };
             if (CanFocus(next))
+            {
                 next!.GrabKeyboardFocus();
+                if (replacementSlot is { } replacement)
+                    _replacementFocusAfterLayout = (snapshot.DraftId, snapshot.Revision, replacement);
+            }
         }
         if (!CanFocus(UserInterfaceManager.KeyboardFocused))
         {
@@ -829,6 +912,19 @@ public sealed partial class FishingDepotWindow : FancyWindow
     {
         if (_pending)
             return;
+
+        _ownedRemovalRequest = null;
+        if (action == FishingDepotCommand.Stage && item == null && slot is { } removing &&
+            _focusedSlot == removing && _snapshot is { DraftId: not 0, Status: FishingDepotResult.Success } state &&
+            state.Slots.Any(part => part.Slot == removing && part.Proposed != null) &&
+            ContainsFocus(UserInterfaceManager.KeyboardFocused) && CanFocus(_shortcutButtons[removing]))
+        {
+            // Sending updates the local pending view immediately and disables
+            // Remove. Give that explicit action a stable slot focus witness
+            // before the reply, rather than misidentifying a later user focus.
+            _ownedRemovalRequest = (state.DraftId, state.Revision, removing);
+            _shortcutButtons[removing].GrabKeyboardFocus();
+        }
         Command?.Invoke(action, item, slot);
     }
 

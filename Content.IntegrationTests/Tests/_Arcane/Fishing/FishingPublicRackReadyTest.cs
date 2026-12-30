@@ -3085,6 +3085,225 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
 
     [TestCase(1f, "en-US")]
     [TestCase(1.75f, "ru-RU")]
+    public async Task WorkbenchRemovedPartRevealsActualReplacementWithoutManualScrollOrMutation(float scale, string culture)
+    {
+        const string replacementName = "Replacement reel in stock";
+        const string originalName = "Original mounted spinning reel with a long descriptive name for the actual comparison";
+        var expectedNames = new Dictionary<FishingRigSlot, string> { [FishingRigSlot.Reel] = originalName };
+        Station station = null!;
+        Rig original = null!;
+        EntityUid spare = default;
+        NetEntity netRod = default, netSpare = default;
+        FishingDepotSnapshot beforeRemove = null!;
+        var compact = scale > 1f;
+        var oldScale = 0f;
+        var oldAuto = true;
+        var oldCulture = "";
+        await Client.WaitAssertion(() =>
+        {
+            oldScale = Client.CfgMan.GetCVar(Robust.Shared.CVars.DisplayUIScale);
+            oldAuto = Client.CfgMan.GetCVar(Robust.Shared.CVars.ResAutoScaleEnabled);
+            oldCulture = Client.CfgMan.GetCVar(Robust.Shared.CVars.LocCultureName);
+        });
+        try
+        {
+            await Client.WaitPost(() =>
+            {
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.ResAutoScaleEnabled, false);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, scale);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.LocCultureName, culture);
+            });
+            await RunTicks(8);
+            await Client.WaitAssertion(() => Assert.That(
+                Client.ResolveDependency<Robust.Shared.Localization.ILocalizationManager>().DefaultCulture!.Name,
+                Is.EqualTo(culture)));
+            await Server.WaitAssertion(() => station = SpawnStation(MapData.MapUid, MapData.MapId, MapData.Grid));
+            await WaitForPower(station.Bench);
+            await Server.WaitAssertion(() =>
+            {
+                original = DepositOriginal(station, "reveal-original");
+                SEntMan.System<MetaDataSystem>().SetEntityName(original.Parts[FishingRigSlot.Reel], originalName);
+                StageAll(station, original, alreadyBegun: false);
+                var plan = Depot.GetSnapshot(SPlayer, station.Bench);
+                Assert.That(Depot.Commit(SPlayer, station.Bench, plan.DraftId, plan.Revision, requireOwnerReady: true),
+                    Is.EqualTo(FishingDepotResult.Success));
+                var ready = Depot.GetSnapshot(SPlayer, station.Bench);
+                Assert.That(Depot.CollectReady(SPlayer, station.Rack, original.Item, ready.ReadyTicket),
+                    Is.EqualTo(FishingDepotResult.Success));
+                Assert.That(Depot.TryDeposit(SPlayer, station.Rack, original.Item), Is.EqualTo(FishingDepotResult.Success));
+                spare = SSpawnAtPosition("ArcaneFishingTackleReelOpenSpin", At(station.Grid, 0, 0));
+                SEntMan.System<MetaDataSystem>().SetEntityName(spare, replacementName);
+                Assert.That(HandSys.TryPickupAnyHand(SPlayer, spare, animate: false), Is.True);
+                Assert.That(Depot.TryDeposit(SPlayer, station.Rack, spare), Is.EqualTo(FishingDepotResult.Success));
+                netRod = SEntMan.GetNetEntity(original.Item);
+                netSpare = SEntMan.GetNetEntity(spare);
+            });
+            await OpenActualAssembly(station);
+            if (compact)
+                await Client.WaitPost(() =>
+                {
+                    var window = GetWindow<FishingDepotWindow>();
+                    window.SetSize = new Vector2(620, 400);
+                    window.FitWindow();
+                });
+            await Sync();
+            await Activate(() => Row(netRod));
+            await WaitForDraft(station);
+            await Sync();
+            await Activate(() => VisibleButton(FishingDepotWindow.SlotName(FishingRigSlot.Reel)));
+            await Client.WaitAssertion(() => Assert.That(GetWindow<FishingDepotWindow>().UIScale, Is.EqualTo(scale).Within(.001f)));
+            if (compact)
+            {
+                // In the actual compact inspector the details disclosure hides the
+                // stock. Removing from this view must expose the replacement list.
+                await Activate(() => VisibleButton(Loc.GetString("fishing-depot-compact-details")));
+                await Client.WaitAssertion(() => Assert.That(Row(netSpare).VisibleInTree, Is.False));
+            }
+            await Client.WaitAssertion(() =>
+            {
+                var stats = VisibleNamed<RichTextLabel>(GetWindow<FishingDepotWindow>(), "FishingDepotCurrentStats");
+                Assert.That(stats.GetMessage(), Does.Contain(Loc.GetString("fishing-depot-rear-pair-capacity", ("length", "65"))));
+                Assert.That(stats.GetMessage(), Does.Contain(Loc.GetString("fishing-depot-base-cast-known", ("tiles", "7"), ("metres", "14"))));
+            });
+            await Server.WaitAssertion(() =>
+            {
+                beforeRemove = Depot.GetSnapshot(SPlayer, station.Bench);
+                Assert.That(beforeRemove.SelectedRig, Is.EqualTo(netRod));
+                Assert.That(beforeRemove.DraftId, Is.Not.Zero);
+                Assert.That(beforeRemove.Slots.Single(slot => slot.Slot == FishingRigSlot.Reel).Proposed?.Item,
+                    Is.EqualTo(SEntMan.GetNetEntity(original.Parts[FishingRigSlot.Reel])));
+                Assert.That(beforeRemove.Inventory.Single(row => row.Item == netSpare).StageResult, Is.EqualTo(FishingDepotResult.Success));
+                AssertMountedOriginal(original, expectedNames);
+            });
+
+            // Physical keyboard Return invokes the actual removal command. Do
+            // not force focus on the replacement row, scroll values, coordinates
+            // or child bounds afterwards: the real post-removal UI must do it.
+            await Activate(() => VisibleButton(Loc.GetString("fishing-depot-remove")));
+            var reached = false;
+            for (var i = 0; i < 30 && !reached; i++)
+            {
+                await RunTicks(4);
+                await Client.WaitAssertion(() =>
+                {
+                    var replacement = Row(netSpare);
+                    if (!replacement.VisibleInTree || !ReferenceEquals(UiMan.KeyboardFocused, replacement) ||
+                        replacement.Window is not { } window || replacement.PixelSize.X <= 0 || replacement.PixelSize.Y <= 0)
+                        return;
+                    var centre = new ScreenCoordinates(replacement.GlobalPixelPosition + replacement.PixelSize / 2, window.Id);
+                    var hits = new[] { 1, 2, 3, 4, 5, 6, 7 }.Count(fraction =>
+                        ReferenceEquals(UiMan.MouseGetControl(new ScreenCoordinates(replacement.GlobalPixelPosition +
+                            new Vector2i(replacement.PixelSize.X / 2, replacement.PixelSize.Y * fraction / 8),
+                            window.Id)), replacement));
+                    reached = ReferenceEquals(UiMan.MouseGetControl(centre), replacement) || hits >= 3;
+                    if (reached)
+                        TestContext.Progress.WriteLine($"Actual selected replacement at {scale:0.##}: bounds={replacement.GlobalPixelPosition}/{replacement.PixelSize}; centre={centre.Position}; native interior={hits}/7.");
+                });
+            }
+            Assert.That(reached, Is.True,
+                "The newly arranged physical stock row must receive keyboard focus and a usable native pointer hit without manual scrolling.");
+            await Server.WaitAssertion(() => AssertReservedPlan(beforeRemove.Revision + 1, null));
+
+            // Enter on the automatically focused row only previews the same UID;
+            // it does not reserve stock or change even the draft. A subsequent
+            // explicit native Stage is the only permitted plan mutation.
+            await Press(Keyboard.Key.Return);
+            await Sync();
+            await Server.WaitAssertion(() => AssertReservedPlan(beforeRemove.Revision + 1, null));
+            await Activate(() => VisibleButton(Loc.GetString("fishing-depot-stage")));
+            await Sync();
+            await Server.WaitAssertion(() => AssertReservedPlan(beforeRemove.Revision + 2, netSpare));
+
+            // A second genuine removal is pending when the player presses Tab to
+            // move from the slot anchor onto Line. Do not steal that later focus.
+            // Both native key events happen before ticking the server reply.
+            FishingDepotBoardButton laterFocus = null!;
+            await Client.WaitAssertion(() =>
+            {
+                var remove = VisibleButton(Loc.GetString("fishing-depot-remove"));
+                remove.GrabKeyboardFocus();
+                var input = Client.ResolveDependency<IInputManager>();
+                var enter = new KeyEventArgs(Keyboard.Key.Return, false, false, false, false, false, 0);
+                input.KeyDown(enter);
+                input.KeyUp(enter);
+                Assert.That(UiMan.KeyboardFocused, Is.SameAs(VisibleButton(FishingDepotWindow.SlotName(FishingRigSlot.Reel))));
+                var tab = new KeyEventArgs(Keyboard.Key.Tab, false, false, false, false, false, 0);
+                input.KeyDown(tab);
+                input.KeyUp(tab);
+                laterFocus = VisibleButton(FishingDepotWindow.SlotName(FishingRigSlot.Line));
+                Assert.That(UiMan.KeyboardFocused, Is.SameAs(laterFocus));
+            });
+            await Sync();
+            await Client.WaitAssertion(() => Assert.That(UiMan.KeyboardFocused, Is.SameAs(laterFocus),
+                "A later player focus change must not be overridden by the successful remove reply."));
+            await Server.WaitAssertion(() => AssertReservedPlan(beforeRemove.Revision + 3, null));
+        }
+        finally
+        {
+            if (station is not null)
+                await Server.WaitPost(() => SUiSys.CloseUi(station.Bench, Key, SPlayer));
+            await Client.WaitPost(() =>
+            {
+                Client.ResolveDependency<IInputManager>().ReleaseAllKeys();
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.LocCultureName, oldCulture);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.ResAutoScaleEnabled, oldAuto);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, oldScale);
+            });
+        }
+
+        void AssertReservedPlan(uint revision, NetEntity? proposed)
+        {
+            var state = Depot.GetSnapshot(SPlayer, station.Bench);
+            Assert.That(state.DraftId, Is.EqualTo(beforeRemove.DraftId));
+            Assert.That(state.Revision, Is.EqualTo(revision));
+            Assert.That(state.SelectedRig, Is.EqualTo(netRod));
+            Assert.That(state.Slots.Single(slot => slot.Slot == FishingRigSlot.Reel).Proposed?.Item, Is.EqualTo(proposed));
+            Assert.That(state.Inventory.Single(row => row.Item == netSpare).Availability,
+                Is.EqualTo(proposed == null ? FishingDepotAvailability.Free : FishingDepotAvailability.OwnDraft));
+            AssertMountedOriginal(original, expectedNames);
+            Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.StockContainer).ContainedEntities,
+                Is.EqualTo(new[] { spare }));
+            Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.RodsContainer).ContainedEntities,
+                Is.EqualTo(new[] { original.Item }));
+        }
+
+        FishingDepotBoardButton Row(NetEntity uid) => ControlsUnder(GetWindow<FishingDepotWindow>())
+            .OfType<FishingDepotBoardButton>().Single(button => button.Item == uid);
+        FishingDepotBoardButton VisibleButton(string text) => ControlsUnder(GetWindow<FishingDepotWindow>())
+            .OfType<FishingDepotBoardButton>().Single(button =>
+                button.VisibleInTree && button.CanKeyboardFocus && !button.Disabled && button.Text == text);
+
+        async Task Sync()
+        {
+            await RunTicks(20);
+            await Pair.RunUntilSynced();
+        }
+
+        async Task Activate(Func<Button> control)
+        {
+            await Client.WaitAssertion(() =>
+            {
+                var button = control();
+                Assert.That(button.VisibleInTree && !button.Disabled, Is.True);
+                button.GrabKeyboardFocus();
+            });
+            await Press(Keyboard.Key.Return);
+            await Sync();
+        }
+
+        async Task Press(Keyboard.Key key)
+        {
+            await Client.WaitPost(() => Client.ResolveDependency<IInputManager>().KeyDown(
+                new KeyEventArgs(key, false, false, false, false, false, 0)));
+            await RunTicks(1);
+            await Client.WaitPost(() => Client.ResolveDependency<IInputManager>().KeyUp(
+                new KeyEventArgs(key, false, false, false, false, false, 0)));
+            await RunTicks(1);
+        }
+    }
+
+    [TestCase(1f, "en-US")]
+    [TestCase(1.75f, "ru-RU")]
     public async Task WorkbenchNativeTwoWayDragKeepsPhysicalUidAndRejectsWrongOrStaleDrop(float scale, string culture)
     {
         Station station = null!;
@@ -3212,6 +3431,7 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
             await Drag(() => reel, () => GetControlFromField<Button>("_remove", GetWindow<FishingDepotWindow>()));
             await Sync();
             await AssertPlan(++revision, null);
+            await ObserveReplacementAfterRemovalAck();
             await Drag(() => Row(netSpare), () => reel);
             await Sync();
             await AssertPlan(++revision, spare);
@@ -3283,6 +3503,37 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                     Is.EqualTo(new[] { spare }));
             });
         }
+        // Observe actual laid-out geometry after the native BUI removal acknowledgement,
+        // before the existing drag helper is allowed to perform its manual focus-scroll.
+        // The old controlled drag fixture is not a physical SDL pointer test. This diagnostic
+        // only reads the actual GUI hit, does not move focus, scroll, or send an extra command.
+        async Task ObserveReplacementAfterRemovalAck()
+        {
+            var reached = false;
+            for (var i = 0; i < 30 && !reached; i++)
+            {
+                await RunTicks(4);
+                await Client.WaitAssertion(() =>
+                {
+                    var replacement = Row(netSpare);
+                    if (!replacement.VisibleInTree || !ReferenceEquals(UiMan.KeyboardFocused, replacement) ||
+                        replacement.Window is not { } nativeWindow || replacement.PixelSize.X <= 0 || replacement.PixelSize.Y <= 0)
+                        return;
+                    var centre = new ScreenCoordinates(replacement.GlobalPixelPosition + replacement.PixelSize / 2,
+                        nativeWindow.Id);
+                    var interior = new[] { 1, 2, 3, 4, 5, 6, 7 }.Count(fraction =>
+                        ReferenceEquals(UiMan.MouseGetControl(new ScreenCoordinates(replacement.GlobalPixelPosition +
+                            new Vector2i(replacement.PixelSize.X / 2, replacement.PixelSize.Y * fraction / 8),
+                            nativeWindow.Id)), replacement));
+                    reached = ReferenceEquals(UiMan.MouseGetControl(centre), replacement) || interior >= 3;
+                    if (reached)
+                        TestContext.Progress.WriteLine($"Actual reverse removal ACK: scale={scale:0.##}; bounds={replacement.GlobalPixelPosition}/{replacement.PixelSize}; centre={centre.Position}; native interior={interior}/7.");
+                });
+            }
+            Assert.That(reached, Is.True,
+                "The actual replacement row must be revealed after the removal acknowledgement, before any manual focus-scroll.");
+        }
+
         async Task Drag(Func<Button> source, Func<Button> target, Func<Task>? during = null)
         {
             ScreenCoordinates from = default, to = default;
