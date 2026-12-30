@@ -68,6 +68,8 @@ public sealed class FishingResearchLifecycleTest : GameTest
                 Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.InRound));
                 round = ticker.RoundId;
                 Assert.That(round, Is.GreaterThan(0));
+                Assert.That(lifecycle.TryGetStationRunReceipts(initialStation,out var initialHistory),Is.True);
+                Assert.That(initialHistory,Is.Empty);
                 Assert.That(lifecycle.TryGetStationRegistration(initialStation, out initial), Is.True,
                     "The actual round lifecycle registers a station before its first bench exists.");
                 Assert.That(initial.Station, Is.EqualTo(initialStation));
@@ -145,6 +147,13 @@ public sealed class FishingResearchLifecycleTest : GameTest
                 rawBench = SSpawnAtPosition("ArcaneFishingWorkbench", At(rawGrid, 1));
                 Assert.That(stations.GetOwningStation(rawBench), Is.EqualTo(rawStation));
                 Assert.That(lifecycle.TryGetStationRegistration(rawStation, out _), Is.False);
+                Assert.That(lifecycle.TryGetStationRunReceipts(rawStation,out var rawHistory),Is.False);
+                Assert.That(rawHistory,Is.Empty);
+                Assert.That(lifecycle.TryGetRunReceiptProgress(rawStation,out _),Is.False);
+                Assert.That(lifecycle.TryGetStationRunReceipts(initialStation,out var initialHistory),Is.True);
+                Assert.That(initialHistory,Is.Empty);
+                Assert.That(lifecycle.TryGetStationRunReceipts(lateStation,out var lateHistory),Is.True);
+                Assert.That(lateHistory,Is.Empty);
                 Assert.That(lifecycle.TryGetWorkbenchRegistration(rawBench, out _), Is.False);
 
                 // Runtime domain marker invalidates a real site while present; no read creates a grant.
@@ -186,6 +195,10 @@ public sealed class FishingResearchLifecycleTest : GameTest
                 Assert.That(lifecycle.TryGetStationRegistration(initialStation, out _), Is.False);
                 Assert.That(lifecycle.TryGetStationRegistration(lateStation, out _), Is.False);
                 Assert.That(lifecycle.TryGetStationRegistration(rawStation, out _), Is.False);
+                Assert.That(lifecycle.TryGetStationRunReceipts(initialStation,out var oldInitial),Is.False);
+                Assert.That(lifecycle.TryGetStationRunReceipts(lateStation,out var oldLate),Is.False);
+                Assert.That(oldInitial,Is.Empty);
+                Assert.That(oldLate,Is.Empty);
                 Assert.That(lifecycle.TryGetWorkbenchRegistration(initialBench, out _), Is.False);
                 Assert.That(lifecycle.TryGetWorkbenchRegistration(lateBench, out _), Is.False);
                 Assert.That(lifecycle.TryGetWorkbenchRegistration(borrowedBench, out _), Is.False);

@@ -131,7 +131,15 @@ public sealed partial class ByteforgeSystem : EntitySystem
     }
 
     public bool TryDeliverObjectiveCargoToByteforge(EntityUid serverUid, EntityUid cargoUid, bool objectiveDone)
+        => TryDeliverObjectiveCargoToByteforge(serverUid, cargoUid, objectiveDone, out _, out _);
+
+    // Only the existing native sensor caller consumes this physical result. The public
+    // helper remains available, but a direct delivery does not certify mapped contact.
+    internal bool TryDeliverObjectiveCargoToByteforge(EntityUid serverUid, EntityUid cargoUid, bool objectiveDone,
+        out EntityUid? physicalReward, out EntityUid? actualByteforge)
     {
+        physicalReward = null;
+        actualByteforge = null;
         if (!TryComp<QuantumServerComponent>(serverUid, out var server))
             return false;
 
@@ -167,6 +175,8 @@ public sealed partial class ByteforgeSystem : EntitySystem
         EnsureComp<BitrunningDeliveredObjectiveCargoComponent>(cargoUid);
         PulseByteforge(byteforgeUid);
         QueueDel(cargoUid);
+        physicalReward = rewardCargoUid;
+        actualByteforge = byteforgeUid;
         return true;
     }
 

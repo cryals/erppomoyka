@@ -44,7 +44,7 @@ internal readonly record struct FishingResearchWorkbenchSnapshot(EntityUid Bench
 
 /// <summary>
 /// Registers real ordinary stations and their physical bench sites independently of players and
-/// bench construction. This foundation has no recipe provider, unlock, receipt or artifact mutation.
+/// bench construction. The receipt-only history has no recipe provider, unlock or artifact mutation.
 /// </summary>
 public sealed partial class FishingResearchLifecycleSystem : EntitySystem
 {
@@ -94,6 +94,7 @@ public sealed partial class FishingResearchLifecycleSystem : EntitySystem
         SubscribeLocalEvent<FishingWorkbenchComponent, MapInitEvent>(OnWorkbenchMapInit);
         SubscribeLocalEvent<FishingWorkbenchComponent, AnchorStateChangedEvent>(OnWorkbenchAnchorChanged);
         SubscribeLocalEvent<FishingWorkbenchComponent, ComponentShutdown>(OnWorkbenchShutdown);
+        InitializeRunReceipts();
     }
 
     private bool Alive(EntityUid uid)
@@ -171,6 +172,7 @@ public sealed partial class FishingResearchLifecycleSystem : EntitySystem
         if (args.New != GameRunLevel.InRound || _ticker.RoundId <= 0)
         {
             _currentRound = 0;
+            ClearPendingRunReceipts();
             return;
         }
 
@@ -194,6 +196,7 @@ public sealed partial class FishingResearchLifecycleSystem : EntitySystem
 
     private void OnStationGridRemoved(StationGridRemovedEvent args)
     {
+        InvalidateReceiptGrid(args.Station, args.GridId);
         foreach (var (bench, site) in _benchSites.ToArray())
         {
             if (site.Grid == args.GridId && site.Ledger.Station == args.Station)
@@ -249,6 +252,7 @@ public sealed partial class FishingResearchLifecycleSystem : EntitySystem
             return;
 
         _stationLedgers.Remove(station.Owner);
+        RemoveStationReceipts(station.Owner);
         foreach (var (bench, site) in _benchSites.ToArray())
         {
             if (ReferenceEquals(site.Ledger, current))
@@ -355,6 +359,7 @@ public sealed partial class FishingResearchLifecycleSystem : EntitySystem
         _stationReservations.Clear();
         _benchSites.Clear();
         _nextSiteGeneration = 0;
+        ClearRunReceiptHistory();
         // The native round cleanup subsequently flushes all station/bench entities.
     }
 

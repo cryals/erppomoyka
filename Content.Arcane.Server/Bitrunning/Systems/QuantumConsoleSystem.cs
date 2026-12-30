@@ -1,6 +1,7 @@
 using System.Linq;
 using Content.Arcane.Server.Bitrunning.Components;
 using Content.Arcane.Server.Fishing.Weather;
+using Content.Arcane.Server.Fishing.Workbench;
 using Content.Arcane.Shared.Bitrunning;
 using Content.Arcane.Shared.Bitrunning.Components;
 using Content.Arcane.Shared.Bitrunning.Prototypes;
@@ -22,6 +23,7 @@ public sealed partial class QuantumConsoleSystem : EntitySystem
     [Dependency] private SharedDeviceLinkSystem _deviceLink = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private FishingWeatherSystem _fishingWeather = default!;
+    [Dependency] private FishingResearchLifecycleSystem _fishingReceipts = default!;
 
     private static readonly TimeSpan UiRefresh = TimeSpan.FromSeconds(1);
     private const string ServerSinkPort = "BitrunningConsoleSink";
@@ -112,7 +114,13 @@ public sealed partial class QuantumConsoleSystem : EntitySystem
         if (server == null)
             return;
 
-        _server.TryColdBoot(server.Value, args.DomainId);
+        var receiptBoot = _fishingReceipts.PrepareReceiptBoot(ent.Owner, ent.Comp, server.Value, args);
+        var booted = _server.TryColdBoot(server.Value, args.DomainId);
+        if (receiptBoot != null)
+        {
+            if (booted) _fishingReceipts.ObserveReceiptBoot(receiptBoot);
+            else _fishingReceipts.CancelReceiptBoot(receiptBoot);
+        }
         UpdateUi(ent);
     }
 

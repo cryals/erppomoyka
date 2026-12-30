@@ -1,4 +1,5 @@
 using Content.Arcane.Common.Bitrunning.Components;
+using Content.Arcane.Server.Fishing.Workbench;
 using Content.Server.Popups;
 using Content.Server.Power.Components;
 using Content.Arcane.Server.Bitrunning.Components;
@@ -26,6 +27,7 @@ namespace Content.Arcane.Server.Bitrunning.Systems;
 public sealed partial class NetpodSystem : EntitySystem
 {
     [Dependency] private QuantumServerSystem _server = default!;
+    [Dependency] private FishingResearchLifecycleSystem _fishingReceipts = default!;
     [Dependency] private SharedDeviceLinkSystem _deviceLink = default!;
     [Dependency] private PopupSystem _popup = default!;
     [Dependency] private SharedContainerSystem _container = default!;
@@ -455,12 +457,17 @@ public sealed partial class NetpodSystem : EntitySystem
             return;
         }
 
+        var receiptAdmission = _fishingReceipts.PrepareReceiptAdmission(serverUid.Value, ent.Owner, ent.Comp, user);
         if (_server.TryConnectRunner(serverUid.Value, ent.Owner, user))
         {
+            if (receiptAdmission != null)
+                _fishingReceipts.ObserveReceiptAdmission(receiptAdmission);
             _popup.PopupEntity(Loc.GetString("bitrunning-netpod-connected"), ent, user);
             return;
         }
 
+        if (receiptAdmission != null)
+            _fishingReceipts.CancelReceiptAdmission(receiptAdmission);
         _popup.PopupEntity(Loc.GetString("bitrunning-netpod-connect-failed"), ent, user);
     }
 

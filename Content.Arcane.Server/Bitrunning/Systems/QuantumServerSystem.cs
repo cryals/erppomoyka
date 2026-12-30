@@ -7,6 +7,7 @@ using Content.Server.Popups;
 using Content.Arcane.Server.Bitrunning.Components;
 using Content.Arcane.Server.Fishing;
 using Content.Arcane.Server.Fishing.Weather;
+using Content.Arcane.Server.Fishing.Workbench;
 using Content.Server.Actions;
 using Content.Server.Antag.Components;
 using Content.Server.Chat.Systems;
@@ -61,6 +62,7 @@ using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
+using Robust.Shared.Physics.Events;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
@@ -82,6 +84,7 @@ public sealed partial class QuantumServerSystem : EntitySystem
     [Dependency] private FishingLoanerBaitIssueSystem _loanerBaitIssue = default!;
     [Dependency] private LoneStarFittedGearCustodySystem _loanerGearCustody = default!;
     [Dependency] private MudwaterLoanerCustodySystem _mudwaterLoanerCustody = default!;
+    [Dependency] private FishingResearchLifecycleSystem _fishingReceipts = default!;
     [Dependency] private MapSystem _map = default!;
     [Dependency] private MapLoaderSystem _mapLoader = default!;
     [Dependency] private PopupSystem _popup = default!;
@@ -573,6 +576,7 @@ public sealed partial class QuantumServerSystem : EntitySystem
         if (!immediate && serverEnt.Comp.State != BitrunningServerState.Running)
             return false;
 
+        _fishingReceipts.StopReceiptTracking(serverEnt.Owner);
         serverEnt.Comp.State = immediate
             ? BitrunningServerState.Ready
             : BitrunningServerState.CoolingDown;
@@ -671,7 +675,10 @@ public sealed partial class QuantumServerSystem : EntitySystem
         if (pod.Avatar != null || pod.DeployedAvatar)
         {
             if (TryReconnectRunner((podUid, pod), (serverUid, server), user))
+            {
+                _fishingReceipts.InvalidateReceiptRun(serverUid, FishingRunReceiptDenial.OwnerContinuity);
                 return true;
+            }
 
             if (pod.DeployedAvatar)
             {
@@ -806,12 +813,16 @@ public sealed partial class QuantumServerSystem : EntitySystem
     }
 
     public void DisconnectAvatar(EntityUid avatarUid, bool harmful)
+        => DisconnectAvatar(avatarUid, harmful, null);
+
+    private void DisconnectAvatar(EntityUid avatarUid, bool harmful, FishingResearchLifecycleSystem.MappedReceiptExit? receiptExit)
     {
         if (!TryComp<AvatarConnectionComponent>(avatarUid, out var connection) || connection.Disconnecting)
             return;
 
         connection.Disconnecting = true;
         harmful |= IsAvatarInCriticalState(avatarUid);
+        _fishingReceipts.ObserveReceiptDisconnect(avatarUid, connection, harmful, receiptExit);
 
         ReleaseAvatarHands(avatarUid);
 
@@ -956,7 +967,7 @@ public sealed partial class QuantumServerSystem : EntitySystem
         if (!autoStop && ShouldSpawnCompletionRewardCache(serverEnt.Comp) && serverEnt.Comp.ObjectiveType != BitrunningObjectiveType.DeliveryCacheCrate)
         {
             if (serverEnt.Comp is { HasExplicitCacheMarker: true, CacheCoordinates: { } markerCoordinates })
-                SpawnRewardCache(serverEnt.Comp, markerCoordinates);
+                SpawnRewardCache(serverEnt, markerCoordinates);
             else
             {
                 var spawnedNearAvatar = false;
@@ -965,13 +976,13 @@ public sealed partial class QuantumServerSystem : EntitySystem
                     if (!TryComp(avatar, out TransformComponent? xform))
                         continue;
 
-                    SpawnRewardCache(serverEnt.Comp, xform.Coordinates);
+                    SpawnRewardCache(serverEnt, xform.Coordinates);
                     spawnedNearAvatar = true;
                     break;
                 }
 
                 if (!spawnedNearAvatar && serverEnt.Comp.CacheCoordinates is { } fallbackCoordinates)
-                    SpawnRewardCache(serverEnt.Comp, fallbackCoordinates);
+                    SpawnRewardCache(serverEnt, fallbackCoordinates);
             }
         }
 
@@ -1120,11 +1131,12 @@ public sealed partial class QuantumServerSystem : EntitySystem
         return Math.Max(1f, total);
     }
 
-    private void SpawnRewardCache(QuantumServerComponent server, EntityCoordinates coordinates)
+    private void SpawnRewardCache(Entity<QuantumServerComponent> server, EntityCoordinates coordinates)
     {
-        var cache = Spawn(server.CompletionRewardCachePrototype, coordinates);
-        _byteforge.TryFillRewardCacheWithLoot(cache, server);
+        var cache = Spawn(server.Comp.CompletionRewardCachePrototype, coordinates);
+        _byteforge.TryFillRewardCacheWithLoot(cache, server.Comp);
         _sparks.DoSparks(coordinates);
+        _fishingReceipts.ObserveReceiptToken(server.Owner, server.Comp, cache, coordinates);
     }
 
     private void ApplyBitrunningExitEffects(EntityUid? originalBody, EntityUid? serverUid)
@@ -1210,18 +1222,51 @@ public sealed partial class QuantumServerSystem : EntitySystem
 
     private void OnAvatarDisconnectDoAfter(Entity<AvatarConnectionComponent> ent, ref BitrunningDisconnectAvatarDoAfterEvent args)
     {
+        // Consume only the exact stored mapped-origin attempt, including a cancelled attempt.
+        var receiptExit = _fishingReceipts.TakeMappedReceiptExit(ent.Owner, args);
         if (args.Cancelled)
             return;
 
         if (ent.Comp.DisconnectBlockedUntil > _timing.CurTime)
+        {
+            _fishingReceipts.DiscardConsumedReceiptExit(receiptExit);
             return;
+        }
 
         args.Handled = true;
-        if (_privateBait.TryReturnBeforeVoluntaryExit(ent.Owner, ent.Comp.Server))
+        if (!_privateBait.TryReturnBeforeVoluntaryExit(ent.Owner, ent.Comp.Server))
+        {
+            _fishingReceipts.DiscardConsumedReceiptExit(receiptExit);
+            return;
+        }
+
+        if (receiptExit == null || !_fishingReceipts.BeginMappedReceiptReturn(receiptExit))
+        {
             DisconnectAvatar(ent.Owner, false);
+            return;
+        }
+
+        try
+        {
+            DisconnectAvatar(ent.Owner, false, receiptExit);
+            _fishingReceipts.ObserveMappedReceiptReturn(receiptExit);
+        }
+        finally
+        {
+            _fishingReceipts.EndMappedReceiptReturn(receiptExit);
+        }
     }
 
     public bool TryRequestDisconnectAvatar(EntityUid avatarUid, EntityUid userUid, bool showPopup)
+        => TryRequestDisconnectAvatar(avatarUid, userUid, showPopup, null);
+
+    // Called only by the actual exit-marker collision handler; generic action keeps
+    // the same native DoAfter without the receipt-only origin.
+    internal bool TryRequestMappedDisconnectAvatar(EntityUid avatarUid, EntityUid marker, StartCollideEvent collision)
+        => TryRequestDisconnectAvatar(avatarUid, avatarUid, true,
+            collision.OurEntity == marker && collision.OtherEntity == avatarUid && collision.OurFixtureId == "sensor" ? marker : null);
+
+    private bool TryRequestDisconnectAvatar(EntityUid avatarUid, EntityUid userUid, bool showPopup, EntityUid? mappedMarker)
     {
         if (!TryComp<AvatarConnectionComponent>(avatarUid, out var connection))
             return false;
@@ -1247,7 +1292,13 @@ public sealed partial class QuantumServerSystem : EntitySystem
             MovementThreshold = 1.0f,
         };
 
-        return _doAfter.TryStartDoAfter(doAfter);
+        var started = _doAfter.TryStartDoAfter(doAfter, out var id);
+        // The instant and rejected paths have no stored normal DoAfter object.
+        if (started && mappedMarker is { } marker && id is { } action &&
+            TryComp<DoAfterComponent>(userUid, out var component) &&
+            _doAfter.TryGetDoAfter(component, action.Index, out var actual))
+            _fishingReceipts.TrackMappedReceiptExit(avatarUid, marker, actual, doAfter.Event);
+        return started;
     }
 
     private void OnGhostAttemptForAvatar(GhostAttemptHandleEvent ev)
@@ -1266,6 +1317,7 @@ public sealed partial class QuantumServerSystem : EntitySystem
 
     private void OnAvatarTerminating(Entity<AvatarConnectionComponent> ent, ref EntityTerminatingEvent args)
     {
+        _fishingReceipts.InvalidateReceiptAvatar(ent.Owner);
         // Protection if avatar un-polymorphing
         if (HasComp<PolymorphedEntityComponent>(ent))
             return;
@@ -1314,6 +1366,7 @@ public sealed partial class QuantumServerSystem : EntitySystem
         if (args.OldEntity != ent.Owner)
             return;
 
+        _fishingReceipts.InvalidateReceiptAvatar(ent.Owner);
         var newAvatarUid = args.NewEntity;
         if (newAvatarUid == EntityUid.Invalid || Deleted(newAvatarUid))
             return;

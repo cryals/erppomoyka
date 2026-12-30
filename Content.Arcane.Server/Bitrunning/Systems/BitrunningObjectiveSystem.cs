@@ -3,6 +3,7 @@ using Content.Trauma.Common.Effects;
 using Content.Goobstation.Shared.Fishing.Components;
 using Content.Goobstation.Shared.Fishing.Events;
 using Content.Arcane.Server.Bitrunning.Components;
+using Content.Arcane.Server.Fishing.Workbench;
 using Content.Arcane.Shared.Bitrunning;
 using Content.Arcane.Shared.Bitrunning.Components;
 using Content.Shared.Interaction;
@@ -32,6 +33,7 @@ public sealed partial class BitrunningObjectiveSystem : EntitySystem
 
     [Dependency] private QuantumServerSystem _server = default!;
     [Dependency] private ByteforgeSystem _byteforge = default!;
+    [Dependency] private FishingResearchLifecycleSystem _fishingReceipts = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SatiationSystem _satiation = default!;
@@ -91,7 +93,7 @@ public sealed partial class BitrunningObjectiveSystem : EntitySystem
         if (!_server.TryGetServerByDomainMap(mapUid, out _, out _))
             return;
 
-        _server.TryRequestDisconnectAvatar(args.OtherEntity, args.OtherEntity, true);
+        _server.TryRequestMappedDisconnectAvatar(args.OtherEntity, ent.Owner, args);
     }
 
     private void OnInteract(Entity<BitrunningObjectivePointComponent> ent, ref InteractHandEvent args)
@@ -140,8 +142,21 @@ public sealed partial class BitrunningObjectiveSystem : EntitySystem
 
         // Checked before the progress is added: the last delivery can stop the domain the crate takes its loot from.
         var points = server.ObjectiveType == BitrunningObjectiveType.DeliveryCacheCrate ? ent.Comp.Points : 0;
-        if (!_byteforge.TryDeliverObjectiveCargoToByteforge(serverUid, args.OtherEntity, _server.IsObjectiveDoneWith(server, points)))
+        var receiptDelivery = _fishingReceipts.PrepareReceiptDelivery(serverUid, server, ent.Owner, args);
+        if (!_byteforge.TryDeliverObjectiveCargoToByteforge(serverUid, args.OtherEntity,
+                _server.IsObjectiveDoneWith(server, points), out var physicalReward, out var actualByteforge))
+        {
+            if (receiptDelivery != null) _fishingReceipts.CancelReceiptDelivery(receiptDelivery);
             return;
+        }
+
+        if (receiptDelivery != null)
+        {
+            if (physicalReward is { } reward && actualByteforge is { } forge)
+                _fishingReceipts.ObserveReceiptDelivery(receiptDelivery, reward, forge);
+            else
+                _fishingReceipts.CancelReceiptDelivery(receiptDelivery);
+        }
 
         _sparks.DoSparks(Transform(ent).Coordinates);
 
