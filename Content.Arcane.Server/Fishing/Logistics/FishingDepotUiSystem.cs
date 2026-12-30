@@ -1,4 +1,5 @@
 using Content.Arcane.Shared.Fishing.Logistics;
+using Content.Arcane.Shared.Fishing.Workbench;
 using Content.Shared.Lathe;
 using Content.Shared.UserInterface;
 using Content.Shared.Verbs;
@@ -15,6 +16,10 @@ public sealed partial class FishingDepotUiSystem : EntitySystem
     private static readonly FishingDepotUiKey Key = FishingDepotUiKey.Workbench;
     private readonly Dictionary<EntityUid, View> _viewers = [];
     private readonly HashSet<(EntityUid Bench, EntityUid Actor)> _opening = [];
+    // Only during synchronous OpenFor. A close/reopen in an access callback invalidates this exact entry.
+    private readonly Dictionary<(EntityUid Bench, EntityUid Actor), object> _catalogueEntrances = [];
+    // The existing world verb may replace an editor. The catalogue's initial opening may not.
+    private readonly Dictionary<(EntityUid Bench, EntityUid Actor), object> _catalogueFirstOpenings = [];
     private ulong _nextBinding;
     private TimeSpan _nextRefresh;
 
@@ -30,8 +35,75 @@ public sealed partial class FishingDepotUiSystem : EntitySystem
         SubscribeLocalEvent<FishingDepotBenchComponent, BoundUIOpenedEvent>(OnOpened);
         SubscribeLocalEvent<FishingDepotBenchComponent, BoundUIClosedEvent>(OnClosed);
         SubscribeLocalEvent<FishingDepotBenchComponent, FishingDepotCommandMessage>(OnCommand);
+        SubscribeLocalEvent<FishingDepotBenchComponent, FishingAssemblyRequestMessage>(OnCatalogueAssembly);
         SubscribeLocalEvent<PlayerDetachedEvent>(OnDetached);
     }
+
+    private void OnCatalogueAssembly(Entity<FishingDepotBenchComponent> bench, ref FishingAssemblyRequestMessage message)
+    {
+        var actor = message.Actor;
+        var entity = bench.Owner;
+        if (!Equals(message.UiKey, LatheUiKey.Key) || message.Token == 0 ||
+            !HasComp<FishingWorkbenchComponent>(entity) || MetaData(entity).EntityPrototype?.ID != "ArcaneFishingWorkbench" ||
+            !TryComp<ActivatableUIComponent>(entity, out var aui) || !Equals(aui.Key, LatheUiKey.Key) ||
+            !_ui.IsUiOpen(entity, LatheUiKey.Key, actor))
+            return;
+
+        var route = (entity, actor);
+        var request = new object();
+        if (!_catalogueEntrances.TryAdd(route, request))
+            return;
+        try
+        {
+            if (_depot.GetUiActor(actor, entity) is not { } session || !IsCatalogueCurrent(route, request) ||
+                _depot.HasActiveDraft(actor))
+                return;
+
+            _viewers.TryGetValue(actor, out var existing);
+            uint portalSequence = 0;
+            if (existing != null)
+            {
+                // A catalogue request is not permission to retire an editor at any other bench,
+                // or to change focus from a same-bench editor outside an accepted Recipes portal.
+                if (existing.Bench != entity || existing.RecipePortalSequence == 0 ||
+                    !ReferenceEquals(existing.Session, session))
+                    return;
+                portalSequence = existing.RecipePortalSequence;
+            }
+            else if (!OpenFor(entity, actor, request))
+            {
+                // The authorised fresh-only variant rechecks after access callbacks.
+                return;
+            }
+
+            if (!_viewers.TryGetValue(actor, out var view) || view.Bench != entity ||
+                (existing != null && !ReferenceEquals(existing, view)) ||
+                !ReferenceEquals(view.Session, session) || !IsCurrentAndValid(actor, view) ||
+                !IsCatalogueCurrent(route, request) || _depot.HasActiveDraft(actor) ||
+                view.RecipePortalSequence != portalSequence)
+                return;
+
+            // The token is only a close/focus correlation for this fresh owner binding.
+            // Existing Recipes portals must retain their original return protocol.
+            if (existing == null)
+                view.FreshCatalogueToken = message.Token;
+            _ui.ServerSendUiMessage(entity, LatheUiKey.Key,
+                new FishingAssemblyGrantedMessage(message.Token, existing == null ? view.Binding : 0), actor);
+        }
+        finally
+        {
+            if (_catalogueEntrances.TryGetValue(route, out var current) && ReferenceEquals(current, request))
+                _catalogueEntrances.Remove(route);
+        }
+    }
+
+    private bool IsCatalogueCurrent((EntityUid Bench, EntityUid Actor) route, object request)
+        => _catalogueEntrances.TryGetValue(route, out var entry) && ReferenceEquals(entry, request) &&
+           _ui.IsUiOpen(route.Bench, LatheUiKey.Key, route.Actor);
+
+    private bool CanOpenCatalogueFresh((EntityUid Bench, EntityUid Actor) route, object request)
+        => IsCatalogueCurrent(route, request) && !_viewers.ContainsKey(route.Actor) &&
+           !_depot.HasActiveDraft(route.Actor);
 
     private void OnGetVerbs(Entity<FishingDepotBenchComponent> bench, ref GetVerbsEvent<AlternativeVerb> args)
     {
@@ -48,9 +120,17 @@ public sealed partial class FishingDepotUiSystem : EntitySystem
     }
 
     /// <summary>Trusted world verb or a separately authorised Workbench tab switch can enter here.</summary>
-    public bool OpenFor(EntityUid bench, EntityUid actor)
+    public bool OpenFor(EntityUid bench, EntityUid actor) => OpenFor(bench, actor, null);
+
+    // Non-null is a specific live catalogue opening, never the ordinary replacement verb.
+    private bool OpenFor(EntityUid bench, EntityUid actor, object? catalogueRequest)
     {
         if (!_ui.HasUi(bench, Key) || _depot.GetUiActor(actor, bench) == null)
+            return false;
+
+        var opening = (bench, actor);
+        if (catalogueRequest != null && (!CanOpenCatalogueFresh(opening, catalogueRequest) ||
+                                        _ui.IsUiOpen(bench, Key, actor)))
             return false;
 
         if (_viewers.TryGetValue(actor, out var current))
@@ -65,9 +145,10 @@ public sealed partial class FishingDepotUiSystem : EntitySystem
         if (_ui.IsUiOpen(bench, Key, actor))
             _ui.CloseUi(bench, Key, actor);
 
-        var opening = (bench, actor);
         if (!_opening.Add(opening))
             return false;
+        if (catalogueRequest != null)
+            _catalogueFirstOpenings.Add(opening, catalogueRequest);
 
         try
         {
@@ -76,6 +157,7 @@ public sealed partial class FishingDepotUiSystem : EntitySystem
         }
         finally
         {
+            _catalogueFirstOpenings.Remove(opening);
             _opening.Remove(opening);
         }
     }
@@ -96,11 +178,21 @@ public sealed partial class FishingDepotUiSystem : EntitySystem
 
     private void OnOpened(Entity<FishingDepotBenchComponent> bench, ref BoundUIOpenedEvent args)
     {
+        if (Equals(args.UiKey, LatheUiKey.Key))
+        {
+            _catalogueEntrances.Remove((bench.Owner, args.Actor));
+            // A new native catalogue opening is not the previous grant's closing view.
+            if (_viewers.TryGetValue(args.Actor, out var viewer) && viewer.Bench == bench.Owner)
+                viewer.FreshCatalogueToken = 0;
+        }
         if (!Equals(args.UiKey, Key))
             return;
 
-        if (!_opening.Contains((bench.Owner, args.Actor)) ||
-            _depot.GetUiActor(args.Actor, bench.Owner) is not { } session)
+        var opening = (bench.Owner, args.Actor);
+        if (!_opening.Contains(opening) ||
+            _depot.GetUiActor(args.Actor, bench.Owner) is not { } session ||
+            (_catalogueFirstOpenings.TryGetValue(opening, out var catalogueRequest) &&
+             !CanOpenCatalogueFresh(opening, catalogueRequest)))
         {
             _ui.CloseUi(bench.Owner, Key, args.Actor);
             return;
@@ -111,6 +203,8 @@ public sealed partial class FishingDepotUiSystem : EntitySystem
 
     private void OnClosed(Entity<FishingDepotBenchComponent> bench, ref BoundUIClosedEvent args)
     {
+        if (Equals(args.UiKey, LatheUiKey.Key))
+            _catalogueEntrances.Remove((bench.Owner, args.Actor));
         if (!_viewers.TryGetValue(args.Actor, out var view) || view.Bench != bench.Owner)
             return;
 
@@ -120,7 +214,18 @@ public sealed partial class FishingDepotUiSystem : EntitySystem
             return;
         }
 
-        if (!Equals(args.UiKey, LatheUiKey.Key) || view.RecipePortalSequence == 0)
+        if (!Equals(args.UiKey, LatheUiKey.Key))
+            return;
+
+        var freshToken = view.FreshCatalogueToken;
+        view.FreshCatalogueToken = 0;
+        if (freshToken != 0 && view.RecipePortalSequence == 0 && IsCurrentAndValid(args.Actor, view) &&
+            !_ui.IsUiOpen(bench.Owner, LatheUiKey.Key, args.Actor) && !_depot.HasActiveDraft(args.Actor))
+        {
+            _ui.ServerSendUiMessage(view.Bench, Key,
+                new FishingAssemblyCatalogueClosedMessage(view.Binding, freshToken, _timing.CurTick), args.Actor);
+        }
+        if (view.RecipePortalSequence == 0)
             return;
 
         // The normal server close path has already removed this actor from the
@@ -315,6 +420,7 @@ public sealed partial class FishingDepotUiSystem : EntitySystem
         public readonly ulong Binding = binding;
         public uint LastSequence;
         public uint RecipePortalSequence;
+        public long FreshCatalogueToken;
         public TimeSpan NextBootstrap;
         public FishingDepotSnapshot? LastSnapshot;
     }

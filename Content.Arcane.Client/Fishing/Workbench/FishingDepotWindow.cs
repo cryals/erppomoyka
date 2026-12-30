@@ -362,6 +362,19 @@ public sealed partial class FishingDepotWindow : FancyWindow
         _assemblyTab.GrabKeyboardFocus();
     }
 
+    internal void RestoreCatalogueEntranceFocus()
+    {
+        // Only the still-current, frontmost assembly may recover focus after the correlated
+        // native catalogue close. Do not select another tab, raise a window, or steal later focus.
+        if (Disposed || !IsOpen || !VisibleInTree || !IsAtFront() || _showRecipes || _pending ||
+            _snapshot is not { DraftId: 0 } snapshot || snapshot.Status == FishingDepotResult.Unavailable ||
+            CatalogueHasPointerGesture() || !CanFocus(_assemblyTab) ||
+            UserInterfaceManager.KeyboardFocused != null || UserInterfaceManager.ControlFocused != null ||
+            UserInterfaceManager.ModalRoot.Children.Any(control => control.VisibleInTree))
+            return;
+        _assemblyTab.GrabKeyboardFocus();
+    }
+
     protected override void ExitedTree()
     {
         CancelRecipeReturn();

@@ -18,6 +18,9 @@ public sealed partial class LatheMenu
     // Arcane.Shared's server-only FishingWorkbench marker; no new network schema is needed.
     private const string FishingWorkbenchPrototype = "ArcaneFishingWorkbench";
     private bool _fishingKeyboard;
+    private Button? _fishingAssemblyButton;
+    internal event Action<Control, bool>? FishingAssemblyRequested;
+    internal bool HasFishingAssemblyAction => _fishingAssemblyButton != null;
     private BaseButton? _fishingCloseButton;
     private (ProtoId<LatheRecipePrototype> Recipe, int Requested, int Printed)[] _fishingQueue = [];
     private ProtoId<LatheRecipePrototype>? _fishingCurrent;
@@ -54,6 +57,18 @@ public sealed partial class LatheMenu
             return;
 
         _fishingKeyboard = true;
+        // Created only for the opted-in bench; unrelated lathes retain their original control tree.
+        _fishingAssemblyButton = new Button
+        {
+            Name = "FishingAssemblyButton",
+            Text = Loc.GetString("fishing-depot-assembly-verb"),
+            MinHeight = 28,
+        };
+        FishingRecipeColumn.AddChild(_fishingAssemblyButton);
+        _fishingAssemblyButton.SetPositionInParent(0);
+        var assembly = _fishingAssemblyButton;
+        assembly.OnPressed += _ => FishingAssemblyRequested?.Invoke(assembly, false);
+        WireFishingRowAction(assembly, () => FishingAssemblyRequested?.Invoke(assembly, true));
         AmountLineEdit.PlaceHolder = FishingBatchRangeText();
         AmountLineEdit.ToolTip = FishingBatchRangeText();
         WireFishingNavigation(SearchBar);
@@ -155,6 +170,8 @@ public sealed partial class LatheMenu
         if (_fishingCompactMode)
             foreach (var tab in _fishingPageButtons)
                 yield return tab;
+        if (_fishingAssemblyButton != null)
+            yield return _fishingAssemblyButton;
         yield return SearchBar;
         yield return FilterOption;
         // Quantity before the recipe actions so the player never needs a mouse to set it.

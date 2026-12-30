@@ -150,7 +150,7 @@ public sealed partial class LatheMenu
         // the compact layout is presentation only, never a second production path.
         var moving = new Control[]
         {
-            SearchBar, FilterOption, AmountLineEdit, RecipeCount, RecipeList, ServerListButton,
+            _fishingAssemblyButton!, SearchBar, FilterOption, AmountLineEdit, RecipeCount, RecipeList, ServerListButton,
             ResetQueueList, FabricatingContainer, QueueList, MaterialsList, MiningPointsContainer,
             FabricatingDisplayContainer, DeleteFabricating,
         };
@@ -186,6 +186,8 @@ public sealed partial class LatheMenu
             _fishingPageButtons[(int) page] = button;
             tabs.AddChild(button);
         }
+        // Keep the same action reachable on every compact page; restore its original placement on resize.
+        tabs.AddChild(_fishingAssemblyButton!);
         root.AddChild(tabs);
 
         var recipePage = FishingStack(5);

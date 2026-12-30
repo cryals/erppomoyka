@@ -15,7 +15,9 @@
         <BoxContainer
             VerticalExpand="True"
             HorizontalExpand="True">
+            <!-- Arcane: same native column, named solely for the fishing-only assembly action. -->
             <BoxContainer
+                Name="FishingRecipeColumn"
                 Orientation="Vertical"
                 VerticalExpand="True"
                 HorizontalExpand="True"

@@ -1,6 +1,9 @@
 using Content.Arcane.Shared.Fishing;
 using Content.Arcane.Shared.Fishing.Logistics;
 using Content.Client.UserInterface.Controls;
+using Content.Client.Lathe.UI;
+using Content.Shared.Lathe;
+using Robust.Client.UserInterface;
 
 namespace Content.Arcane.Client.Fishing.Workbench;
 
@@ -30,6 +33,15 @@ public sealed class FishingDepotBoundUserInterface(EntityUid owner, Enum uiKey) 
     protected override void ReceiveMessage(BoundUserInterfaceMessage message)
     {
         base.ReceiveMessage(message);
+        if (message is FishingAssemblyCatalogueClosedMessage catalogueClosed)
+        {
+            // May precede the first private view. The controller also requires the exact local grant,
+            // intentional native close, and matching target view before it can restore focus.
+            if (_menu != null && (_binding == 0 || catalogueClosed.Binding == _binding))
+                _menu.UserInterfaceManager.GetUIController<FishingCatalogueEntranceFocusController>()
+                    .ConfirmClosed(this, catalogueClosed.Binding, catalogueClosed.Token, catalogueClosed.Tick);
+            return;
+        }
         if (message is FishingDepotRecipeClosedMessage closed)
         {
             if (_menu != null && _binding != 0 && closed.Binding == _binding)
@@ -89,6 +101,8 @@ public sealed class FishingDepotBoundUserInterface(EntityUid owner, Enum uiKey) 
             _completed = null;
         }
         _menu.UpdateState(_snapshot, _awaiting != null, _lastResult, _completed, completed, resetCatalogue);
+        _menu.UserInterfaceManager.GetUIController<FishingCatalogueEntranceFocusController>()
+            .ObserveTarget(this, _binding, _menu.RestoreCatalogueEntranceFocus);
         if (completed && _completed == FishingDepotCommand.OpenRecipes)
             _menu.ConfirmRecipeReturn(_acknowledged, _lastResult == FishingDepotResult.Success);
     }
