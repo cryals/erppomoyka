@@ -1,0 +1,22 @@
+# Closed physical specimen only; exact existing local stock class, not Wiki rarity/weight.
+# Original public sprite. No domain, odds, license, pool, fish behavior or progression grant.
+
+- type: entity
+  parent: BaseFish
+  id: ArcaneFishEuropeanHake
+  name: European hake
+  description: An elongated silver marine fish with a large mouth and a slender body.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+    state: european_hake
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/extended_waterway_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2

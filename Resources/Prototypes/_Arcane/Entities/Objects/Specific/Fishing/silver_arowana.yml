@@ -1,0 +1,22 @@
+# Closed physical specimen only; exact existing local stock class, not Wiki rarity/weight.
+# Original public sprite. No domain, odds, license, pool, fish behavior or progression grant.
+
+- type: entity
+  parent: BaseFish
+  id: ArcaneFishSilverArowana
+  name: Silver arowana
+  description: An elongated silver freshwater fish with large reflective scales and a slender profile.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/maku_maku_last_resident_fish.rsi
+    state: silver_arowana
+  - type: Item
+    sprite: _Arcane/Objects/Specific/Fishing/maku_maku_last_resident_fish.rsi
+  - type: Fish
+    difficulty: 0.034
+  - type: StaticPrice
+    price: 200
+  - type: ToolRefinable
+    refineResult:
+    - id: FoodMeatFish
+      amount: 2
