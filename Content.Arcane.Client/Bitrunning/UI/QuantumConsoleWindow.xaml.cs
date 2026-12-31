@@ -218,7 +218,7 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
             return;
         var index = Array.FindIndex(rows, domain => domain.Id == DisclosedForecastDomain()?.Id);
         _selectedForecastId = rows[(Math.Max(index, 0) + step + rows.Length) % rows.Length].Id;
-        UpdateForecastHint();
+        RefreshForecastControls();
     }
 
     internal static bool IsFishingActionTab(BoundKeyFunction function)
@@ -248,8 +248,8 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
 
     private FishingConsoleActionButton? SelectedDeployButton()
     {
-        if (!_fishingSelected || _lastState is not { Connected: true, State: BitrunningServerState.Ready } state ||
-            DisclosedForecastDomain() is not { } domain || state.ServerPoints < domain.Cost ||
+        if (!_fishingSelected || _lastState is not { Connected: true, State: BitrunningServerState.Ready } ||
+            DisclosedForecastDomain() is not { DeployAvailability: QuantumDeployAvailability.Available } domain ||
             !_domainRows.TryGetValue(domain.Id, out var row) || row.Holder.Parent != DomainList ||
             !row.DeployButton.VisibleInTree || row.DeployButton.Disabled)
             return null;
@@ -272,90 +272,33 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
         }
     }
 
-    private void UpdateFishingCategoryHint()
+    private void UpdateFishingCategoryFocus()
     {
-        var category = VisibleFishingCategory();
-        var eligible = category != null;
+        var eligible = VisibleFishingCategory() != null;
         if (!eligible && FishingButton.HasKeyboardFocus())
             PlanningScroll.GrabKeyboardFocus();
         FishingButton.CanKeyboardFocus = eligible;
-        FishingCategoryKeyHint.Visible = eligible;
         if (!eligible)
         {
             FishingButton.CancelSubmit();
             if (ReferenceEquals(_fishingTabTarget, FishingButton))
                 _fishingTabTarget = null;
-            if (FishingCategoryKeyHint.Text != null)
-                FishingCategoryKeyHint.Clear();
-            return;
         }
-
-        var forward = _input.TryGetKeyBinding(EngineKeyFunctions.GuiTabNavigateNext, out _)
-            ? EngineKeyFunctions.GuiTabNavigateNext : EngineKeyFunctions.TextTabComplete;
-        var focus = SelectedDeployButton() != null ? EngineKeyFunctions.GuiTabNavigatePrev : forward;
-        var text = Loc.GetString("bitrunning-fishing-category-keyboard",
-            ("focus", ForecastKey(focus)), ("submit", ForecastKey(EngineKeyFunctions.TextSubmit)),
-            ("back", ForecastKey(forward)));
-        if (FishingCategoryKeyHint.Text != text)
-            FishingCategoryKeyHint.SetMessage(text);
     }
 
-    private void UpdateForecastHint()
+    private void RefreshForecastControls()
     {
         UpdateDeployFocus();
-        UpdateFishingCategoryHint();
+        UpdateFishingCategoryFocus();
         var domain = DisclosedForecastDomain();
-        ForecastKeyHint.Visible = domain != null;
         if (domain == null)
         {
             _selectedForecastId = null;
-            if (ForecastKeyHint.Text != null)
-                ForecastKeyHint.Clear();
             _forecastSubmitPressed = false;
             return;
         }
 
         _selectedForecastId = domain.Id;
-        var expanded = _fishingSelected && _expandedDomainId == domain.Id;
-        var text = Loc.GetString(expanded ? "bitrunning-fishing-advice-keyboard-close" : "bitrunning-fishing-advice-keyboard-open",
-            ("submit", ForecastKey(EngineKeyFunctions.TextSubmit)),
-            ("up", ForecastKey(EngineKeyFunctions.TextCursorUp)),
-            ("down", ForecastKey(EngineKeyFunctions.TextCursorDown)),
-            ("left", ForecastKey(EngineKeyFunctions.TextCursorLeft)),
-            ("right", ForecastKey(EngineKeyFunctions.TextCursorRight)), ("location", domain.Name));
-        if (SelectedDeployButton() != null)
-        {
-            var tabFunction = _input.TryGetKeyBinding(EngineKeyFunctions.GuiTabNavigateNext, out _)
-                ? EngineKeyFunctions.GuiTabNavigateNext : EngineKeyFunctions.TextTabComplete;
-            text = Loc.GetString("bitrunning-fishing-advice-keyboard-deploy", ("forecast", text),
-                ("tab", ForecastKey(tabFunction)), ("submit", ForecastKey(EngineKeyFunctions.TextSubmit)));
-        }
-        if (ForecastKeyHint.Text != text)
-            ForecastKeyHint.SetMessage(text);
-    }
-
-    private string ForecastKey(BoundKeyFunction function)
-    {
-        // A registered key can lack an OS display name on some backends. Preserve
-        // the actual modifier order and hardware IDs; never invent a default binding.
-        if (!_input.TryGetKeyBinding(function, out var binding))
-            return Loc.GetString("float-fishing-strike-unbound");
-
-        var names = new List<string>(4);
-        var fallback = false;
-        foreach (var key in new[] { binding.Mod3, binding.Mod2, binding.Mod1, binding.BaseKey })
-        {
-            if (key == Keyboard.Key.Unknown)
-                continue;
-            var name = _input.GetKeyName(key);
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                name = key.ToString();
-                fallback = true;
-            }
-            names.Add(name);
-        }
-        return names.Count == 0 ? Loc.GetString("float-fishing-strike-unbound") : fallback ? string.Join("+", names) : binding.GetKeyString();
     }
 
     public void UpdateState(QuantumConsoleBoundUiState state)
@@ -365,10 +308,28 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
         var oldTarget = SelectedDeployButton();
         var oldDomain = DisclosedForecastDomain();
         var oldState = _lastState;
+        // BaseButton cancels an actual press when its control focus exits. Do not retain
+        // a press armed against a different server/price or a newly unavailable row.
+        // Weather-only updates leave the original still-valid pointer press untouched.
+        if (oldState != null && UserInterfaceManager.ControlFocused is FishingConsoleActionButton pressed)
+        {
+            foreach (var (id, row) in _domainRows)
+            {
+                if (!ReferenceEquals(row.DeployButton, pressed))
+                    continue;
+                var before = oldState.Domains.FirstOrDefault(domain => domain.Id == id);
+                var after = state.Domains.FirstOrDefault(domain => domain.Id == id);
+                if (!state.Connected || oldState.Server != state.Server || oldState.ServerPoints != state.ServerPoints ||
+                    before?.Cost != after?.Cost || after?.DeployAvailability != QuantumDeployAvailability.Available)
+                    UserInterfaceManager.ControlFocused = null;
+                break;
+            }
+        }
         _lastState = state;
         var newDomain = DisclosedForecastDomain();
         if (oldTarget != null && (newDomain?.Id != oldDomain?.Id ||
             newDomain?.Cost != oldDomain?.Cost || oldState?.ServerPoints != state.ServerPoints ||
+            newDomain?.DeployAvailability != oldDomain?.DeployAvailability || oldState?.Server != state.Server ||
             !state.Connected || state.State != BitrunningServerState.Ready))
         {
             oldTarget.CancelSubmit();
@@ -552,7 +513,7 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
 
             if (_lastState != null)
                 RebuildDomainList(_lastState);
-            UpdateForecastHint();
+            RefreshForecastControls();
             if (DisclosedForecastDomain()?.Id == domainId)
                 PlanningScroll.GrabKeyboardFocus();
         };
@@ -564,7 +525,12 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
         deployButton.OnPressed += _ =>
         {
             deployButton.CancelSubmit();
-            OnLoadDomain?.Invoke(domainId);
+            // Reject an already replaced/disabled row locally. The server still validates every actual request.
+            if (IsOpen && _lastState is { Connected: true, State: BitrunningServerState.Ready } state &&
+                state.Domains.Any(domain => domain.Id == domainId && domain.DeployAvailability == QuantumDeployAvailability.Available) &&
+                _domainRows.TryGetValue(domainId, out var current) && ReferenceEquals(current.DeployButton, deployButton) &&
+                current.Holder.Parent == DomainList && deployButton.VisibleInTree && !deployButton.Disabled)
+                OnLoadDomain?.Invoke(domainId);
         };
         deployButton.OnKeyboardSubmit = () =>
         {
@@ -577,6 +543,18 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
         row.AddChild(deployButton);
 
         holder.AddChild(row);
+
+        // The reason remains readable beside a disabled fishing row even without a mouse tooltip.
+        // Generic categories keep their existing layout; they use the same authoritative tooltip/state.
+        var availability = new RichTextLabel
+        {
+            Name = "DomainDeployAvailability",
+            HorizontalExpand = true,
+            MaxWidth = 360,
+            Margin = new Thickness(8, 0, 4, 2),
+            Visible = false,
+        };
+        holder.AddChild(availability);
 
         var detailsRow = new BoxContainer
         {
@@ -606,14 +584,13 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
         var forecast = new FishingWeatherAdvicePanel();
         forecast.Graph.Clicked += () => PlanningScroll.GrabKeyboardFocus();
         holder.AddChild(forecast);
-        return new DomainRowWidgets(holder, domainButton, deployButton, detailsRow, description, costLabel, forecast);
+        return new DomainRowWidgets(holder, domainButton, deployButton, availability, detailsRow, description, costLabel, forecast);
     }
 
     private void UpdateDomainRow(DomainRowWidgets row, BitrunningDomainListing domain, QuantumConsoleBoundUiState state)
     {
-        var serverReady = state.State == BitrunningServerState.Ready;
-        var enoughServerPoints = state.ServerPoints >= domain.Cost;
-        var canDeploy = state.Connected && serverReady && enoughServerPoints;
+        var canDeploy = state.Connected && state.State == BitrunningServerState.Ready &&
+                        domain.DeployAvailability == QuantumDeployAvailability.Available;
         var isCurrent = state.CurrentDomain != null && state.CurrentDomain.Equals(domain.Id, StringComparison.Ordinal);
         var expanded = _expandedDomainId == domain.Id;
 
@@ -626,11 +603,16 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
             ? Loc.GetString("bitrunning-ui-button-deployed")
             : Loc.GetString("bitrunning-ui-button-deploy");
         row.DeployButton.Disabled = !canDeploy;
-        row.DeployButton.ToolTip = canDeploy
-            ? null
-            : !serverReady
-                ? Loc.GetString("bitrunning-ui-cannot-deploy-server-busy")
-                : Loc.GetString("bitrunning-ui-cannot-deploy-not-enough-server-points");
+        var reason = canDeploy ? null : Loc.GetString(DeployReasonKey(domain.DeployAvailability));
+        row.DeployButton.ToolTip = reason;
+        row.Availability.Visible = domain.IsFishing && reason != null && !isCurrent;
+        if (row.Availability.Visible)
+        {
+            if (row.Availability.Text != reason)
+                row.Availability.SetMessage(reason!);
+        }
+        else if (row.Availability.Text != null)
+            row.Availability.Clear();
 
         row.Description.SetMessage(domain.Description);
         row.CostLabel.Text = Loc.GetString("bitrunning-ui-domain-cost", ("cost", domain.Cost.ToString()));
@@ -638,6 +620,16 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
         row.DetailsRow.Visible = expanded;
         row.Forecast.SetAdvice(_fishingSelected && expanded ? domain.WeatherAdvice : null);
     }
+
+    private static string DeployReasonKey(QuantumDeployAvailability availability) => availability switch
+    {
+        QuantumDeployAvailability.NoServerPower => "bitrunning-ui-cannot-deploy-no-power",
+        QuantumDeployAvailability.ServerBusy => "bitrunning-ui-cannot-deploy-server-busy",
+        QuantumDeployAvailability.ScannerRequired => "bitrunning-ui-cannot-deploy-scanner",
+        QuantumDeployAvailability.Restricted => "bitrunning-ui-cannot-deploy-restricted",
+        QuantumDeployAvailability.InsufficientPoints => "bitrunning-ui-cannot-deploy-not-enough-server-points",
+        _ => "bitrunning-ui-cannot-deploy-unavailable",
+    };
 
     private static Control CreateClientRow(BitrunningOccupantListing client)
     {
@@ -807,7 +799,7 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
         FishingButton.Text = _fishingSelected
             ? Loc.GetString("bitrunning-ui-difficulty-selected", ("name", fishingText))
             : fishingText;
-        UpdateForecastHint();
+        RefreshForecastControls();
 
         foreach (var option in _difficultyButtons)
         {
@@ -895,16 +887,18 @@ public sealed partial class QuantumConsoleWindow : FancyWindow
         public BoxContainer Holder { get; }
         public Button DomainButton { get; }
         public FishingConsoleActionButton DeployButton { get; }
+        public RichTextLabel Availability { get; }
         public BoxContainer DetailsRow { get; }
         public RichTextLabel Description { get; }
         public Label CostLabel { get; }
         public FishingWeatherAdvicePanel Forecast { get; }
 
-        public DomainRowWidgets(BoxContainer holder, Button domainButton, FishingConsoleActionButton deployButton, BoxContainer detailsRow, RichTextLabel description, Label costLabel, FishingWeatherAdvicePanel forecast)
+        public DomainRowWidgets(BoxContainer holder, Button domainButton, FishingConsoleActionButton deployButton, RichTextLabel availability, BoxContainer detailsRow, RichTextLabel description, Label costLabel, FishingWeatherAdvicePanel forecast)
         {
             Holder = holder;
             DomainButton = domainButton;
             DeployButton = deployButton;
+            Availability = availability;
             DetailsRow = detailsRow;
             Description = description;
             CostLabel = costLabel;

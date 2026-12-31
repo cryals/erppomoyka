@@ -9,7 +9,6 @@
                SetSize="640 640"
                Title="{Loc 'bitrunning-ui-title'}">
     <BoxContainer Orientation="Vertical" SeparationOverride="3">
-      <RichTextLabel Name="ForecastKeyHint" HorizontalExpand="True" Margin="6 2 6 2" Visible="False"/>
       <ScrollContainer Name="PlanningScroll" HScrollEnabled="False" VerticalExpand="True" CanKeyboardFocus="True" KeyboardFocusOnClick="True">
         <BoxContainer Orientation="Vertical" SeparationOverride="4">
         <PanelContainer Name="DomainsPanel">
@@ -25,7 +24,6 @@
                     </BoxContainer>
                 </BoxContainer>
 
-                <RichTextLabel Name="FishingCategoryKeyHint" HorizontalExpand="True" Margin="2 0 2 0" Visible="False"/>
                 <GridContainer Name="DifficultyContainer" Columns="3" HSeparationOverride="3" VSeparationOverride="2"/>
 
                 <BoxContainer Name="DomainList" Orientation="Vertical" SeparationOverride="2"/>

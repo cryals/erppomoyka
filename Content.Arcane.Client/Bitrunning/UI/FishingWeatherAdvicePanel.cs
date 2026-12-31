@@ -15,7 +15,6 @@ public sealed class FishingWeatherAdvicePanel : BoxContainer
     private readonly RichTextLabel _peak = new() { HorizontalExpand = true };
     private readonly RichTextLabel _axis = new() { HorizontalExpand = true };
     private readonly RichTextLabel _inspection = new() { HorizontalExpand = true };
-    private readonly RichTextLabel _disclaimer = new() { HorizontalExpand = true };
     private readonly RichTextLabel[] _windows = new RichTextLabel[6];
     private FishingWeatherAdvice? _advice;
     public FishingWeatherActivityGraph Graph { get; } = new();
@@ -43,7 +42,6 @@ public sealed class FishingWeatherAdvicePanel : BoxContainer
             grid.AddChild(panel);
         }
         AddChild(grid);
-        AddChild(_disclaimer);
     }
 
     public void SetAdvice(FishingWeatherAdvice? advice)
@@ -57,7 +55,6 @@ public sealed class FishingWeatherAdvicePanel : BoxContainer
             ClearText(_peak);
             ClearText(_axis);
             ClearText(_inspection);
-            ClearText(_disclaimer);
             foreach (var label in _windows)
                 ClearText(label);
             return;
@@ -85,7 +82,6 @@ public sealed class FishingWeatherAdvicePanel : BoxContainer
                 ("end", WindowTime(window.EndDay, window.EndMinute, advice.LocalDay)),
                 ("weather", Loc.GetString(window.WeatherKey))));
         }
-        SetText(_disclaimer, Loc.GetString("bitrunning-fishing-advice-disclaimer"));
     }
 
     private void UpdateInspection()

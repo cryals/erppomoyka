@@ -6,6 +6,7 @@ using Content.Arcane.Shared.Bitrunning;
 using Content.Arcane.Shared.Bitrunning.Components;
 using Content.Arcane.Shared.Bitrunning.Prototypes;
 using Content.Arcane.Common.Bitrunning.Components;
+using Content.Server.Popups;
 using Content.Shared.DeviceLinking;
 using Content.Shared.DeviceLinking.Events;
 using Content.Shared.Emag.Components;
@@ -18,6 +19,7 @@ namespace Content.Arcane.Server.Bitrunning.Systems;
 public sealed partial class QuantumConsoleSystem : EntitySystem
 {
     [Dependency] private UserInterfaceSystem _ui = default!;
+    [Dependency] private PopupSystem _popup = default!;
     [Dependency] private QuantumServerSystem _server = default!;
     [Dependency] private BitrunningDomainSystem _domains = default!;
     [Dependency] private SharedDeviceLinkSystem _deviceLink = default!;
@@ -112,7 +114,11 @@ public sealed partial class QuantumConsoleSystem : EntitySystem
     {
         var server = FindServer(ent);
         if (server == null)
+        {
+            NotifyDeployRefused(ent, args);
+            UpdateUi(ent);
             return;
+        }
 
         var receiptBoot = _fishingReceipts.PrepareReceiptBoot(ent.Owner, ent.Comp, server.Value, args);
         var booted = _server.TryColdBoot(server.Value, args.DomainId);
@@ -121,7 +127,17 @@ public sealed partial class QuantumConsoleSystem : EntitySystem
             if (booted) _fishingReceipts.ObserveReceiptBoot(receiptBoot);
             else _fishingReceipts.CancelReceiptBoot(receiptBoot);
         }
+        // A live request can become stale, or real map/stock loading can refuse after preflight.
+        // Report only the actual refusal, to this console's requester, never a guessed hidden cause.
+        if (!booted)
+            NotifyDeployRefused(ent, args);
         UpdateUi(ent);
+    }
+
+    private void NotifyDeployRefused(Entity<QuantumConsoleComponent> ent, QuantumConsoleLoadDomainMessage args)
+    {
+        if (Exists(args.Actor) && _ui.IsUiOpen(ent.Owner, QuantumConsoleUiKey.Key, args.Actor))
+            _popup.PopupEntity(Loc.GetString("bitrunning-ui-deploy-refused"), ent.Owner, args.Actor);
     }
 
     private void OnRandomDomain(Entity<QuantumConsoleComponent> ent, ref QuantumConsoleRandomDomainMessage args)
@@ -197,6 +213,7 @@ public sealed partial class QuantumConsoleSystem : EntitySystem
                 domain.IsModular,
                 domain.HasSecondaryObjectives,
                 domain.IsFishing && domain.Difficulty == BitrunningDifficulty.Peaceful,
+                _server.GetDeployAvailability(serverUid.Value, domain.ID),
                 GetFishingWeatherAdvice(domain, server)));
         }
 

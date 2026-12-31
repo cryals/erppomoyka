@@ -130,7 +130,7 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
                 Is.EqualTo(Loc.GetString("bitrunning-console-redacted")));
             Assert.That(state.Domains.All(row => row.WeatherAdvice == null), Is.True);
             Assert.That(UiMan.KeyboardFocused, Is.SameAs(Planning()));
-            Assert.That(Hint().VisibleInTree, Is.False);
+            AssertNoOocHelp();
         });
         // An undisclosed forecast cannot be opened, even by the same keyboard route.
         await Press(EngineKeyFunctions.TextSubmit);
@@ -143,15 +143,15 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
         await Client.WaitAssertion(() =>
         {
             AssertCategory(false);
-            AssertCategoryHint();
-            Assert.That(Hint().VisibleInTree, Is.False);
+            AssertCategoryAvailability();
+            AssertNoOocHelp();
         });
         await ToggleCategory(wasSelected: false);
         await Client.WaitAssertion(() =>
         {
             AssertCategory(true);
-            AssertCategoryHint();
-            Assert.That(Hint().VisibleInTree, Is.False);
+            AssertCategoryAvailability();
+            AssertNoOocHelp();
             var domains = Descendants<BoxContainer>(GetWindow<QuantumConsoleWindow>())
                 .Single(control => control.Name == "DomainList");
             var headers = Descendants<Button>(domains).Where(button => button.VisibleInTree &&
@@ -243,8 +243,8 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
                     Assert.That(window.Size.X, Is.LessThanOrEqualTo(UiMan.WindowRoot.Size.X + 1f));
                     Assert.That(window.Size.Y, Is.LessThanOrEqualTo(UiMan.WindowRoot.Size.Y + 1f));
                     Assert.That(UiMan.KeyboardFocused, Is.SameAs(Planning()));
-                    Assert.That(Hint().VisibleInTree, Is.True);
-                    AssertHint(false);
+                    AssertNoOocHelp();
+                    AssertForecastPresentation(false);
                 });
 
                 // Direct category entry at both real scales, without opening the forecast.
@@ -269,14 +269,15 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
                         Assert.That(visible, Is.SameAs(panel));
                     panel = visible;
                     Assert.That(UiMan.KeyboardFocused, Is.SameAs(Planning()));
-                    AssertHint(true);
+                    AssertForecastPresentation(true);
                     var texts = Descendants<RichTextLabel>(panel).Select(label => label.Text).ToArray();
-                    Assert.That(texts, Has.Length.EqualTo(11));
+                    Assert.That(texts, Has.Length.EqualTo(10));
                     Assert.That(panel.Graph.SampleCount, Is.EqualTo(25));
                     Assert.That(panel.Graph.Size.X, Is.GreaterThan(0));
                     Assert.That(panel.Graph.Size.X, Is.LessThanOrEqualTo(panel.Size.X + 1));
                     Assert.That(texts.All(text => !string.IsNullOrEmpty(text)), Is.True);
-                    Assert.That(texts, Does.Contain(Loc.GetString("bitrunning-fishing-advice-disclaimer")));
+                    Assert.That(panel.Graph.ToolTip, Is.EqualTo(Loc.GetString("bitrunning-fishing-advice-chart-tooltip")));
+                    AssertNoOocHelp();
                     AssertNowText(texts);
                     Assert.That(Descendants<Button>(window).Any(button => button.VisibleInTree &&
                         button.Text == $"▾ {Loc.GetString("bitrunning-domain-lone-star-lake-name")}"), Is.True);
@@ -309,7 +310,7 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
                         Assert.That(panel.VisibleInTree, Is.False);
                         Assert.That(Descendants<RichTextLabel>(panel).All(label => string.IsNullOrEmpty(label.Text)), Is.True);
                         Assert.That(panel.Graph.SampleCount, Is.Zero);
-                        AssertHint(false);
+                        AssertForecastPresentation(false);
                     });
                 }
             }
@@ -323,9 +324,9 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
                 config.SetCVar(CVars.DisplayUIScale, priorScale);
             });
         }
-        // The real forecast hint must report a genuinely unbound action, not the
-        // default Enter label or a blank backend name. Test a new actual physical
-        // binding through the native input manager and restore the user's settings.
+        // An unbound action must not toggle the forecast. Test a new actual physical
+        // binding through the native input manager and restore the user's settings;
+        // no control-binding instructions belong on the in-character console.
         KeyBindingRegistration[]? originalSubmit = null;
         var originalModified = false;
         try
@@ -344,8 +345,10 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
             await Refresh();
             await Client.WaitAssertion(() =>
             {
-                Assert.That(Hint().Text, Does.Contain(Loc.GetString("float-fishing-strike-unbound")));
-                AssertHint(true);
+                Assert.That(Client.ResolveDependency<IInputManager>()
+                    .TryGetKeyBinding(EngineKeyFunctions.TextSubmit, out _), Is.False);
+                AssertNoOocHelp();
+                AssertForecastPresentation(true);
             });
             await PhysicalSubmit(wasExpanded: true);
             await Client.WaitAssertion(() => Assert.That(panel.VisibleInTree, Is.True,
@@ -362,21 +365,21 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
                 var input = Client.ResolveDependency<IInputManager>();
                 var binding = input.GetKeyBinding(EngineKeyFunctions.TextSubmit);
                 Assert.That(binding.BaseKey, Is.EqualTo(Keyboard.Key.F13));
-                Assert.That(Hint().Text, Does.Contain(ExpectedBinding(input, EngineKeyFunctions.TextSubmit)));
-                Assert.That(ExpectedBinding(input, EngineKeyFunctions.TextSubmit), Is.Not.Empty);
-                AssertHint(true);
+                Assert.That(input.TryGetKeyBinding(EngineKeyFunctions.TextSubmit, out _), Is.True);
+                AssertNoOocHelp();
+                AssertForecastPresentation(true);
             });
             await PhysicalSubmit(wasExpanded: true);
             await Client.WaitAssertion(() =>
             {
                 Assert.That(panel.VisibleInTree, Is.False);
-                AssertHint(false);
+                AssertForecastPresentation(false);
             });
             await PhysicalSubmit(wasExpanded: false);
             await Client.WaitAssertion(() =>
             {
                 Assert.That(panel.VisibleInTree, Is.True);
-                AssertHint(true);
+                AssertForecastPresentation(true);
             });
         }
         finally
@@ -424,7 +427,9 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
             missouriPanel = Descendants<FishingWeatherAdvicePanel>(GetWindow<QuantumConsoleWindow>())
                 .Single(p => p.VisibleInTree);
             Assert.That(missouriPanel, Is.Not.SameAs(panel));
-            Assert.That(Hint().Text, Does.Contain(Loc.GetString("bitrunning-domain-mudwater-river-name")));
+            Assert.That(Descendants<Button>(missouriPanel.Parent!).Any(button => button.VisibleInTree &&
+                button.Text == $"▾ {Loc.GetString("bitrunning-domain-mudwater-river-name")}"), Is.True);
+            AssertNoOocHelp();
             Assert.That(Absolute(State().Domains.Single(row => row.Id == "MudwaterRiver").WeatherAdvice!),
                 Is.GreaterThan(startingMissouriMinute));
         });
@@ -624,8 +629,9 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
         {
             var row = State().Domains.Single(row => row.Id == "LoneStarLake");
             Assert.That(row.WeatherAdvice!.WeatherKey, Is.Not.EqualTo("bitrunning-fishing-advice-snow"));
-            Assert.That(Descendants<RichTextLabel>(panel).Select(label => label.Text),
-                Does.Contain(Loc.GetString("bitrunning-fishing-advice-disclaimer")));
+            Assert.That(Descendants<RichTextLabel>(panel).Count(), Is.EqualTo(10));
+            Assert.That(panel.Graph.ToolTip, Is.EqualTo(Loc.GetString("bitrunning-fishing-advice-chart-tooltip")));
+            AssertNoOocHelp();
         });
         await Server.WaitAssertion(() =>
         {
@@ -645,8 +651,7 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
             Assert.That(panel.Graph.SampleCount, Is.Zero);
             Assert.That(panel.Graph.SelectedSample, Is.Null);
             Assert.That(missouriPanel.Graph.SampleCount, Is.Zero);
-            Assert.That(Hint().VisibleInTree, Is.False);
-            Assert.That(string.IsNullOrEmpty(Hint().Text), Is.True);
+            AssertNoOocHelp();
         });
         await Press(EngineKeyFunctions.TextSubmit);
         await Client.WaitAssertion(() => Assert.That(panel.VisibleInTree, Is.False));
@@ -655,14 +660,10 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
 
         ScrollContainer Planning() => Descendants<ScrollContainer>(GetWindow<QuantumConsoleWindow>())
             .Single(control => control.Name == "PlanningScroll");
-        RichTextLabel Hint() => Descendants<RichTextLabel>(GetWindow<QuantumConsoleWindow>())
-            .Single(control => control.Name == "ForecastKeyHint");
         Button FishingCategoryButton() => Descendants<Button>(GetWindow<QuantumConsoleWindow>())
             .Single(button => button.Name == "FishingButton");
         Button RandomDomainButton() => Descendants<Button>(GetWindow<QuantumConsoleWindow>())
             .Single(button => button.Name == "RandomButton");
-        RichTextLabel CategoryHint() => Descendants<RichTextLabel>(GetWindow<QuantumConsoleWindow>())
-            .Single(control => control.Name == "FishingCategoryKeyHint");
         void AssertCategory(bool selected)
         {
             var name = Loc.GetString("bitrunning-ui-category-fishing");
@@ -671,42 +672,30 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
                 ? Loc.GetString("bitrunning-ui-difficulty-selected", ("name", name)) : name));
             Assert.That(RandomDomainButton().Visible, Is.EqualTo(!selected));
         }
-        void AssertCategoryHint()
+        void AssertNoOocHelp()
         {
-            var input = Client.ResolveDependency<IInputManager>();
-            var forward = input.TryGetKeyBinding(EngineKeyFunctions.GuiTabNavigateNext, out _)
-                ? EngineKeyFunctions.GuiTabNavigateNext : EngineKeyFunctions.TextTabComplete;
-            var hasDeploy = Descendants<Button>(GetWindow<QuantumConsoleWindow>()).Any(button =>
-                button.VisibleInTree && !button.Disabled && button.CanKeyboardFocus &&
-                button.Text == Loc.GetString("bitrunning-ui-button-deploy"));
-            var focus = hasDeploy ? EngineKeyFunctions.GuiTabNavigatePrev : forward;
-            Assert.That(CategoryHint().VisibleInTree, Is.True);
-            Assert.That(CategoryHint().Text, Is.EqualTo(Loc.GetString("bitrunning-fishing-category-keyboard",
-                ("focus", ExpectedBinding(input, focus)), ("submit", ExpectedBinding(input, EngineKeyFunctions.TextSubmit)),
-                ("back", ExpectedBinding(input, forward)))));
+            var window = GetWindow<QuantumConsoleWindow>();
+            Assert.That(Descendants<RichTextLabel>(window).Any(label =>
+                label.Name == "ForecastKeyHint" || label.Name == "FishingCategoryKeyHint"), Is.False,
+                "The in-character console contains no keyboard instruction labels, even when actions are unbound.");
         }
-        void AssertHint(bool expanded)
+        void AssertCategoryAvailability()
         {
-            AssertCategoryHint();
-            var input = Client.ResolveDependency<IInputManager>();
-            var text = Loc.GetString(expanded
-                    ? "bitrunning-fishing-advice-keyboard-close" : "bitrunning-fishing-advice-keyboard-open",
-                ("submit", ExpectedBinding(input, EngineKeyFunctions.TextSubmit)),
-                ("up", ExpectedBinding(input, EngineKeyFunctions.TextCursorUp)),
-                ("down", ExpectedBinding(input, EngineKeyFunctions.TextCursorDown)),
-                ("left", ExpectedBinding(input, EngineKeyFunctions.TextCursorLeft)),
-                ("right", ExpectedBinding(input, EngineKeyFunctions.TextCursorRight)),
-                ("location", Loc.GetString("bitrunning-domain-lone-star-lake-name")));
-            if (Descendants<Button>(GetWindow<QuantumConsoleWindow>()).Any(button =>
-                button.VisibleInTree && !button.Disabled && button.CanKeyboardFocus &&
-                button.Text == Loc.GetString("bitrunning-ui-button-deploy")))
+            Assert.That(FishingCategoryButton().VisibleInTree && FishingCategoryButton().CanKeyboardFocus, Is.True);
+            AssertNoOocHelp();
+        }
+        void AssertForecastPresentation(bool expanded)
+        {
+            AssertCategoryAvailability();
+            var visible = Descendants<FishingWeatherAdvicePanel>(GetWindow<QuantumConsoleWindow>())
+                .Where(forecast => forecast.VisibleInTree).ToArray();
+            Assert.That(visible, Has.Length.EqualTo(expanded ? 1 : 0));
+            if (expanded)
             {
-                var tab = input.TryGetKeyBinding(EngineKeyFunctions.GuiTabNavigateNext, out _)
-                    ? EngineKeyFunctions.GuiTabNavigateNext : EngineKeyFunctions.TextTabComplete;
-                text = Loc.GetString("bitrunning-fishing-advice-keyboard-deploy", ("forecast", text),
-                    ("tab", ExpectedBinding(input, tab)), ("submit", ExpectedBinding(input, EngineKeyFunctions.TextSubmit)));
+                Assert.That(visible[0].Graph.SampleCount, Is.EqualTo(25));
+                Assert.That(Descendants<Button>(visible[0].Parent!).Any(button => button.VisibleInTree &&
+                    button.Text == $"▾ {Loc.GetString("bitrunning-domain-lone-star-lake-name")}"), Is.True);
             }
-            Assert.That(Hint().Text, Is.EqualTo(text));
         }
         void AssertNowText(string?[] texts)
         {
@@ -817,7 +806,7 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
             {
                 Assert.That(UiMan.KeyboardFocused, Is.SameAs(Planning()));
                 AssertCategory(!wasSelected);
-                AssertCategoryHint();
+                AssertCategoryAvailability();
             });
             await NoDeployment();
         }
@@ -907,23 +896,6 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
             Assert.That(typeof(FishingWeatherAdviceWindow).GetFields().Select(field => field.Name),
                 Is.EquivalentTo(new[] { "StartDay", "StartMinute", "EndDay", "EndMinute", "WeatherKey" }));
         });
-    }
-
-    private static string ExpectedBinding(IInputManager input, BoundKeyFunction function)
-    {
-        if (!input.TryGetKeyBinding(function, out var binding))
-            return Loc.GetString("float-fishing-strike-unbound");
-        var keys = new[] { binding.Mod3, binding.Mod2, binding.Mod1, binding.BaseKey }
-            .Where(k => k != Keyboard.Key.Unknown).ToArray();
-        if (keys.Length == 0)
-            return Loc.GetString("float-fishing-strike-unbound");
-        if (keys.All(k => !string.IsNullOrWhiteSpace(input.GetKeyName(k))))
-            return binding.GetKeyString();
-        return string.Join("+", keys.Select(k =>
-        {
-            var name = input.GetKeyName(k);
-            return string.IsNullOrWhiteSpace(name) ? k.ToString() : name;
-        }));
     }
 
     private static KeyBindingRegistration SnapshotBinding(IKeyBinding binding)

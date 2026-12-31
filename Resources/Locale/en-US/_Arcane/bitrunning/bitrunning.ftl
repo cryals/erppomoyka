@@ -96,6 +96,12 @@ bitrunning-ui-server-state = State: { $state }
 bitrunning-ui-cannot-deploy-server-busy = Server is not ready to deploy a domain.
 bitrunning-ui-cannot-deploy-not-enough-server-points = Not enough server points to deploy this domain.
 
+bitrunning-ui-cannot-deploy-no-power = The server has no power.
+bitrunning-ui-cannot-deploy-scanner = The scanner cannot access this domain.
+bitrunning-ui-cannot-deploy-restricted = Deployment is restricted.
+bitrunning-ui-cannot-deploy-unavailable = Deployment is unavailable.
+bitrunning-ui-deploy-refused = Deployment rejected. Check the server status.
+
 bitrunning-ui-domain-button = { $name } ({ $cost })
 bitrunning-ui-domain-entry = { $name } ({ $cost })
 bitrunning-ui-domain-info = { $description }

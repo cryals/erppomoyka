@@ -86,6 +86,12 @@ bitrunning-ui-difficulty-extreme = Экстремальный
 bitrunning-ui-server-state = Состояние: { $state }
 bitrunning-ui-cannot-deploy-server-busy = Сервер сейчас не готов к запуску домена.
 bitrunning-ui-cannot-deploy-not-enough-server-points = Недостаточно очков сервера для запуска этого домена.
+bitrunning-ui-cannot-deploy-no-power = Нет питания сервера.
+bitrunning-ui-cannot-deploy-scanner = Сканер не обеспечивает доступ к домену.
+bitrunning-ui-cannot-deploy-restricted = Запуск домена ограничен.
+bitrunning-ui-cannot-deploy-unavailable = Запуск недоступен.
+bitrunning-ui-deploy-refused = Запуск отклонён. Проверьте состояние сервера.
+
 bitrunning-ui-domain-button = { $name } ({ $cost })
 bitrunning-ui-domain-entry = { $name } ({ $cost })
 bitrunning-ui-domain-info = { $description }

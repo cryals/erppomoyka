@@ -57,6 +57,20 @@ public sealed class QuantumConsoleBoundUiState : BoundUserInterfaceState
     }
 }
 
+// This is an observation of the native deployment prerequisites, not an authority token.
+// A successful preflight display does not promise that later map/stock loading will succeed.
+[Serializable, NetSerializable]
+public enum QuantumDeployAvailability : byte
+{
+    Unavailable,
+    NoServerPower,
+    ServerBusy,
+    ScannerRequired,
+    Restricted,
+    InsufficientPoints,
+    Available,
+}
+
 [Serializable, NetSerializable]
 public sealed class BitrunningDomainListing
 {
@@ -70,8 +84,9 @@ public sealed class BitrunningDomainListing
     public bool IsModular;
     public bool HasSecondaryObjectives;
     public FishingWeatherAdvice? WeatherAdvice;
+    public QuantumDeployAvailability DeployAvailability;
 
-    public BitrunningDomainListing(string id, string name, string description, int cost, string reward, BitrunningDifficulty difficulty, bool isModular, bool hasSecondaryObjectives, bool isFishing, FishingWeatherAdvice? weatherAdvice = null)
+    public BitrunningDomainListing(string id, string name, string description, int cost, string reward, BitrunningDifficulty difficulty, bool isModular, bool hasSecondaryObjectives, bool isFishing, QuantumDeployAvailability deployAvailability, FishingWeatherAdvice? weatherAdvice = null)
     {
         Id = id;
         Name = name;
@@ -83,6 +98,7 @@ public sealed class BitrunningDomainListing
         IsModular = isModular;
         HasSecondaryObjectives = hasSecondaryObjectives;
         WeatherAdvice = weatherAdvice;
+        DeployAvailability = deployAvailability;
     }
 }
 

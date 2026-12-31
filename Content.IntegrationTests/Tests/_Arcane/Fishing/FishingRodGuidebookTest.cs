@@ -84,7 +84,12 @@ public sealed class FishingRodGuidebookTest : GameTest
                     russian ? "Скрытые водоёмы не становятся доступными целями клавиатурного запуска." :
                         "Undisclosed rows do not become keyboard deploy targets.",
                     russian ? "Enter в списке открывает или закрывает доступный прогноз, но не запускает домен." :
-                        "Enter on the list opens or closes the available forecast; it never deploys.");
+                        "Enter on the list opens or closes the available forecast; it never deploys.",
+                    russian ? "Текущие назначения находятся в «Настройки → Управление»." :
+                        "Your current controls are in Settings → Controls.",
+                    russian ? "Дождь повышает активность клёва на 10% относительно сухой погоды в тот же местный час." :
+                        "Rain raises bite activity by 10% compared with dry weather at the same local time.",
+                    russian ? "пик по модели не гарантирует улов" : "a modeled peak does not guarantee a catch");
 
                 var rack = new ProtoId<GuideEntryPrototype>("ArcaneFishingLoadingRack");
                 Assert.That(children, Does.Contain(rack));
@@ -139,7 +144,9 @@ public sealed class FishingRodGuidebookTest : GameTest
                     Is.EqualTo(inHandBindings));
                 if (id.Id == "ArcaneFishingBitrun")
                 {
-                    foreach (var action in new[] { "TryPullObject", "MovePulledObject" })
+                    foreach (var action in new[] { "TryPullObject", "MovePulledObject", "TextSubmit", "TextCursorLeft",
+                                 "TextCursorRight", "TextCursorUp", "TextCursorDown", "GuiTabNavigateNext",
+                                 "GuiTabNavigatePrev", "TextTabComplete" })
                         Assert.That(nodes.Count(node => node.Name == "keybind" && !node.Closing &&
                             node.Value.TryGetString(out var binding) && binding == action), Is.EqualTo(1));
                 }
