@@ -143,6 +143,7 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
         uint nonce = 0;
         NetEntity netActor = default;
         NetEntity netRod = default;
+        MudwaterBaitSlotState reservedBait = default;
         float settledDistance = 0f;
         Vector2 settledActor = default;
 
@@ -215,6 +216,10 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
                 transform.SetCoordinates(actor, new EntityCoordinates(grid, new Vector2(4.5f, 24.5f)));
                 Assert.That(SEntMan.System<SharedInteractionSystem>().InRangeUnobstructed(actor, rod), Is.True);
                 Assert.That(hands.TryPickup(actor, rod, animate: false), Is.True);
+                transform.SetCoordinates(actor,new EntityCoordinates(grid,new Vector2(5.5f,24.5f)));
+                var physicalStock=MudwaterNativeBaitTestSupport.OpenCabin(SEntMan,actor,grid);
+                MudwaterNativeBaitTestSupport.Load(SEntMan,actor,rod,physicalStock[0]);
+                Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().TryCaptureUsable(rod,out reservedBait),Is.True);
                 transform.SetCoordinates(actor, origin);
                 Assert.That(zones.TryGetZone(actor, out _), Is.False);
                 run.ActiveConnections.Remove(actor);
@@ -255,6 +260,7 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
                 Assert.That(environment.TryGetConditions(SComp<TransformComponent>(server).MapID,out _),Is.False);
                 probe = SEntMan.AddComponent<FloatBiteTimingProbeComponent>(actor);
                 probe.Rod = rod;
+                Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().MatchesUsable(reservedBait),Is.True,"Denied earlier casts must not consume or replace the original.");
                 Cast(rod, target);
                 lure = SComp<FishingRodComponent>(rod).FishingLure!.Value;
                 Assert.That(SEntMan.HasComponent<ThrownItemComponent>(lure), Is.True);
@@ -353,6 +359,7 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
             Assert.That(nibble, Is.True, "The original pilot water must produce an actual bite.");
             await Server.WaitAssertion(() =>
             {
+                MudwaterNativeBaitTestSupport.Debited(SEntMan,reservedBait);
                 Assert.That(probe.SettledAt,Is.Not.Null);
                 var sampled = model.GetConditions(probe.SettledAt!.Value-ticker.RoundStartTimeSpan,unchecked((uint)ticker.RoundId));
                 Assert.That(sampled.Weather,Is.EqualTo(kind));

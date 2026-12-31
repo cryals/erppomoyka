@@ -86,6 +86,7 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
         uint nonce = 0;
         NetEntity netActor = default;
         NetEntity netRod = default;
+        MudwaterBaitSlotState reservedBait = default;
         float settledDistance = 0f;
         Vector2 settledActor = default;
 
@@ -168,6 +169,17 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
                 transform.SetCoordinates(actor, new EntityCoordinates(grid, new Vector2(4.5f, 24.5f)));
                 Assert.That(SEntMan.System<SharedInteractionSystem>().InRangeUnobstructed(actor, rod), Is.True);
                 Assert.That(hands.TryPickup(actor, rod, animate: false), Is.True);
+                // The exact authorized original, not just a clone, must reject an empty cast.
+                transform.SetCoordinates(actor, origin);
+                Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().TryReadSlotState(rod,out var empty)&&empty.Bait==null,Is.True);
+                Cast(rod,target);
+                Assert.That(cycle.GetState(actor),Is.Null);
+                Assert.That(SComp<FishingRodComponent>(rod).FishingLure,Is.Null);
+                Assert.That(run.ObjectivePoints,Is.Zero);
+                transform.SetCoordinates(actor,new EntityCoordinates(grid,new Vector2(5.5f,24.5f)));
+                var physicalStock=MudwaterNativeBaitTestSupport.OpenCabin(SEntMan,actor,grid);
+                MudwaterNativeBaitTestSupport.Load(SEntMan,actor,rod,physicalStock[0]);
+                Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().TryCaptureUsable(rod,out reservedBait),Is.True);
                 transform.SetCoordinates(actor, origin);
                 Assert.That(zones.TryGetZone(actor, out _), Is.False);
                 run.ActiveConnections.Remove(actor);
@@ -239,6 +251,7 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
             await Pair.RunTicksSync(16);
             await Server.WaitAssertion(() =>
             {
+                Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().MatchesUsable(reservedBait),Is.True,"Denied earlier casts must not consume or replace the original.");
                 Cast(rod, target);
                 lure = SComp<FishingRodComponent>(rod).FishingLure!.Value;
                 Assert.That(SEntMan.HasComponent<ThrownItemComponent>(lure), Is.True);
@@ -263,6 +276,7 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
             Assert.That(nibble, Is.True, "The original pilot water must produce an actual bite.");
             await Server.WaitAssertion(() =>
             {
+                MudwaterNativeBaitTestSupport.Debited(SEntMan,reservedBait);
                 Assert.That(SEntMan.HasComponent<ThrownItemComponent>(lure), Is.False);
                 Assert.That(zones.TryGetZone(lure, out var water), Is.True);
                 Assert.That(SComp<MetaDataComponent>(water.Owner).EntityPrototype?.ID, Is.EqualTo(expectedWater));
@@ -661,8 +675,8 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
                     Assert.That(crate.IsValid(), Is.False);
                     crate = uid;
                     Assert.That(storage.Open, Is.False);
-                    // The authored Missouri cottage has a real empty supply crate. No measured bait is issued.
-                    Assert.That(storage.Contents.ContainedEntities, Is.Empty);
+                    // Exactly the native coldboot-issued physical portions, never an authored fake pile.
+                    _=MudwaterNativeBaitTestSupport.OriginalCrate(SEntMan,crate,server,map,grid);
                 }
                 Assert.That(crate.IsValid(), Is.True);
                 var rackPositions = new List<Vector2>();
@@ -739,19 +753,21 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
             await Key(EngineKeyFunctions.Walk, BoundKeyState.Down);
             try
             {
-                // Reach actual empty supply crate from the aisle; E opens and closes it.
+                // Reach actual finite supply crate from the aisle; E opens and closes it.
                 await WalkAxis(5.5f, true);
                 await PressTarget(ContentKeyFunctions.ActivateItemInWorld, crate);
                 await Server.WaitAssertion(() =>
                 {
                     Assert.That(SComp<EntityStorageComponent>(crate).Open, Is.True);
                     Assert.That(SComp<EntityStorageComponent>(crate).Contents.ContainedEntities, Is.Empty);
+                    var originalStock=SComp<MudwaterBaitIssuerComponent>(crate).Originals;
+                    Assert.That(originalStock.All(x=>!SEntMan.Deleted(x)&&SComp<TransformComponent>(x).MapUid==map&&SComp<TransformComponent>(x).GridUid==grid),Is.True);
                 });
                 await PressTarget(ContentKeyFunctions.ActivateItemInWorld, crate);
                 await Server.WaitAssertion(() =>
                 {
                     Assert.That(SComp<EntityStorageComponent>(crate).Open, Is.False);
-                    Assert.That(SComp<EntityStorageComponent>(crate).Contents.ContainedEntities, Is.Empty);
+                    Assert.That(SComp<EntityStorageComponent>(crate).Contents.ContainedEntities,Is.EquivalentTo(SComp<MudwaterBaitIssuerComponent>(crate).Originals));
                     var aisle = SComp<TransformComponent>(avatar).Coordinates;
                     Assert.That(inventory.TryGetSlotEntity(avatar, "back", out var back), Is.True);
                     backpack = back!.Value;

@@ -16,4 +16,5 @@ public sealed partial class MudwaterLoanerRuntimeComponent : Component
     internal EntityUid Server;
     internal EntityUid Map;
     internal EntityUid Grid;
+    internal MudwaterBaitSlotComponent? BaitSlotIdentity;
 }

@@ -14,6 +14,7 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Inventory;
 using Content.Shared.Mind;
+using Content.Shared.Verbs;
 using Content.Shared.Storage;
 using Content.Shared.Storage.Components;
 using Content.Shared.Storage.EntitySystems;
@@ -55,7 +56,8 @@ public sealed class MudwaterLoanerCustodyTest : GameTest
         EntityUid held = default, packed = default, backpack = default;
         EntityUid stationOriginal = default, unissuedLookalike = default, stationCrate = default, controlBox = default;
         Entity<MindComponent>? created = null;
-        EntityUid[] mapLoaners = [];
+        EntityUid[] mapLoaners = [], originalStock=[];
+        EntityUid packedPortion=default,mountedPortion=default,stationBait=default;
 
         try
         {
@@ -128,6 +130,27 @@ public sealed class MudwaterLoanerCustodyTest : GameTest
                 Assert.That(SComp<TransformComponent>(packed).ParentUid, Is.EqualTo(backpack));
                 Assert.That(hands.TryPickupAnyHand(avatar, held, animate: false), Is.True);
                 Assert.That(hands.IsHolding(avatar, held), Is.True);
+                transform.SetCoordinates(avatar,new EntityCoordinates(grid,new Vector2(5.5f,24.5f)));
+                originalStock=MudwaterNativeBaitTestSupport.OpenCabin(SEntMan,avatar,grid);
+                packedPortion=MudwaterNativeBaitTestSupport.Pack(SEntMan,avatar,originalStock,1)[0];mountedPortion=originalStock[1];
+                var baitSlots=SEntMan.System<MudwaterLoanerBaitSystem>();var verbs=SEntMan.System<SharedVerbSystem>();
+                Assert.That(baitSlots.TryReadSlotState(held,out var empty),Is.True);Assert.That(empty.Bait,Is.Null);
+                stationBait=SSpawnAtPosition("ArcaneFishingBaitBread",station);
+                Assert.That(SEntMan.HasComponent<MudwaterIssuedBaitRuntimeComponent>(stationBait),Is.False);Assert.That(containers.CanInsert(stationBait,empty.BaitSlot),Is.False);
+                // Actual same-prototype ordinary bread on the domain is not an issuer original.
+                transform.SetCoordinates(stationBait,SComp<TransformComponent>(avatar).Coordinates);
+                Assert.That(hands.TryPickupAnyHand(avatar,stationBait,animate:false),Is.True);
+                Assert.That(verbs.GetLocalVerbs(held,avatar,typeof(InteractionVerb)).Any(v=>v.Text==Loc.GetString("fishing-loaner-bait-load")&&!v.Disabled),Is.False);
+                Assert.That(containers.CanInsert(stationBait,empty.BaitSlot),Is.False);Assert.That(hands.TryDrop(avatar,stationBait),Is.True);transform.SetCoordinates(stationBait,station);
+                Assert.That(hands.TryPickupAnyHand(avatar,mountedPortion,animate:false),Is.True);
+                var stale=verbs.GetLocalVerbs(held,avatar,typeof(InteractionVerb)).Single(v=>v.Text==Loc.GetString("fishing-loaner-bait-load")&&!v.Disabled&&v.IconEntity==SEntMan.GetNetEntity(mountedPortion));
+                verbs.ExecuteVerb(stale,avatar,held);Assert.That(baitSlots.TryCaptureUsable(held,out var first)&&first.Bait==mountedPortion,Is.True);
+                Assert.That(first.BaitGeneration,Is.EqualTo(empty.BaitGeneration+1));Assert.That(containers.CanRemove(mountedPortion,first.BaitSlot),Is.False);
+                var unload=verbs.GetLocalVerbs(held,avatar,typeof(InteractionVerb)).Single(v=>v.Text==Loc.GetString("fishing-loaner-bait-unload")&&!v.Disabled);
+                verbs.ExecuteVerb(unload,avatar,held);Assert.That(baitSlots.TryReadSlotState(held,out var returned)&&returned.Bait==null&&returned.BaitGeneration==first.BaitGeneration+1,Is.True);
+                Assert.That(hands.IsHolding(avatar,mountedPortion),Is.True);verbs.ExecuteVerb(stale,avatar,held);Assert.That(baitSlots.TryReadSlotState(held,out var unchanged)&&unchanged==returned,Is.True);
+                MudwaterNativeBaitTestSupport.Load(SEntMan,avatar,held,mountedPortion);Assert.That(baitSlots.TryCaptureUsable(held,out var loaded)&&loaded.Bait==mountedPortion,Is.True);
+                Assert.That(loaded.BaitGeneration,Is.EqualTo(returned.BaitGeneration+1));Assert.That(contents.ContainedEntities,Does.Contain(packedPortion));
 
                 // Ordinary station original and an unissued same-prototype lookalike
                 // are controls, not admitted rods; neither receives runtime custody.
@@ -163,7 +186,10 @@ public sealed class MudwaterLoanerCustodyTest : GameTest
                     Assert.That(SComp<TransformComponent>(stationCrate).MapUid, Is.EqualTo(stationMap));
                     Assert.That(containers.Insert(held, destination), Is.False);
                     Assert.That(containers.Insert(packed, destination), Is.False);
+                    Assert.That(containers.Insert(mountedPortion,destination),Is.False);
+                    Assert.That(containers.Insert(packedPortion,destination),Is.False);
                     Assert.That(destination.ContainedEntities, Is.Empty);
+                    foreach(var portion in new[]{mountedPortion,packedPortion}){SEntMan.System<MetaDataSystem>().RemoveFlag(portion,MetaDataFlags.ExtraTransformEvents);Assert.That((SComp<MetaDataComponent>(portion).Flags&MetaDataFlags.ExtraTransformEvents)!=0,Is.True);}
                     Assert.That(hands.IsHolding(avatar, held), Is.True);
                     Assert.That(SComp<TransformComponent>(packed).ParentUid, Is.EqualTo(backpack));
                     Assert.That(mapLoaners.All(uid => !SEntMan.IsQueuedForDeletion(uid)), Is.True);
@@ -175,6 +201,8 @@ public sealed class MudwaterLoanerCustodyTest : GameTest
                     Assert.That(SComp<TransformComponent>(backpack).MapUid, Is.EqualTo(stationMap));
                     Assert.That(SComp<TransformComponent>(packed).ParentUid, Is.EqualTo(backpack));
                     Assert.That(SEntMan.IsQueuedForDeletion(packed), Is.True);
+                    Assert.That(SEntMan.IsQueuedForDeletion(packedPortion),Is.True);
+                    Assert.That(SEntMan.IsQueuedForDeletion(mountedPortion),Is.False);
                     Assert.That(SEntMan.IsQueuedForDeletion(backpack), Is.False);
                     Assert.That(SEntMan.IsQueuedForDeletion(held), Is.False);
 
@@ -182,6 +210,8 @@ public sealed class MudwaterLoanerCustodyTest : GameTest
                     Assert.That(containers.TryGetContainingContainer(held, out var hand), Is.True);
                     Assert.That(containers.Remove(held, hand!, destination: station), Is.True);
                     Assert.That(SEntMan.IsQueuedForDeletion(held), Is.True);
+                    Assert.That(SEntMan.IsQueuedForDeletion(mountedPortion),Is.True);
+                    Assert.That(SEntMan.IsQueuedForDeletion(stationBait),Is.False);
 
                     // Same native cross-map nested transport of an unrelated ordinary station
                     // original as an explicit control; not public personal-gear admission.
@@ -201,6 +231,8 @@ public sealed class MudwaterLoanerCustodyTest : GameTest
                 {
                     Assert.That(mapLoaners.All(uid => SEntMan.Deleted(uid)), Is.True);
                     Assert.That(SEntMan.Deleted(backpack), Is.False);
+                    Assert.That(SEntMan.Deleted(packedPortion)&&SEntMan.Deleted(mountedPortion),Is.True);
+                    Assert.That(SEntMan.Deleted(stationBait),Is.False);
                     Assert.That(SEntMan.Deleted(stationOriginal), Is.False);
                     Assert.That(SEntMan.Deleted(unissuedLookalike), Is.False);
                     Assert.That(SEntMan.Deleted(controlBox), Is.False);
@@ -229,6 +261,9 @@ public sealed class MudwaterLoanerCustodyTest : GameTest
                 Assert.That(SComp<TransformComponent>(body).MapUid, Is.EqualTo(stationMap));
                 Assert.That(SEntMan.Deleted(map), Is.True);
                 Assert.That(mapLoaners.All(uid => SEntMan.Deleted(uid)), Is.True);
+                Assert.That(originalStock.All(SEntMan.Deleted),Is.True);
+                Assert.That(SEntMan.Deleted(stationBait),Is.False);
+                Assert.That(SComp<TransformComponent>(stationBait).MapUid,Is.EqualTo(stationMap));
                 Assert.That(SEntMan.Deleted(stationOriginal), Is.False);
                 Assert.That(SEntMan.Deleted(unissuedLookalike), Is.False);
                 Assert.That(SComp<TransformComponent>(stationOriginal).MapUid, Is.EqualTo(stationMap));

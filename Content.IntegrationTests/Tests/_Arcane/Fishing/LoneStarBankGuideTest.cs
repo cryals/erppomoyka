@@ -183,7 +183,7 @@ public sealed class LoneStarBankGuideTest : GameTest
                     Assert.That(bitrunText, Does.Contain(bitrunRu
                         ? "текстовая оценка активности" : "written activity level"));
                     Assert.That(bitrunText, Does.Contain(bitrunRu
-                        ? "текущие назначения клавиш" : "current bindings"));
+                        ? "Текущие назначения находятся в «Настройки → Управление»." : "Your current controls are in Settings → Controls."));
                     Assert.That(bitrunText, Does.Contain(bitrunRu
                         ? "Открытие прогноза не запускает домен" : "Opening a forecast never deploys the domain"));
                     Assert.That(bitrunText, Does.Contain(bitrunRu
@@ -244,7 +244,10 @@ public sealed class LoneStarBankGuideTest : GameTest
                         var mudwaterText = string.Concat(mudwaterPage.OfType<RichTextLabel>().SelectMany(label => label.Nodes)
                             .Where(node => node.IsPlainText).Select(node => node.Value.StringValue));
                         Assert.That(mudwaterText, Does.Contain(ru ? "две базовые прокатные удочки" : "Two basic loaner rods"));
-                        Assert.That(mudwaterText, Does.Contain(ru ? "отдельная наживка для них не нужна" : "no separate bait is required"));
+                        Assert.That(mudwaterText, Does.Contain(ru ? "12 готовых порций хлебной наживки и 12 порций из теста" : "12 prepared bread portions and 12 prepared dough portions"));
+                        Assert.That(mudwaterText, Does.Contain(ru ? "при первой настоящей поклёвке она расходуется" : "at the first actual bite the portion is spent"));
+                        Assert.That(mudwaterText, Does.Contain(ru ? "Для нового заброса нужна насаженная порция" : "Every new cast requires a loaded portion"));
+                        Assert.That(mudwaterText, Does.Not.Contain(ru ? "отдельная наживка для них не нужна" : "no separate bait is required"));
                         Assert.That(mudwaterText, Does.Contain(ru ? "Работают смена дня и ночи, штиль, ветер и дождь" : "The regional day and night, calm, wind and rain are active"));
                         Assert.That(mudwaterText, Does.Contain(ru ? "Состав улова не меняется" : "without changing which species can be caught"));
                         Assert.That(mudwaterText, Does.Not.Contain(ru ? "шесть порций хлебной наживки" : "six bread bait portions"));

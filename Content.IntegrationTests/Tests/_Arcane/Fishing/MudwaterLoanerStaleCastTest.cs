@@ -43,6 +43,8 @@ public sealed class MudwaterLoanerStaleCastTest : GameTest
         EntityUid oldRod = default, secondRod = default, oldLure = default, candidateLure = default;
         Entity<MindComponent>? created = null;
         EntityCoordinates target = default;
+        MudwaterBaitSlotState oldBait=default, secondBait=default;
+        uint oldNonce=0, newNonce=0;
 
         try
         {
@@ -88,7 +90,16 @@ public sealed class MudwaterLoanerStaleCastTest : GameTest
                 Assert.That(interaction.InRangeUnobstructed(actor, oldRod), Is.True);
                 Assert.That(interaction.InRangeUnobstructed(actor, secondRod), Is.True);
                 Assert.That(hands.TryPickupAnyHand(actor, oldRod, animate: false), Is.True);
-                Assert.That(hands.TryPickupAnyHand(actor, secondRod, animate: false), Is.True);
+                transform.SetCoordinates(actor,new EntityCoordinates(grid,new Vector2(5.5f,24.5f)));
+                var physicalStock=MudwaterNativeBaitTestSupport.OpenCabin(SEntMan,actor,grid);
+                MudwaterNativeBaitTestSupport.Load(SEntMan,actor,oldRod,physicalStock[0]);
+                Assert.That(hands.TryDrop(actor,oldRod),Is.True);
+                Assert.That(interaction.InRangeUnobstructed(actor,secondRod),Is.True);
+                Assert.That(hands.TryPickupAnyHand(actor,secondRod,animate:false),Is.True);
+                MudwaterNativeBaitTestSupport.Load(SEntMan,actor,secondRod,physicalStock[1]);
+                Assert.That(hands.TryPickupAnyHand(actor,oldRod,animate:false),Is.True);
+                Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().TryCaptureUsable(oldRod,out oldBait),Is.True);
+                Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().TryCaptureUsable(secondRod,out secondBait),Is.True);
                 Activate(oldRod);
                 transform.SetCoordinates(actor, new EntityCoordinates(grid, new Vector2(11.5f, 21.5f)));
                 target = new EntityCoordinates(grid, new Vector2(15.5f, 21.5f));
@@ -101,43 +112,41 @@ public sealed class MudwaterLoanerStaleCastTest : GameTest
                 Cast(oldRod);
                 var oldFishing = SComp<FishingRodComponent>(oldRod);
                 oldLure = oldFishing.FishingLure!.Value;
-                Assert.That(cycle.GetState(actor)?.Phase, Is.EqualTo(FloatPhase.Cast));
+                Assert.That(cycle.GetState(actor)?.Phase, Is.EqualTo(FloatPhase.Cast));oldNonce=cycle.GetState(actor)!.Value.Nonce;
                 Assert.That(hands.IsHolding(actor, oldRod, out var oldHand), Is.True);
-                Activate(secondRod);
-                Assert.That(cycle.GetState(actor)?.Phase, Is.EqualTo(FloatPhase.Cast));
-                Assert.That(oldFishing.FishingLure, Is.EqualTo(oldLure));
                 Assert.That(oldFishing.ThrowLureActionEntity, Is.Not.Null);
                 SEntMan.DeleteEntity(oldFishing.ThrowLureActionEntity!.Value);
-
-                // Reuse the already native-proven ActionAddedEvent probe from the
-                // fitted regression. Its FittedRod field names the arbitrary candidate;
-                // it does not check prototype or add custody/gear/bait.
+                // Same actual ActionAdded callback armed BEFORE the new reserved-hand lifecycle aborts.
                 var probe = SEntMan.EnsureComponent<FittedPreviousAbortProbeComponent>(oldRod);
-                probe.Actor = actor;
-                probe.FittedRod = secondRod;
-                probe.OldHand = oldHand;
-                probe.Armed = true;
-                Cast(secondRod);
-                Assert.That(probe.Fired, Is.EqualTo(1));
-                Assert.That(probe.ChangedHand, Is.True);
-                Assert.That(probe.CandidateLure, Is.Not.Null);
-                candidateLure = probe.CandidateLure!.Value;
-                Assert.That(hands.TryGetActiveItem(actor, out active) && active == oldRod, Is.True);
-                Assert.That(cycle.GetState(actor), Is.Null, "The old callback cannot leave a new session installed.");
-                Assert.That(SComp<FishingRodComponent>(secondRod).FishingLure, Is.Null,
-                    "The candidate lure must be detached immediately before update.");
-                Assert.That(SComp<QuantumServerComponent>(server).ObjectivePoints, Is.Zero);
+                probe.Actor=actor;probe.FittedRod=secondRod;probe.OldHand=oldHand;probe.Armed=true;
+                Activate(secondRod);
+                Assert.That(probe.Fired,Is.EqualTo(1));
+                Assert.That(probe.CandidateLure,Is.Null,"Old action restoration occurs before a second lure can exist.");
+                Assert.That(probe.ChangedHand,Is.False,"Native deselection is raised before ActiveHandId changes; callback selecting the already active hand cannot change it.");
+                Assert.That(hands.TryGetActiveItem(actor,out active)&&active==secondRod,Is.True);
+                Assert.That(cycle.GetState(actor),Is.Null,"Reserved old cast must retire on the same native hand switch.");
+                Assert.That(oldFishing.FishingLure,Is.Null);
+                Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().MatchesUsable(oldBait),Is.True);
+                Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().MatchesUsable(secondBait),Is.True);
+                Cast(secondRod);candidateLure=SComp<FishingRodComponent>(secondRod).FishingLure!.Value;
+                Assert.That(candidateLure,Is.Not.EqualTo(oldLure));Assert.That(cycle.GetState(actor)?.Phase,Is.EqualTo(FloatPhase.Cast));newNonce=cycle.GetState(actor)!.Value.Nonce;
+                Assert.That(newNonce,Is.Not.EqualTo(oldNonce));Assert.That(probe.Fired,Is.EqualTo(1));Assert.That(SComp<QuantumServerComponent>(server).ObjectivePoints,Is.Zero);
             });
             await Pair.RunTicksSync(12);
             await Server.WaitAssertion(() =>
             {
-                Assert.That(cycle.GetState(actor), Is.Null);
-                Assert.That(SComp<FishingRodComponent>(oldRod).FishingLure, Is.Null);
-                Assert.That(SComp<FishingRodComponent>(secondRod).FishingLure, Is.Null);
-                Assert.That(SEntMan.Deleted(oldLure), Is.True);
-                Assert.That(SEntMan.Deleted(candidateLure), Is.True);
-                Assert.That(SComp<QuantumServerComponent>(server).ObjectivePoints, Is.Zero);
+                Assert.That(SEntMan.Deleted(oldLure),Is.True);Assert.That(SComp<FishingRodComponent>(oldRod).FishingLure,Is.Null);
+                Assert.That(cycle.GetState(actor)?.Nonce,Is.EqualTo(newNonce));Assert.That(SComp<FishingRodComponent>(secondRod).FishingLure,Is.EqualTo(candidateLure));
+                Assert.That(SEntMan.Deleted(candidateLure),Is.False,"Old native callback cannot retire the new lure/session.");
+                Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().MatchesUsable(oldBait),Is.True);Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().MatchesUsable(secondBait),Is.True);
+                // Actual pull/recall event before Nibble leaves both exact original portions.
+                SEntMan.EventBus.RaiseLocalEvent(secondRod,new PullFishingLureActionEvent {Performer=actor});
+                Assert.That(cycle.GetState(actor),Is.Null);Assert.That(SComp<FishingRodComponent>(secondRod).FishingLure,Is.Null);
+                Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().MatchesUsable(oldBait),Is.True);Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().MatchesUsable(secondBait),Is.True);
+                Assert.That(SComp<QuantumServerComponent>(server).ObjectivePoints,Is.Zero);
             });
+            await Pair.RunTicksSync(3);
+            await Server.WaitAssertion(()=>{Assert.That(SEntMan.Deleted(candidateLure),Is.True);Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().MatchesUsable(oldBait),Is.True);Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().MatchesUsable(secondBait),Is.True);});
         }
         finally
         {

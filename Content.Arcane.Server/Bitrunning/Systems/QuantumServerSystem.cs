@@ -84,6 +84,7 @@ public sealed partial class QuantumServerSystem : EntitySystem
     [Dependency] private FishingLoanerBaitIssueSystem _loanerBaitIssue = default!;
     [Dependency] private LoneStarFittedGearCustodySystem _loanerGearCustody = default!;
     [Dependency] private MudwaterLoanerCustodySystem _mudwaterLoanerCustody = default!;
+    [Dependency] private MudwaterLoanerBaitSystem _mudwaterBait = default!;
     [Dependency] private FishingResearchLifecycleSystem _fishingReceipts = default!;
     [Dependency] private MapSystem _map = default!;
     [Dependency] private MapLoaderSystem _mapLoader = default!;
@@ -255,7 +256,8 @@ public sealed partial class QuantumServerSystem : EntitySystem
         // The separate, explicitly registered Mudwater route may issue exactly its two original rods.
         if (domainId == MudwaterLoanerRuntimeComponent.Domain &&
             (domain.MapPath.CanonPath != MudwaterLoanerRuntimeComponent.MapPath ||
-             !TryIssueMudwaterLoaners(serverUid, mapEntity, grid.Value.Owner)))
+             !TryIssueMudwaterLoaners(serverUid, mapEntity, grid.Value.Owner) ||
+             !_mudwaterBait.TryIssueForRun(serverUid, mapEntity, grid.Value.Owner)))
         {
             _map.DeleteMap(mapId);
             return false;
@@ -379,7 +381,8 @@ public sealed partial class QuantumServerSystem : EntitySystem
 
         foreach (var uid in originals)
         {
-            if (!_mudwaterLoanerCustody.TryBindOriginal(server, map, grid, uid))
+            if (!_mudwaterLoanerCustody.TryBindOriginal(server, map, grid, uid) ||
+                !_mudwaterBait.TryBindOriginalSlot(server, map, grid, uid))
                 return false;
         }
 

@@ -77,10 +77,15 @@ public sealed partial class FloatCycleSystem : EntitySystem
 
     private void OnCastAttempt(Entity<FishingRodComponent> rod, ref ExternalFishingCastAttemptEvent args)
     {
-        args.Allowed = rod.Comp.FishingLure is null &&
-                       (!_sessions.TryGetValue(args.Actor, out var current) || !current.BaitDebitInProgress) &&
-                       TryPlanCast(rod, args.Actor, args.Target, out var plan) &&
-                       TryReserveBait(rod.Owner, plan, out _);
+        args.Allowed = false;
+        if (rod.Comp.FishingLure is not null ||
+            _sessions.TryGetValue(args.Actor, out var current) && current.BaitDebitInProgress ||
+            !TryPlanCast(rod, args.Actor, args.Target, out var plan))
+            return;
+
+        args.Allowed = TryReserveBait(rod.Owner, plan, out _);
+        if (!args.Allowed && MetaData(rod.Owner).EntityPrototype?.ID == MudwaterLoanerRuntimeComponent.Prototype)
+            _mudwaterBait.PopupMissing(args.Actor, rod.Owner);
     }
 
     private void OnCast(Entity<FishingRodComponent> rod, ref ExternalFishingCastEvent args)
@@ -258,32 +263,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
     }
 
     private bool CanUseMudwaterLoaner(EntityUid actor, EntityUid rod)
-    {
-        if (TerminatingOrDeleted(actor) || TerminatingOrDeleted(rod) ||
-            EntityManager.IsQueuedForDeletion(actor) || EntityManager.IsQueuedForDeletion(rod) ||
-            !TryComp<ActorComponent>(actor, out var owner) || owner.PlayerSession.AttachedEntity != actor ||
-            owner.PlayerSession.Status is not (SessionStatus.Connected or SessionStatus.InGame) ||
-            MetaData(rod).EntityPrototype?.ID != MudwaterLoanerRuntimeComponent.Prototype ||
-            HasComp<FishingRigComponent>(rod) ||
-            !TryComp<MudwaterLoanerRuntimeComponent>(rod, out var issued) ||
-            (MetaData(rod).Flags & MetaDataFlags.ExtraTransformEvents) == 0 ||
-            !TryComp<AvatarConnectionComponent>(actor, out var connection) ||
-            connection.Disconnecting || connection.Server != issued.Server ||
-            TerminatingOrDeleted(issued.Server) || TerminatingOrDeleted(issued.Map) || TerminatingOrDeleted(issued.Grid) ||
-            EntityManager.IsQueuedForDeletion(issued.Server) || EntityManager.IsQueuedForDeletion(issued.Map) ||
-            EntityManager.IsQueuedForDeletion(issued.Grid) ||
-            !TryComp<QuantumServerComponent>(issued.Server, out var run) ||
-            run.State != BitrunningServerState.Running ||
-            run.CurrentDomain != MudwaterLoanerRuntimeComponent.Domain ||
-            run.DomainMapUid != issued.Map || run.DomainGridUid != issued.Grid ||
-            !run.ActiveConnections.Contains(actor))
-            return false;
-
-        var actorTransform = Transform(actor);
-        var rodTransform = Transform(rod);
-        return actorTransform.MapUid == issued.Map && actorTransform.GridUid == issued.Grid &&
-               rodTransform.MapUid == issued.Map && rodTransform.GridUid == issued.Grid;
-    }
+        => _mudwaterBait.CanUse(actor, rod);
 
     private EntityUid? GetMind(EntityUid actor)
     {
@@ -558,7 +538,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
                 if (!TryComp<MapGridComponent>(session.Plan.Grid, out var grid) ||
                     !TryGetProfile((session.Plan.Grid, grid), xform.Coordinates, out var water) ||
                     !MatchesSettledMixedWater(session, water) ||
-                    (session.Bait is { } reservation && !_baitSlots.MatchesUsable(reservation)) ||
+                    (session.Bait is { } reservation && !MatchesBait(reservation)) ||
                     !_fishing.TrySelectMixedCatch(water.Comp, out var outcome))
                 {
                     Abort(session);
@@ -990,14 +970,14 @@ public sealed partial class FloatCycleSystem : EntitySystem
         float BreakDistance, float Skill, FishingFloatRigSnapshot? Gear);
 
     private sealed class Session(EntityUid actor, EntityUid rod, EntityUid lure, CastPlan plan, uint nonce, TimeSpan deadline,
-        FishingBaitSlotState? bait)
+        PhysicalBaitReservation? bait)
     {
         public readonly EntityUid Actor = actor;
         public readonly EntityUid Rod = rod;
         public readonly EntityUid Lure = lure;
         public readonly CastPlan Plan = plan;
         public readonly uint Nonce = nonce;
-        public readonly FishingBaitSlotState? Bait = bait;
+        public readonly PhysicalBaitReservation? Bait = bait;
         public bool BaitDebitStarted;
         public bool BaitDebitInProgress;
         public FloatOutcome? DeferredBaitAbort;

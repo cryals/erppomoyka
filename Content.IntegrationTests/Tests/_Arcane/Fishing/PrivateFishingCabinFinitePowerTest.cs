@@ -38,7 +38,7 @@ public sealed class PrivateFishingCabinFinitePowerTest : GameTest
     };
 
     [TestCase("lone-star-lake","E14E9A0177087A5CE77A8DBBA58D2691B7F151CCA4A357181BA841F4C634BEE9",12,21,7,18,50,266,1,10,15)]
-    [TestCase("mudwater-river","011439A3FCC89CEC082759E097D2A564BE54A89A4460E15B63724F6D8B33A142",8,25,2,24,70,304,9,11,15)]
+    [TestCase("mudwater-river","02187572C370874D1A18A600624D3600F6F753C3B2A2667148C311359D457B93",8,25,2,24,70,304,9,11,15)]
     public async Task OriginalCabinLampsUseRealFiniteStockBatteryAndRecoverFromNativeCableReflood(
         string name,string hash,int serviceX,int serviceY,int subX,int subY,int roofCount,int waterCount,int decorativeLights,int mvCount,int lvCount)
     {

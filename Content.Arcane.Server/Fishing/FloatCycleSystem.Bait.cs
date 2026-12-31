@@ -7,6 +7,9 @@ namespace Content.Arcane.Server.Fishing;
 public sealed partial class FloatCycleSystem
 {
     [Dependency] private FishingBaitSlotSystem _baitSlots = default!;
+    [Dependency] private MudwaterLoanerBaitSystem _mudwaterBait = default!;
+
+    private readonly record struct PhysicalBaitReservation(FishingBaitSlotState? Fitted, MudwaterBaitSlotState? Basic);
 
     private void OnReservedRodDeselected(Entity<FishingRodComponent> rod, ref HandDeselectedEvent args)
         => AbortForReservedRodHandBreak(rod.Owner, args.User);
@@ -25,9 +28,19 @@ public sealed partial class FloatCycleSystem
             Abort(session);
     }
 
-    private bool TryReserveBait(EntityUid rig, CastPlan plan, out FishingBaitSlotState? bait)
+    private bool TryReserveBait(EntityUid rig, CastPlan plan, out PhysicalBaitReservation? bait)
     {
         bait = null;
+        // Only the two exact original Mudwater basic loaners take this integral-hook path.
+        // Missing or empty native slot can never turn back into the implicit legacy route.
+        if (MetaData(rig).EntityPrototype?.ID == MudwaterLoanerRuntimeComponent.Prototype)
+        {
+            if (plan.Gear != null || !_mudwaterBait.TryCaptureUsable(rig, out var basic))
+                return false;
+            bait = new PhysicalBaitReservation(null, basic);
+            return true;
+        }
+
         if (!HasComp<FishingBaitSlotComponent>(rig))
             return !TerminatingOrDeleted(rig) && !EntityManager.IsQueuedForDeletion(rig) &&
                    MetaData(rig).EntityPrototype?.ID != LoneStarLoanerRuntimeComponent.FittedPrototype;
@@ -38,9 +51,13 @@ public sealed partial class FloatCycleSystem
             return false;
         }
 
-        bait = current;
+        bait = new PhysicalBaitReservation(current, null);
         return true;
     }
+
+    private bool MatchesBait(in PhysicalBaitReservation reservation)
+        => reservation.Basic is { } basic ? reservation.Fitted == null && _mudwaterBait.MatchesUsable(basic) :
+            reservation.Fitted is { } fitted && _baitSlots.MatchesUsable(fitted);
 
     private bool IsCurrent(Session session)
         => _sessions.TryGetValue(session.Actor, out var current) &&
@@ -55,13 +72,18 @@ public sealed partial class FloatCycleSystem
     private bool TryDebitBait(Session session, ref float distance)
     {
         if (session.Bait is not { } reservation)
-            return true;
+            return !MudwaterLoanerRuntimeComponent.IsPublicWater(session.Plan.Profile);
+
+        if (reservation.Basic is { } basic)
+            return reservation.Fitted == null && TryDebitMudwaterBait(session, basic, ref distance);
+        if (reservation.Fitted is not { } fitted)
+            return false;
 
         // UpdateSession has just passed the normal live-session checks. No cancellable or mutating
         // container call is allowed between this last exact slot check and synchronous deletion.
         if (session.BaitDebitStarted || !IsCurrent(session) || HasQueuedEndpoint(session) ||
-            reservation.Bait is not { } portion || reservation.Terminal is not { } hook ||
-            !_baitSlots.MatchesUsable(reservation))
+            fitted.Bait is not { } portion || fitted.Terminal is not { } hook ||
+            !_baitSlots.MatchesUsable(fitted))
         {
             return false;
         }
@@ -80,15 +102,44 @@ public sealed partial class FloatCycleSystem
             }
 
             // StillValid can invoke interaction callbacks. Verify identities and revisions after it too.
-            var expected = reservation with
+            var expected = fitted with
             {
                 Bait = null,
-                BaitGeneration = unchecked(reservation.BaitGeneration + 1),
+                BaitGeneration = unchecked(fitted.BaitGeneration + 1),
             };
             return IsCurrent(session) && session.DeferredBaitAbort == null &&
                    session.Phase == FloatPhase.Settled && !HasQueuedEndpoint(session) &&
                    !TerminatingOrDeleted(hook) && !EntityManager.IsQueuedForDeletion(hook) &&
                    _baitSlots.TryReadSlotState(session.Rod, out var after) && after == expected;
+        }
+        finally
+        {
+            session.BaitDebitInProgress = false;
+        }
+    }
+
+    private bool TryDebitMudwaterBait(Session session, in MudwaterBaitSlotState reservation, ref float distance)
+    {
+        if (session.BaitDebitStarted || !IsCurrent(session) || HasQueuedEndpoint(session) ||
+            reservation.Rig != session.Rod || reservation.Bait is not { } portion ||
+            reservation.BaitGeneration == ulong.MaxValue || !_mudwaterBait.MatchesUsable(reservation))
+            return false;
+
+        session.BaitDebitStarted = true;
+        session.BaitDebitInProgress = true;
+        try
+        {
+            // Exactly one native issued original is deleted at a real valid Nibble.
+            // The integral rod/slot identity remains authoritative while that slot is empty.
+            Del(portion);
+            if (!Deleted(portion) || !IsCurrent(session) || session.DeferredBaitAbort != null ||
+                !StillValid(session, out distance))
+                return false;
+
+            var expected = reservation with { Bait = null, BaitIdentity = null,
+                BaitGeneration = reservation.BaitGeneration + 1, BaitRevision = 0 };
+            return IsCurrent(session) && session.DeferredBaitAbort == null && session.Phase == FloatPhase.Settled &&
+                   !HasQueuedEndpoint(session) && _mudwaterBait.TryReadSlotState(session.Rod, out var after) && after == expected;
         }
         finally
         {

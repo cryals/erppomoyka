@@ -53,6 +53,7 @@ using Content.Shared.Power.Components;
 using Content.Shared.Storage;
 using Content.Shared.Storage.Components;
 using Content.Shared.Throwing;
+using Content.Shared.Verbs;
 using Content.Shared.Station;
 using Content.Shared.Station.Components;
 using Robust.Client.Input;
@@ -80,8 +81,9 @@ using Robust.UnitTesting.Pool;
 namespace Content.IntegrationTests.Tests._Arcane.Fishing;
 
 /// <summary>Two separate mature paid-MO negative routes. Each fresh case repeats the
-/// genuine controlled Texas funding, native cooldown, paid MO five credited physical catches
-/// and original cache/Byteforge delivery. Only the final exit differs: actual native generic
+/// genuine controlled Texas funding, native cooldown, paid MO finite original cabin bait
+/// mounting/debit, five credited physical catches and original cache/Byteforge delivery.
+/// Only the final exit differs: actual native generic
 /// disconnect action, or actual second connected station operator's normal console Stop.
 /// Neither is a mapped exit or earns a station receipt. No seed, replay, production test hook,
 /// direct forced disconnect/Stop, artifact, license/export, or ordinary-shift pacing claim.</summary>
@@ -91,7 +93,7 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
     private const string Domain = "LoneStarLake";
     private const string Profile = "ArcaneLoneStarCoveFishingWater";
     private const string ResourceSha = "E14E9A0177087A5CE77A8DBBA58D2691B7F151CCA4A357181BA841F4C634BEE9";
-    private const string MudwaterResourceSha = "011439A3FCC89CEC082759E097D2A564BE54A89A4460E15B63724F6D8B33A142";
+    private const string MudwaterResourceSha = "02187572C370874D1A18A600624D3600F6F753C3B2A2667148C311359D457B93";
     public override PoolSettings PoolSettings => new()
     {
         Connected = true, InLobby = true, DummyTicker = false, Fresh = true, Destructive = true,
@@ -134,6 +136,7 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
         var transform = SEntMan.System<SharedTransformSystem>();
         var published = SEntMan.System<VerifiedCatchPublicationProbeSystem>();
         var moDeliveryProbe = SEntMan.System<EarnedMudwaterCacheContactProbeSystem>();
+        var moBaitSlots=SEntMan.System<MudwaterLoanerBaitSystem>();
         var departureProbe = SEntMan.System<MatureReceiptNegativeDepartureProbeSystem>();
         var clock = Stopwatch.StartNew();
         var owner = ServerSession!;
@@ -157,9 +160,20 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
         EntityUid moMap = default, moGrid = default;
         HashSet<EntityUid> moOriginals = [];
         Dictionary<EntityUid,MudwaterLoanerRuntimeComponent> moIssues = [];
+        EntityUid moBaitCrate=default;
+        MudwaterBaitIssuerComponent moBaitIssuer=null!;
+        EntityStorageComponent moBaitStorage=null!;
+        Guid moBaitIssueGeneration=Guid.Empty;
+        Dictionary<EntityUid,MudwaterIssuedBaitRuntimeComponent> moBaitOriginals=[];
+        Dictionary<EntityUid,MudwaterBaitSlotState> moOriginalSlots=[];
+        HashSet<EntityUid> moSpentBait=[];
+        long moVerbRequestId=10000;
+        int moLastLoadPriority=0;
         HashSet<Guid> moReceiptIds = [];
         HashSet<EntityUid> moFishIds = [];
         HashSet<uint> moNonces = [];
+        EntityUid moFirstReadyCastAction=default;
+        ActionCooldown moFirstReadyCastCooldown=default;
         (VerifiedFishingCatch Witness,bool QueryMatches)[] texasWitnessHistory = [];
         EntityUid texasOriginalMap=default,texasOriginalGrid=default,texasOriginalAvatar=default,texasOriginalRod=default;
         EntityUid moAvatar=default,moNorthDoor=default,moDivider=default,moUntouchedRod=default;
@@ -786,7 +800,38 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
                     Assert.That(SComp<FishingRodComponent>(uid).FishingLure,Is.Null);
                     Assert.That(SEntMan.HasComponent<FishingBaitSlotComponent>(uid),Is.False);
                     Assert.That((SComp<MetaDataComponent>(uid).Flags & MetaDataFlags.ExtraTransformEvents)!=0,Is.True);
+                    Assert.That(moBaitSlots.TryReadSlotState(uid,out var empty),Is.True);
+                    Assert.That(empty.Rig,Is.EqualTo(uid));Assert.That(empty.Origin,Is.SameAs(issued));
+                    Assert.That(empty.OptIn,Is.SameAs(SComp<MudwaterBaitSlotComponent>(uid)));
+                    Assert.That(empty.RodIdentity,Is.SameAs(SComp<FishingRodComponent>(uid)));
+                    Assert.That(empty.BaitSlot,Is.SameAs(containers.GetContainer(uid,MudwaterLoanerBaitSystem.BaitContainerId)));
+                    Assert.That(empty.Bait,Is.Null);Assert.That(empty.BaitIdentity,Is.Null);
+                    Assert.That(empty.BaitGeneration,Is.Zero);Assert.That(empty.BaitRevision,Is.Zero);
+                    Assert.That(moOriginalSlots.TryAdd(uid,empty),Is.True);
                 }
+                Assert.That(moOriginalSlots.Values.Select(x=>x.BaitSlot).Distinct().Count(),Is.EqualTo(2));
+                moBaitCrate=MoEntities("CrateWooden").Single();
+                Assert.That(SComp<TransformComponent>(moBaitCrate).Coordinates,Is.EqualTo(new EntityCoordinates(moGrid,new Vector2(5.5f,25.5f))));
+                moBaitIssuer=SComp<MudwaterBaitIssuerComponent>(moBaitCrate);
+                moBaitStorage=SComp<EntityStorageComponent>(moBaitCrate);
+                Assert.That(moBaitIssuer.Attempted&&moBaitIssuer.Bound,Is.True);
+                Assert.That(moBaitIssuer.Crate,Is.EqualTo(moBaitCrate));Assert.That(moBaitIssuer.Server,Is.EqualTo(server));
+                Assert.That(moBaitIssuer.Map,Is.EqualTo(moMap));Assert.That(moBaitIssuer.Grid,Is.EqualTo(moGrid));
+                moBaitIssueGeneration=moBaitIssuer.Generation;Assert.That(moBaitIssueGeneration,Is.Not.EqualTo(Guid.Empty));
+                Assert.That(moBaitStorage.Open,Is.False);
+                Assert.That(moBaitStorage.Contents.ContainedEntities,Is.EquivalentTo(moBaitIssuer.Originals));
+                Assert.That(moBaitIssuer.Originals,Has.Count.EqualTo(24));
+                foreach(var uid in moBaitIssuer.Originals)
+                {
+                    var original=SComp<MudwaterIssuedBaitRuntimeComponent>(uid);
+                    Assert.That(original.Revision,Is.Positive);
+                    Assert.That(containers.TryGetContainingContainer(uid,out var actual)&&ReferenceEquals(actual,moBaitStorage.Contents),Is.True);
+                    Assert.That(moBaitOriginals.TryAdd(uid,original),Is.True);
+                }
+                Assert.That(moBaitOriginals.Keys.Count(uid=>Id(uid)=="ArcaneFishingBaitBread"),Is.EqualTo(12));
+                Assert.That(moBaitOriginals.Keys.Count(uid=>Id(uid)=="ArcaneFishingBaitDough"),Is.EqualTo(12));
+                CheckMoBaitStock(requireClosed:true);
+                Mark($"actual paid native MO original cabin crate={moBaitCrate} finite 24 physical portions, 12 Bread+12 Dough, two exact empty basic dedicated slots; no refill or catch odds change");
                 CheckMoWater("ArcaneMudwaterSummerBendFishingWater",83,true);
                 CheckMoWater("ArcaneMudwaterPikeShoalFishingWater",78,true);
                 CheckMoWater("ArcaneMudwaterCatfishPoolFishingWater",143,false);
@@ -879,6 +924,11 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
             await WalkCells([(8,23),(9,23)]);
             await Door(moNorthDoor,false);
             await WalkCells([(10,23),(11,23),(12,23),(12,22),(12,21)]);
+            await ProveEmptyMoNativeCastDenied();
+            // Same exact dry bank/cabin route for initial and subsequent real
+            // reload. No pre-seeding, pile teleport, spare bait gear or auto-issue.
+            await EnsureMoBaitAtBank();
+            await ProveUnspentPreNibbleRecall();
 
             // Same paid native run and original map, original rod and physical controls;
             // extend 1/5 to five new distinct physical receipts, not an additional run or refill.
@@ -896,6 +946,7 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
             var firstMarked=false;
             for(var attempt=1;attempt<=24;attempt++)
             {
+                await EnsureMoBaitAtBank();
                 await CatchMoAttempt(attempt);
                 var complete=false;
                 await Server.WaitAssertion(()=>
@@ -1021,6 +1072,11 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
             await Server.WaitAssertion(()=>
             {
                 CheckMatureNonMappedStand();
+                CheckMoBaitStock(requireClosed:true);
+                Assert.That(moSpentBait.Count,Is.InRange(5,24));
+                Assert.That(moBaitSlots.TryReadSlotState(rod,out var finalEmpty),Is.True);
+                Assert.That(finalEmpty.Bait,Is.Null);
+                Assert.That(moBaitOriginals.Keys.Where(uid=>!moSpentBait.Contains(uid)).All(uid=>SComp<TransformComponent>(uid).MapUid==moMap),Is.True);
                 departureProbe.Arm(owner,station,server,moMap,moGrid,moAvatar,body);
                 Assert.That(departureProbe.Observed,Is.Empty);
                 Mark($"actual mature paid MO 5/5 plus original sensor cargo and two real crates; original avatar {moAvatar} remains active at dry stand4,22, no mapped or generic pending exit, history zero; scenario={(forced?"forced":"generic")}");
@@ -1043,6 +1099,8 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
                 {
                     StationOwner();
                     CheckMoCompleted(rodOnGrid:true,delivered:true,avatarConnected:false);
+                    CheckMoBaitStock(requireClosed:true);
+                    Assert.That(moBaitOriginals.Keys.Where(uid=>!moSpentBait.Contains(uid)).All(uid=>SComp<TransformComponent>(uid).MapUid==moMap),Is.True);
                     Assert.That(run.Cooldown.TotalSeconds,Is.EqualTo(120d));
                     Assert.That(run.CooldownEfficiency,Is.EqualTo(1f));
                 });
@@ -1061,6 +1119,9 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
                 Assert.That(SEntMan.Deleted(moMap),Is.True);
                 Assert.That(SEntMan.Deleted(moGrid),Is.True);
                 Assert.That(moOriginals.All(SEntMan.Deleted),Is.True);
+                Assert.That(moBaitOriginals.Keys.All(SEntMan.Deleted),Is.True);
+                Assert.That(SEntMan.Deleted(moBaitCrate),Is.True);
+                Assert.That(moSpentBait.Count,Is.InRange(5,24));
                 Assert.That(SEntMan.Deleted(moAvatar),Is.True);
                 Assert.That(SEntMan.Deleted(moCache),Is.True);
                 Assert.That(TypedRuntimeMaps(),Is.Empty);
@@ -1080,7 +1141,7 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
                 Assert.That(CheckHubPower(),Is.GreaterThan(0f));
                 CheckNoStationReceipt();
                 CheckNativeDepartureEvidence(forced ? BitrunningServerState.CoolingDown : BitrunningServerState.Running);
-                Mark($"actual mature {(forced?"forced":"generic")}-exit negative: same original body/card and earned NP={moEarnedAccount}/server={moEarnedPoints}, both delivered real station crates and original contents unchanged; actual map/grid/shell/five fish/two loaners gone, ledger zero and no pending run");
+                Mark($"actual mature {(forced?"forced":"generic")}-exit negative: same original body/card and earned NP={moEarnedAccount}/server={moEarnedPoints}, both delivered real station crates and original contents unchanged; actual map/grid/shell/five fish/two loaners gone, all24 original domain bait retired ({moSpentBait.Count} consumed by actual Nibble), ledger zero and no pending run");
             });
             // Native RoundRestartCleanup, not clearing a dictionary in the fixture.
             var completedRound=ticker.RoundId;
@@ -1826,6 +1887,12 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
             Assert.That(issue.Map,Is.EqualTo(moMap));
             Assert.That(issue.Grid,Is.EqualTo(moGrid));
             Assert.That(SEntMan.HasComponent<FishingBaitSlotComponent>(uid),Is.False);
+            Assert.That(moBaitSlots.TryReadSlotState(uid,out var slot),Is.True);
+            var initial=moOriginalSlots[uid];
+            Assert.That(slot.Rig,Is.EqualTo(uid));Assert.That(slot.OptIn,Is.SameAs(initial.OptIn));
+            Assert.That(slot.Origin,Is.SameAs(initial.Origin));Assert.That(slot.RodIdentity,Is.SameAs(initial.RodIdentity));
+            Assert.That(slot.BaitSlot,Is.SameAs(initial.BaitSlot));
+            if(uid!=rod)Assert.That(slot,Is.EqualTo(initial));
             Assert.That(SComp<FishingRodComponent>(uid).ExternalCycle,Is.True);
             Assert.That((SComp<MetaDataComponent>(uid).Flags & MetaDataFlags.ExtraTransformEvents)!=0,Is.True);
             var tx=SComp<TransformComponent>(uid);
@@ -2018,6 +2085,7 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
             CheckMoTexasHistory();
             if(delivered) CheckMoStationRewards(); else CheckStationReward();
             CheckStationRunReceipt(expected,delivered,avatarConnected);
+            CheckMoBaitStock(requireClosed:true);
             Assert.That(CheckHubPower(),Is.GreaterThan(0f));
         }
 
@@ -2468,6 +2536,413 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
             Assert.That(SComp<EntityStorageComponent>(moReward).Contents.ContainedEntities,Is.EquivalentTo(moRewardContents));
         }
 
+        void CheckMoBaitStock(bool requireClosed)
+        {
+            Assert.That(moBaitIssuer,Is.SameAs(SComp<MudwaterBaitIssuerComponent>(moBaitCrate)));
+            Assert.That(moBaitIssuer.Attempted&&moBaitIssuer.Bound,Is.True);
+            Assert.That(moBaitIssuer.Crate,Is.EqualTo(moBaitCrate));Assert.That(moBaitIssuer.Server,Is.EqualTo(server));
+            Assert.That(moBaitIssuer.Map,Is.EqualTo(moMap));Assert.That(moBaitIssuer.Grid,Is.EqualTo(moGrid));
+            Assert.That(moBaitIssuer.Generation,Is.EqualTo(moBaitIssueGeneration));
+            Assert.That(moBaitIssuer.Originals,Is.EquivalentTo(moBaitOriginals.Keys));
+            Assert.That(moBaitOriginals,Has.Count.EqualTo(24));
+            Assert.That(moBaitStorage,Is.SameAs(SComp<EntityStorageComponent>(moBaitCrate)));
+            Assert.That(moBaitStorage.Contents,Is.SameAs(containers.GetContainer(moBaitCrate,"entity_storage")));
+            Assert.That(SComp<TransformComponent>(moBaitCrate).Coordinates,Is.EqualTo(new EntityCoordinates(moGrid,new Vector2(5.5f,25.5f))));
+            Assert.That(moSpentBait.IsSubsetOf(moBaitOriginals.Keys),Is.True);
+            var current=new HashSet<EntityUid>();
+            var q=SEntMan.AllEntityQueryEnumerator<MudwaterIssuedBaitRuntimeComponent,TransformComponent>();
+            while(q.MoveNext(out var uid,out var issue,out var tx))
+            {
+                // This controlled fixture has exactly one paid MO runtime.
+                // No domain/source filter may hide an extra or displaced bait UID.
+                Assert.That(issue.Server,Is.EqualTo(server));Assert.That(issue.Map,Is.EqualTo(moMap));Assert.That(issue.Grid,Is.EqualTo(moGrid));
+                Assert.That(tx.MapUid,Is.EqualTo(moMap));Assert.That(tx.GridUid,Is.EqualTo(moGrid));
+                Assert.That(moBaitOriginals.TryGetValue(uid,out var original)&&ReferenceEquals(issue,original),Is.True);
+                Assert.That(issue.Issuer,Is.SameAs(moBaitIssuer));Assert.That(issue.Generation,Is.EqualTo(moBaitIssueGeneration));
+                Assert.That((SComp<MetaDataComponent>(uid).Flags&MetaDataFlags.ExtraTransformEvents)!=0,Is.True);
+                Assert.That(current.Add(uid),Is.True);
+            }
+            var live=moBaitOriginals.Keys.Except(moSpentBait).ToHashSet();
+            Assert.That(current,Is.EquivalentTo(live));
+            Assert.That(moSpentBait.All(SEntMan.Deleted),Is.True);
+            Assert.That(live.Any(SEntMan.Deleted),Is.False);
+            if(!requireClosed)return;
+            Assert.That(moBaitStorage.Open,Is.False);
+            // Every unspent portion is either in original crate or one exact
+            // original mounted slot; no fabricated loose/refilled extra stock.
+            var mounted=new HashSet<EntityUid>();
+            foreach(var issuedRod in moOriginalSlots.Keys)
+            {
+                Assert.That(moBaitSlots.TryReadSlotState(issuedRod,out var slot),Is.True);
+                if(slot.Bait is {} portion)Assert.That(mounted.Add(portion),Is.True);
+            }
+            Assert.That(mounted.IsSubsetOf(live),Is.True);
+            Assert.That(moBaitStorage.Contents.ContainedEntities,Is.EquivalentTo(live.Except(mounted)));
+            foreach(var portion in mounted)
+                Assert.That(containers.TryGetContainingContainer(portion,out var slot)&&moOriginalSlots.Values.Any(x=>ReferenceEquals(x.BaitSlot,slot)),Is.True);
+        }
+
+        void CheckMoUnspent(MudwaterBaitSlotState reserved)
+        {
+            Assert.That(reserved.Bait,Is.Not.Null);
+            var portion=reserved.Bait!.Value;
+            Assert.That(moBaitSlots.TryCaptureUsable(rod,out var actual),Is.True);
+            Assert.That(actual,Is.EqualTo(reserved));
+            Assert.That(moSpentBait.Contains(portion),Is.False);Assert.That(SEntMan.Deleted(portion),Is.False);
+            Assert.That(reserved.BaitIdentity,Is.SameAs(moBaitOriginals[portion]));
+            CheckMoBaitStock(requireClosed:true);
+        }
+
+        void CheckMoDebited(MudwaterBaitSlotState reserved)
+        {
+            var portion=reserved.Bait!.Value;
+            Assert.That(moSpentBait.Contains(portion),Is.True);
+            Assert.That(SEntMan.Deleted(portion),Is.True);
+            Assert.That(moBaitSlots.TryReadSlotState(rod,out var after),Is.True);
+            Assert.That(after,Is.EqualTo(reserved with {Bait=null,BaitIdentity=null,BaitGeneration=unchecked(reserved.BaitGeneration+1),BaitRevision=0}));
+            CheckMoBaitStock(requireClosed:true);
+        }
+
+        async Task ProveEmptyMoNativeCastDenied()
+        {
+            NetEntity start=default;NetCoordinates target=default;MudwaterBaitSlotState empty=default;
+            await Server.WaitAssertion(()=>
+            {
+                ActiveOwner();CheckMoIncomplete(0,rodOnGrid:false);
+                Assert.That(moBaitSlots.TryReadSlotState(rod,out empty),Is.True);
+                Assert.That(empty,Is.EqualTo(moOriginalSlots[rod]));
+                Assert.That(moBaitSlots.TryCaptureUsable(rod,out _),Is.False);
+                Assert.That(moSpentBait,Is.Empty);Assert.That(moBaitStorage.Contents.ContainedEntities,Has.Count.EqualTo(24));
+                _=DomainAt("ArcaneMudwaterSummerBendFishingWater",16.5f,21.5f);
+                var action=SComp<FishingRodComponent>(rod).ThrowLureActionEntity!.Value;
+                Assert.That(SComp<ActionComponent>(action).AttachedEntity,Is.EqualTo(moAvatar));
+                start=SEntMan.GetNetEntity(action);
+                target=SEntMan.GetNetCoordinates(new EntityCoordinates(moGrid,new Vector2(16.5f,21.5f)));
+            });
+            await Client.WaitPost(()=>CEntMan.EntityNetManager.SendSystemNetworkMessage(new RequestPerformActionEvent(start,target)));
+            for(var i=0;i<20;i++)
+            {
+                await Pair.RunTicksSync(1);
+                await Server.WaitAssertion(()=>
+                {
+                    Assert.That(cycle.GetState(moAvatar),Is.Null);
+                    Assert.That(SComp<FishingRodComponent>(rod).FishingLure,Is.Null);
+                    Assert.That(MoEntities("FishingLure"),Is.Empty);
+                });
+            }
+            await Pair.RunUntilSynced();
+            await Server.WaitAssertion(()=>
+            {
+                ActiveOwner();
+                Assert.That(cycle.GetState(moAvatar),Is.Null);
+                Assert.That(SComp<FishingRodComponent>(rod).FishingLure,Is.Null);
+                Assert.That(SComp<FishingRodComponent>(rod).ThrowLureActionEntity,Is.Not.Null);
+                Assert.That(moBaitSlots.TryReadSlotState(rod,out var actual),Is.True);Assert.That(actual,Is.EqualTo(empty));
+                Assert.That(published.Observed,Is.Empty);Assert.That(run.Points,Is.Zero);Assert.That(AccountPoints(),Is.EqualTo(texasAccount));
+                CheckMoIncomplete(0,rodOnGrid:false);CheckMoBaitStock(requireClosed:true);
+                Mark("actual native empty original MO basic rod cast on original active water denied; no lure/cycle, objective, debit or free fallback; all24 originals intact");
+            });
+        }
+
+        async Task EnsureMoBaitAtBank()
+        {
+            bool loaded=false;int currentCatches=0;
+            await Server.WaitAssertion(()=>
+            {
+                ActiveOwner();currentCatches=moFishIds.Count;
+                CheckMoIncomplete(currentCatches,rodOnGrid:false);
+                Assert.That(cycle.GetState(moAvatar),Is.Null);
+                Assert.That(SComp<FishingRodComponent>(rod).FishingLure,Is.Null);
+                Assert.That(moBaitSlots.TryReadSlotState(rod,out var current),Is.True);
+                loaded=current.Bait!=null;
+                if(loaded)CheckMoUnspent(current);
+            });
+            if(loaded)return; // pre-bite recall/timeout genuinely kept same portion
+            // Walk only the exact existing dry bank/cabin corridor and original
+            // real doors. A reload is ordinary physical player movement, never
+            // direct position change or a new/newly issued bait/rod.
+            await WalkCells([(12,22),(12,23),(11,23),(10,23),(9,23)]);
+            await Door(moNorthDoor,true);
+            await WalkCells([(8,23),(7,23)]);
+            await CloseMoNorthReturnDoor(currentCatches);
+            await WalkCells([(7,24),(6,24),(5,24)]);
+            await LoadNativeCabinPortion(currentCatches);
+            await WalkCells([(6,24),(7,24),(7,23)]);
+            await Door(moNorthDoor,true);
+            await WalkCells([(8,23),(9,23)]);
+            await Door(moNorthDoor,false);
+            await WalkCells([(10,23),(11,23),(12,23),(12,22),(12,21)]);
+            await Server.WaitAssertion(()=>
+            {
+                CheckMoIncomplete(currentCatches,rodOnGrid:false);
+                Assert.That(moBaitSlots.TryCaptureUsable(rod,out var actual),Is.True);CheckMoUnspent(actual);
+                Mark($"actual dry cabin reload returned to original Summer Bend stand, same held rod={rod}, original portion={actual.Bait}, objective unchanged {currentCatches}/5");
+            });
+        }
+
+        async Task LoadNativeCabinPortion(int expectedCatches)
+        {
+            EntityUid chosen=default;NetEntity netChosen=default,netRod=default;
+            MudwaterBaitSlotState empty=default;ulong heldRevision=0;
+            string expectedText=string.Empty;
+            await Server.WaitAssertion(()=>
+            {
+                ActiveOwner();CheckMoIncomplete(expectedCatches,rodOnGrid:false);
+                Assert.That(moBaitSlots.TryReadSlotState(rod,out empty),Is.True);Assert.That(empty.Bait,Is.Null);
+                Assert.That(hands.EnumerateHeld(moAvatar),Is.EquivalentTo(new[]{rod}));
+                Assert.That(interactions.InRangeUnobstructed(moAvatar,moBaitCrate),Is.True);
+                // Freeze the exact original UID before opening. Dough first when
+                // available, then Bread. This is a local pilot stock choice, not
+                // source odds or a fish preference filter. Never spawn a new one.
+                chosen=moBaitStorage.Contents.ContainedEntities.Where(uid=>moBaitOriginals.ContainsKey(uid)&&!moSpentBait.Contains(uid))
+                    .OrderBy(uid=>Id(uid)=="ArcaneFishingBaitDough"?0:1).ThenBy(uid=>uid.Id).FirstOrDefault();
+                Assert.That(chosen.IsValid(),Is.True,"Original finite authored cabin stock exhausted; no refill or alternate rig fallback.");
+                netChosen=SEntMan.GetNetEntity(chosen);netRod=SEntMan.GetNetEntity(rod);
+                expectedText=Loc.GetString("fishing-loaner-bait-load");
+            });
+            await PressTarget(ContentKeyFunctions.ActivateItemInWorld,moBaitCrate);
+            await Pair.RunTicksSync(10);await Pair.RunUntilSynced();
+            await Server.WaitAssertion(()=>
+            {
+                ActiveOwner();Assert.That(moBaitStorage.Open,Is.True);
+                Assert.That(moBaitStorage.Contents.ContainedEntities,Is.Empty);
+                Assert.That(containers.TryGetContainingContainer(chosen,out _),Is.False);
+                Assert.That(interactions.InRangeUnobstructed(moAvatar,chosen),Is.True);
+                CheckMoBaitStock(requireClosed:false);
+            });
+            // Real swap to empty hand so Use on the actual original exposed
+            // bait UID is native pickup, not an attack with the held rod.
+            await EnsureActive(rod);
+            await TapBinding(ContentKeyFunctions.SwapHands);
+            await Server.WaitAssertion(()=>Assert.That(hands.GetActiveItem(moAvatar),Is.Null));
+            await PressTarget(EngineKeyFunctions.Use,chosen);
+            await Pair.RunTicksSync(5);await Pair.RunUntilSynced();
+            await Server.WaitAssertion(()=>
+            {
+                ActiveOwner();Assert.That(hands.EnumerateHeld(moAvatar),Is.EquivalentTo(new[]{rod,chosen}));
+                Assert.That(hands.TryGetActiveItem(moAvatar,out var active)&&active==chosen,Is.True);
+                Assert.That(moBaitSlots.TryReadSlotState(rod,out var current),Is.True);Assert.That(current,Is.EqualTo(empty));
+                heldRevision=moBaitOriginals[chosen].Revision;
+                CheckMoBaitStock(requireClosed:false);
+            });
+            // Actual client requests server-authored verbs of the held original
+            // rod. Capture the correlated response and execute only the returned
+            // real enabled native verb for this exact held portion; server
+            // rebuilds/revalidates its offer/priority/holder/slot revisions.
+            Verb? offer=null;bool responseSeen=false;
+            var requestId=++moVerbRequestId;
+            Action<VerbsResponseEvent> handler=message=>
+            {
+                if(message.Entity!=netRod||message.RequestId!=requestId)return;
+                responseSeen=true;
+                offer=message.Verbs?.Where(v=>v is InteractionVerb&&!v.Disabled&&!v.ClientExclusive&&v.Text==expectedText&&v.IconEntity==netChosen).SingleOrDefault();
+            };
+            await Client.WaitPost(()=>
+            {
+                var system=CEntMan.System<Content.Client.Verbs.VerbSystem>();
+                system.OnVerbsResponse+=handler;
+                system.GetVerbs(netRod,Client.AttachedEntity!.Value,[typeof(InteractionVerb)],out _,requestId:requestId);
+            });
+            try
+            {
+                for(var i=0;i<30;i++)
+                {
+                    await Pair.RunTicksSync(1);
+                    var received=false;
+                    await Client.WaitPost(()=>received=responseSeen);
+                    if(received)break;
+                }
+                await Client.WaitAssertion(()=>
+                {
+                    Assert.That(responseSeen,Is.True,"Actual correlated server-authored load verb response absent.");
+                    Assert.That(offer,Is.Not.Null,"Actual original bait load verb not available for current held portion/rod.");
+                    Assert.That(offer!.Priority,Is.GreaterThan(moLastLoadPriority));
+                    moLastLoadPriority=offer.Priority;
+                });
+                await Client.WaitPost(()=>CEntMan.System<Content.Client.Verbs.VerbSystem>().ExecuteVerb(netRod,offer!));
+                await Pair.RunTicksSync(10);await Pair.RunUntilSynced();
+            }
+            finally { await Client.WaitPost(()=>CEntMan.System<Content.Client.Verbs.VerbSystem>().OnVerbsResponse-=handler); }
+            await Server.WaitAssertion(()=>
+            {
+                ActiveOwner();Assert.That(moBaitSlots.TryCaptureUsable(rod,out var mounted),Is.True);
+                Assert.That(mounted,Is.EqualTo(empty with {Bait=chosen,BaitIdentity=moBaitOriginals[chosen],BaitGeneration=unchecked(empty.BaitGeneration+1),BaitRevision=heldRevision+2}));
+                Assert.That(moBaitOriginals[chosen].Revision,Is.EqualTo(heldRevision+2));
+                Assert.That(containers.TryGetContainingContainer(chosen,out var slot)&&ReferenceEquals(slot,mounted.BaitSlot),Is.True);
+                Assert.That(hands.IsHolding(moAvatar,chosen),Is.False);Assert.That(hands.EnumerateHeld(moAvatar),Is.EquivalentTo(new[]{rod}));
+                Assert.That(SEntMan.Deleted(chosen),Is.False);
+                CheckMoBaitStock(requireClosed:false);
+                Mark($"actual correlated native server load verb accepted original physical bait={chosen} into original held rod={rod}, exact generation/revision advance, no deletion/duplicate");
+            });
+            await PressTarget(ContentKeyFunctions.ActivateItemInWorld,moBaitCrate);
+            await Pair.RunTicksSync(10);await Pair.RunUntilSynced();
+            await EnsureActive(rod);
+            await Server.WaitAssertion(()=>
+            {
+                Assert.That(moBaitStorage.Open,Is.False);
+                Assert.That(moBaitSlots.TryCaptureUsable(rod,out var actual),Is.True);Assert.That(actual.Bait,Is.EqualTo(chosen));
+                CheckMoUnspent(actual);CheckMoIncomplete(expectedCatches,rodOnGrid:false);
+            });
+        }
+
+        async Task ProveUnspentPreNibbleRecall()
+        {
+            NetEntity action=default;NetCoordinates target=default;EntityUid lure=default;
+            MudwaterBaitSlotState reserved=default;uint nonce=0;
+            EntityUid originalStartUid=default;NetEntity originalStartNet=default,netOriginalRod=default;
+            ActionComponent originalStart=null!;ActionCooldown originalCooldown=default;
+            await Server.WaitAssertion(()=>
+            {
+                ActiveOwner();CheckMoIncomplete(0,rodOnGrid:false);
+                Assert.That(moBaitSlots.TryCaptureUsable(rod,out reserved),Is.True);CheckMoUnspent(reserved);
+                var start=SComp<FishingRodComponent>(rod).ThrowLureActionEntity!.Value;
+                Assert.That(SComp<ActionComponent>(start).AttachedEntity,Is.EqualTo(moAvatar));action=SEntMan.GetNetEntity(start);
+                originalStartUid=start;originalStartNet=action;netOriginalRod=SEntMan.GetNetEntity(rod);
+                originalStart=SComp<ActionComponent>(start);
+                Assert.That(originalStart.Enabled,Is.True);
+                Assert.That(originalStart.UseDelay,Is.EqualTo(TimeSpan.FromSeconds(2.5)));
+                Assert.That(SEntMan.System<SharedActionsSystem>().IsCooldownActive(originalStart),Is.False);
+                target=SEntMan.GetNetCoordinates(new EntityCoordinates(moGrid,new Vector2(16.5f,21.5f)));
+            });
+            await Client.WaitPost(()=>CEntMan.EntityNetManager.SendSystemNetworkMessage(new RequestPerformActionEvent(action,target)));
+            for(var i=0;i<20&&!lure.IsValid();i++)
+            {
+                await Pair.RunTicksSync(1);
+                await Server.WaitAssertion(()=>
+                {
+                    if(SComp<FishingRodComponent>(rod).FishingLure is not {} actual)return;
+                    lure=actual;
+                    var view=cycle.GetState(moAvatar)!.Value;
+                    Assert.That(view.Phase,Is.EqualTo(FloatPhase.Cast));nonce=view.Nonce;
+                    Assert.That(moNonces.Add(nonce)&&!nonces.Contains(nonce),Is.True);
+                    CheckMoUnspent(reserved);
+                    Assert.That(SComp<ActionComponent>(originalStartUid),Is.SameAs(originalStart));
+                    Assert.That(originalStart.Cooldown.HasValue,Is.True);
+                    originalCooldown=originalStart.Cooldown!.Value;
+                    Assert.That(originalCooldown.End-originalCooldown.Start,Is.EqualTo(originalStart.UseDelay));
+                    Assert.That(SEntMan.System<SharedActionsSystem>().IsCooldownActive(originalStart),Is.True);
+                    var pull=SComp<FishingRodComponent>(rod).PullLureActionEntity!.Value;
+                    Assert.That(SComp<ActionComponent>(pull).AttachedEntity,Is.EqualTo(moAvatar));
+                    action=SEntMan.GetNetEntity(pull);
+                });
+            }
+            Assert.That(lure.IsValid(),Is.True,"The actual loaded original rod must cast before testing native early recall.");
+            await Pair.RunUntilSynced();
+            await Server.WaitAssertion(()=>
+            {
+                Assert.That(cycle.GetState(moAvatar)!.Value.Nonce,Is.EqualTo(nonce));
+                Assert.That(cycle.GetState(moAvatar)!.Value.Phase,Is.EqualTo(FloatPhase.Cast).Or.EqualTo(FloatPhase.Settled));
+                CheckMoUnspent(reserved);
+            });
+            await Client.WaitPost(()=>CEntMan.EntityNetManager.SendSystemNetworkMessage(new RequestPerformActionEvent(action)));
+            await Pair.RunTicksSync(10);await Pair.RunUntilSynced();
+            await Server.WaitAssertion(()=>
+            {
+                Assert.That(cycle.GetState(moAvatar),Is.Null);Assert.That(SComp<FishingRodComponent>(rod).FishingLure,Is.Null);
+                Assert.That(SEntMan.Deleted(lure),Is.True);Assert.That(moSpentBait,Is.Empty);
+                CheckMoUnspent(reserved);CheckMoIncomplete(0,rodOnGrid:false);
+                Mark($"actual native pre-Nibble recall of original loaded MO rod nonce={nonce}, exact original physical bait={reserved.Bait} remains mounted and all24 originals survive; no objective/reward");
+                CheckRestoredCastUnspent();
+                Assert.That(SEntMan.System<SharedActionsSystem>().IsCooldownActive(originalStart),Is.True);
+            });
+
+            // The restored ActionStartFishing is the original action, not a new one.
+            // Its native useDelay remains after even a proper pre-bite recall.
+            // Send one real immediate recast through the attached client, while
+            // the unchanged recorded deadline is still in the future. No reset.
+            await Client.WaitAssertion(()=>CheckReplicatedCast(expectCooling:true));
+            await Client.WaitPost(()=>CEntMan.EntityNetManager.SendSystemNetworkMessage(new RequestPerformActionEvent(originalStartNet,target)));
+            for(var i=0;i<20;i++)
+            {
+                await Pair.RunTicksSync(1);
+                await Server.WaitAssertion(()=>
+                {
+                    Assert.That(SEntMan.System<SharedActionsSystem>().IsCooldownActive(originalStart),Is.True);
+                    Assert.That(cycle.GetState(moAvatar),Is.Null);
+                    Assert.That(SComp<FishingRodComponent>(rod).FishingLure,Is.Null);
+                    Assert.That(MoEntities("FishingLure"),Is.Empty);
+                });
+            }
+            await Pair.RunUntilSynced();
+            int waitBudget=0;
+            await Server.WaitAssertion(()=>
+            {
+                CheckRestoredCastUnspent();
+                Assert.That(SEntMan.System<SharedActionsSystem>().IsCooldownActive(originalStart),Is.True);
+                var remaining=originalCooldown.End-SGameTiming.CurTime;
+                Assert.That(remaining,Is.GreaterThan(TimeSpan.Zero));
+                waitBudget=(int)Math.Ceiling(remaining.TotalSeconds/SGameTiming.TickPeriod.TotalSeconds)+2;
+                Assert.That(waitBudget,Is.InRange(1,(int)Math.Ceiling(originalStart.UseDelay!.Value.TotalSeconds/SGameTiming.TickPeriod.TotalSeconds)+2));
+                Mark($"actual immediate native MO recast denied before retained action={originalStartUid} cooldown end={originalCooldown.End}; same mounted original={reserved.Bait}, all24 originals, no lure/cycle/receipt/reward");
+            });
+
+            // Advance ordinary ticks only, bounded by the actual server deadline
+            // and its tick period; not an invented sleep, time scale or cooldown setter.
+            bool ready=false;
+            for(var i=0;i<waitBudget&&!ready;i++)
+            {
+                await Pair.RunTicksSync(1);
+                await Server.WaitAssertion(()=>
+                {
+                    Assert.That(SComp<ActionComponent>(originalStartUid),Is.SameAs(originalStart));
+                    Assert.That(originalStart.Cooldown,Is.EqualTo(originalCooldown));
+                    Assert.That(cycle.GetState(moAvatar),Is.Null);
+                    ready=SGameTiming.CurTime>=originalCooldown.End;
+                });
+            }
+            Assert.That(ready,Is.True,"Wait for the exact native restored action deadline, never clear it or retry a refused real cast.");
+            await Server.WaitAssertion(()=>
+            {
+                CheckRestoredCastUnspent();
+                Assert.That(SGameTiming.CurTime,Is.GreaterThanOrEqualTo(originalCooldown.End));
+                Assert.That(SGameTiming.CurTime-originalCooldown.End,Is.LessThanOrEqualTo(SGameTiming.TickPeriod+SGameTiming.TickPeriod));
+                Assert.That(SEntMan.System<SharedActionsSystem>().IsCooldownActive(originalStart),Is.False);
+            });
+            await Pair.RunUntilSynced();
+            await Client.WaitAssertion(()=>CheckReplicatedCast(expectCooling:false));
+            await Server.WaitAssertion(()=>
+            {
+                CheckRestoredCastUnspent();
+                Assert.That(SEntMan.System<SharedActionsSystem>().IsCooldownActive(originalStart),Is.False);
+                moFirstReadyCastAction=originalStartUid;moFirstReadyCastCooldown=originalCooldown;
+                Mark($"actual same native MO cast action={originalStartUid} ready after retained deadline={originalCooldown.End}, actual client synced; next genuine cast must succeed with same original={reserved.Bait}");
+            });
+
+            void CheckRestoredCastUnspent()
+            {
+                ActiveOwner();
+                Assert.That(SComp<FishingRodComponent>(rod).ThrowLureActionEntity,Is.EqualTo(originalStartUid));
+                Assert.That(SComp<ActionComponent>(originalStartUid),Is.SameAs(originalStart));
+                Assert.That(originalStart.AttachedEntity,Is.EqualTo(moAvatar));
+                Assert.That(originalStart.Enabled,Is.True);
+                Assert.That(originalStart.Cooldown,Is.EqualTo(originalCooldown));
+                Assert.That(SEntMan.System<SharedActionsSystem>().GetActions(moAvatar).Any(a=>a.Owner==originalStartUid),Is.True);
+                Assert.That(hands.TryGetActiveItem(moAvatar,out var held)&&held==rod,Is.True);
+                Assert.That(cycle.GetState(moAvatar),Is.Null);
+                Assert.That(SComp<FishingRodComponent>(rod).FishingLure,Is.Null);
+                Assert.That(MoEntities("FishingLure"),Is.Empty);
+                Assert.That(moSpentBait,Is.Empty);Assert.That(moBaitOriginals.Count,Is.EqualTo(24));
+                Assert.That(published.Observed,Is.Empty);Assert.That(moNonces,Is.EquivalentTo(new[]{nonce}));
+                CheckMoUnspent(reserved);CheckMoIncomplete(0,rodOnGrid:false);
+            }
+
+            void CheckReplicatedCast(bool expectCooling)
+            {
+                Assert.That(Client.AttachedEntity,Is.Not.Null);
+                var localRod=CEntMan.GetEntity(netOriginalRod);var localStart=CEntMan.GetEntity(originalStartNet);
+                var localRodState=CEntMan.GetComponent<FishingRodComponent>(localRod);
+                var localAction=CEntMan.GetComponent<ActionComponent>(localStart);
+                Assert.That(localRodState.ThrowLureActionEntity,Is.EqualTo(localStart));
+                Assert.That(localRodState.FishingLure,Is.Null);
+                Assert.That(localAction.AttachedEntity,Is.EqualTo(Client.AttachedEntity));
+                Assert.That(localAction.Enabled,Is.True);
+                Assert.That(localAction.Cooldown,Is.EqualTo(originalCooldown));
+                var actions=CEntMan.System<SharedActionsSystem>();
+                Assert.That(actions.GetActions(Client.AttachedEntity!.Value).Any(a=>a.Owner==localStart),Is.True);
+                Assert.That(actions.IsCooldownActive(localAction,CGameTiming.CurTime),Is.EqualTo(expectCooling));
+            }
+        }
+
         async Task CatchMoAttempt(int count)
         {
             // Same genuine connected-client cast/Z/Ctrl+PgUp/Dn sequence as the
@@ -2485,6 +2960,9 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
             int before=0, eventsBefore=0, pointsBefore=0;
             uint accountBefore=0;
             bool noHit=false;
+            MudwaterBaitSlotState reserved=default;
+            EntityUid spentCandidate=default;
+            bool debited=false;
             bool rewardNoHit=false;
             float rewardQuality=0f;
             await Server.WaitAssertion(()=>
@@ -2510,9 +2988,21 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
                 CheckMoIncomplete(before,rodOnGrid:false);
                 CheckMoOriginal(rod,onGrid:false);
                 Assert.That(hands.TryGetActiveItem(currentAvatar,out var held) && held==rod,Is.True);
+                Assert.That(moBaitSlots.TryCaptureUsable(rod,out reserved),Is.True);
+                spentCandidate=reserved.Bait!.Value;
+                Assert.That(moBaitOriginals.ContainsKey(spentCandidate),Is.True);
+                Assert.That(moSpentBait.Contains(spentCandidate),Is.False);
+                CheckMoUnspent(reserved);
                 _=DomainAt(profile,x,y);
                 var action=SComp<FishingRodComponent>(rod).ThrowLureActionEntity!.Value;
                 Assert.That(SComp<ActionComponent>(action).AttachedEntity,Is.EqualTo(currentAvatar));
+                if(count==1)
+                {
+                    Assert.That(moFirstReadyCastAction.IsValid(),Is.True);
+                    Assert.That(action,Is.EqualTo(moFirstReadyCastAction));
+                    Assert.That(SComp<ActionComponent>(action).Cooldown,Is.EqualTo(moFirstReadyCastCooldown));
+                    Assert.That(SEntMan.System<SharedActionsSystem>().IsCooldownActive(SComp<ActionComponent>(action)),Is.False);
+                }
                 startAction=SEntMan.GetNetEntity(action);
                 target=SEntMan.GetNetCoordinates(new EntityCoordinates(domainGrid,new Vector2(x,y)));
                 Mark($"{domain} attempt {count} start: clientRealTime={clientRealStart}");
@@ -2531,7 +3021,8 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
                     Assert.That(state.Phase,Is.EqualTo(FloatPhase.Cast));
                     nonce=state.Nonce;
                     Assert.That(moNonces.Add(nonce) && !nonces.Contains(nonce),Is.True);
-                    Mark($"actual native MO Cast observed: rod={rod} lure={lure} nonce={nonce} original basic");
+                    CheckMoUnspent(reserved);
+                    Mark($"actual native MO Cast observed: rod={rod} lure={lure} nonce={nonce} original basic, reserved original unspent portion={spentCandidate}");
                 });
             }
             Assert.That(lure.IsValid(),Is.True,"Actual native cast action refused; no direct cast fallback.");
@@ -2554,6 +3045,7 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
                         Mark($"actual native Settled observed: lure={lure} nonce={nonce}");
                     }
                     nibble=current.Value.Phase==FloatPhase.Nibble;
+                    if(!nibble)CheckMoUnspent(reserved);
                 });
             }
             if(!nibble)
@@ -2565,11 +3057,15 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
             await Server.WaitAssertion(()=>
             {
                 Assert.That(settled,Is.True);
+                // The actual first server Nibble could only follow one native
+                // synchronous deletion of this exact reserved original portion.
+                Assert.That(moSpentBait.Add(spentCandidate),Is.True);
+                debited=true;CheckMoDebited(reserved);
                 Assert.That(zones.TryGetZone(lure,out var water),Is.True);
                 Assert.That(Id(water.Owner),Is.EqualTo(profile));
                 Assert.That(SEntMan.HasComponent<ThrownItemComponent>(lure),Is.False);
                 CheckMoOriginal(rod,onGrid:false);
-                Mark($"actual native MO basic Nibble observed: lure={lure} nonce={nonce}");
+                Mark($"actual native MO basic Nibble observed: lure={lure} nonce={nonce}; exact physical portion={spentCandidate} deleted once, slot generation+1, all other original finite stock unchanged/live");
             });
             await Pair.RunTicksSync(3);
             var pressed=false;
@@ -2678,6 +3174,7 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
             await Server.WaitAssertion(()=>
             {
                 Mark($"actual client Ready observed before physical Z retrieval, nonce={nonce}, pulls={pulls}, releases={releases}");
+                CheckMoDebited(reserved);
                 CheckMoOriginal(rod,onGrid:false);
                 Assert.That(run.ActiveConnections,Is.EquivalentTo(new[]{moAvatar}));
                 rewardNoHit=SComp<AvatarConnectionComponent>(moAvatar).NoHit;
@@ -2691,6 +3188,7 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
                 Assert.That(cycle.GetState(currentAvatar),Is.Null);
                 Assert.That(SComp<FishingRodComponent>(rod).FishingLure,Is.Null);
                 Assert.That(SEntMan.Deleted(lure),Is.True);
+                Assert.That(debited,Is.True);CheckMoDebited(reserved);
                 var newEvents=published.Observed.Skip(eventsBefore).ToArray();
                 var delta=run.ObjectivePoints-before;
                 if(delta==0)
@@ -2805,8 +3303,9 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
                     Assert.That(run.ObjectivePoints,Is.EqualTo(before));
                     Assert.That(run.Points,Is.EqualTo(pointsBefore));
                     Assert.That(AccountPoints(),Is.EqualTo(accountBefore));
+                    if(debited)CheckMoDebited(reserved);else CheckMoUnspent(reserved);
                     CheckMoIncomplete(before,rodOnGrid:false);
-                    Mark($"{domain} attempt {count}: {reason}, clientRealElapsed={failedRealEnd-clientRealStart}");
+                    Mark($"{domain} attempt {count}: {reason}, actual committed bait debit={debited}, clientRealElapsed={failedRealEnd-clientRealStart}");
                 });
                 await ClearOtherHeld();
             }
@@ -2914,7 +3413,7 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
             }
         }
 
-        async Task CloseMoNorthReturnDoor()
+        async Task CloseMoNorthReturnDoor(int expectedCatches=5)
         {
             // Previous actual MO route: at this exact return cell (7,23), the
             // north door occasionally sees the original avatar as its sole native
@@ -2997,7 +3496,9 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
                 Assert.That(((int)MathF.Floor(pose.Position.X),(int)MathF.Floor(pose.Position.Y)),Is.EqualTo((7,23)));
                 Assert.That(interactions.InRangeUnobstructed(moAvatar,moNorthDoor),Is.True);
                 Assert.That(hands.TryGetActiveItem(moAvatar,out var held) && held==rod,Is.True);
-                CheckMoCompleted(rodOnGrid:false,delivered:false);
+                Assert.That(moFishIds.Count,Is.EqualTo(expectedCatches));
+                if(expectedCatches==5) CheckMoCompleted(rodOnGrid:false,delivered:false);
+                else CheckMoIncomplete(expectedCatches,rodOnGrid:false);
             }
         }
 

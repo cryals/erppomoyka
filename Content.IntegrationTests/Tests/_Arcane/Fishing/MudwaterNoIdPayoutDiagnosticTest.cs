@@ -70,6 +70,7 @@ public sealed class MudwaterNoIdPayoutDiagnosticTest : GameTest
         var finalNp = initialNp + actualCredit;
         EntityUid map = default, grid = default, stationMap = default, actor = default, rod = default;
         NetEntity netConsole = default, netActor = default, netRod = default;
+        EntityUid[] packedBait=[];
         Entity<MindComponent>? created = null;
         QuantumServerComponent run = null!;
         var fish = new HashSet<EntityUid>();
@@ -182,6 +183,9 @@ public sealed class MudwaterNoIdPayoutDiagnosticTest : GameTest
                 var hand = hands.EnumerateHands(actor).Single(name => hands.GetHeldItem(actor, name) == rod);
                 if (!hands.TryGetActiveItem(actor, out var currentRod) || currentRod != rod)
                     Assert.That(hands.TrySetActiveHand(actor, hand), Is.True);
+                transform.SetCoordinates(actor,At(5.5f,24.5f));
+                var physicalStock=MudwaterNativeBaitTestSupport.OpenCabin(SEntMan,actor,grid);
+                packedBait=MudwaterNativeBaitTestSupport.Pack(SEntMan,actor,physicalStock,5);
                 Assert.That(OnMap("BitrunningObjectiveCacheStructure", map), Is.Empty);
             });
             await Pair.RunTicksSync(16);
@@ -351,6 +355,7 @@ public sealed class MudwaterNoIdPayoutDiagnosticTest : GameTest
             EntityUid lure = default;
             uint nonce = 0;
             HashSet<EntityUid> baseline = [];
+            MudwaterBaitSlotState reservedBait=default;
             await Server.WaitAssertion(() =>
             {
                 // The true map route has its own connected native walking gate.
@@ -359,6 +364,8 @@ public sealed class MudwaterNoIdPayoutDiagnosticTest : GameTest
                 baseline = FishOnMap();
                 Assert.That(run.ObjectivePoints, Is.EqualTo(count - 1));
                 Assert.That(hands.IsHolding(actor, rod), Is.True);
+                MudwaterNativeBaitTestSupport.Load(SEntMan,actor,rod,packedBait[count-1]);
+                Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().TryCaptureUsable(rod,out reservedBait),Is.True);
                 SEntMan.EventBus.RaiseLocalEvent(rod, new ThrowFishingLureActionEvent { Performer = actor, Target = target });
                 lure = SComp<FishingRodComponent>(rod).FishingLure!.Value;
                 Assert.That(SEntMan.HasComponent<ThrownItemComponent>(lure), Is.True);
@@ -382,6 +389,7 @@ public sealed class MudwaterNoIdPayoutDiagnosticTest : GameTest
             Assert.That(nibble, Is.True);
             await Server.WaitAssertion(() =>
             {
+                MudwaterNativeBaitTestSupport.Debited(SEntMan,reservedBait);
                 Assert.That(zones.TryGetZone(lure, out var water), Is.True);
                 Assert.That(SComp<MetaDataComponent>(water.Owner).EntityPrototype?.ID, Is.EqualTo(expectedWater));
                 Assert.That(Vector2.Distance(transform.GetWorldPosition(actor), transform.GetWorldPosition(lure)), Is.GreaterThan(3f));

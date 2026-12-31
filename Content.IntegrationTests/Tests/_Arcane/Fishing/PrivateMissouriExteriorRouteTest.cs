@@ -57,7 +57,7 @@ public sealed class PrivateMissouriExteriorRouteTest : GameTest
 {
     private static readonly ResPath Resource = new("/Maps/_Arcane/Bitrun/fishing/mudwater-river.yml");
     private const string Domain = "MudwaterRiver";
-    private const string CombinedV4Sha = "011439A3FCC89CEC082759E097D2A564BE54A89A4460E15B63724F6D8B33A142";
+    private const string CombinedV4Sha = "02187572C370874D1A18A600624D3600F6F753C3B2A2667148C311359D457B93";
     private const string Summer = "ArcaneMudwaterSummerBendFishingWater";
     private const string Pike = "ArcaneMudwaterPikeShoalFishingWater";
     private const string ClosedEast = "ArcaneMudwaterCatfishPoolFishingWater";
@@ -69,7 +69,7 @@ public sealed class PrivateMissouriExteriorRouteTest : GameTest
     [
         "ToolboxMechanical", "APCBasic", "SubstationWallBasic", "WallmountSubstationElectronics",
         "MicroServoStockPart", "PowerCellSmall", "CrateWooden", Loaner,
-        "CrateBitrunSecureReward", "BitrunningObjectiveCacheStructure",
+        "CrateBitrunSecureReward", "BitrunningObjectiveCacheStructure", "ArcaneFishingBaitBread", "ArcaneFishingBaitDough",
     ];
     public override PoolSettings PoolSettings => new()
     {
@@ -100,7 +100,7 @@ public sealed class PrivateMissouriExteriorRouteTest : GameTest
         EntityUid controlled = default, movementGrid = default;
         EntityUid south = default, north = default, divider = default, crate = default, toolbox = default;
         EntityUid apc = default, substation = default, card = default;
-        EntityUid[] internalParts = [], lamps = [], rods = [];
+        EntityUid[] internalParts = [], lamps = [], rods = [], baitStock = [];
         Dictionary<string, HashSet<EntityUid>> stationCustody = [];
         HashSet<EntityUid> stationFish = [], domainFish = [];
         FixedPoint2 originalBodyDamage = default;
@@ -290,8 +290,8 @@ public sealed class PrivateMissouriExteriorRouteTest : GameTest
                     DoorStateIs(door,DoorState.Closed);
                 crate = AtEntity("CrateWooden",5.5f,25.5f);
                 Assert.That(SComp<EntityStorageComponent>(crate).Open,Is.False);
-                Assert.That(SComp<EntityStorageComponent>(crate).Contents.ContainedEntities,Is.Empty,
-                    "The actual ordinary Missouri crate is empty, not a fictional stocked gear chest.");
+                baitStock=MudwaterNativeBaitTestSupport.OriginalCrate(SEntMan,crate,server,map,grid);
+                Assert.That(OnMap("ArcaneFishingBaitBread",map).Concat(OnMap("ArcaneFishingBaitDough",map)),Is.EquivalentTo(baitStock));
                 _ = AtEntity("Rack",3.5f,25.5f);
                 _ = AtEntity("Rack",4.5f,25.5f);
                 toolbox = AtEntity("ToolboxMechanical",6.29f,25.47f);
@@ -416,12 +416,14 @@ public sealed class PrivateMissouriExteriorRouteTest : GameTest
                 {
                     Assert.That(SComp<EntityStorageComponent>(crate).Open,Is.True);
                     Assert.That(SComp<EntityStorageComponent>(crate).Contents.ContainedEntities,Is.Empty);
+                    Assert.That(baitStock.All(x=>!SEntMan.Deleted(x)&&SComp<TransformComponent>(x).MapUid==map&&SComp<TransformComponent>(x).GridUid==grid),Is.True);
+                    Assert.That(OnMap("ArcaneFishingBaitBread",map).Concat(OnMap("ArcaneFishingBaitDough",map)),Is.EquivalentTo(baitStock));
                 });
                 await PressTarget(ContentKeyFunctions.ActivateItemInWorld,crate);
                 await Server.WaitAssertion(() =>
                 {
                     Assert.That(SComp<EntityStorageComponent>(crate).Open,Is.False);
-                    Assert.That(SComp<EntityStorageComponent>(crate).Contents.ContainedEntities,Is.Empty);
+                    Assert.That(MudwaterNativeBaitTestSupport.OriginalCrate(SEntMan,crate,server,map,grid),Is.EquivalentTo(baitStock));
                 });
                 // Walk the actual cache aisle beside the other power device; do not touch or deconstruct it.
                 await WalkPath([(4,24),(3,24),(3,23)]);
@@ -526,6 +528,7 @@ public sealed class PrivateMissouriExteriorRouteTest : GameTest
                 Assert.That(SEntMan.Deleted(crate),Is.True);
                 Assert.That(internalParts.All(SEntMan.Deleted),Is.True);
                 Assert.That(rods.All(SEntMan.Deleted),Is.True);
+                Assert.That(baitStock.All(SEntMan.Deleted),Is.True);
                 Assert.That(lamps.All(SEntMan.Deleted),Is.True);
                 Assert.That(ServerSession!.AttachedEntity,Is.EqualTo(body));
                 CheckOriginalBody();
@@ -626,7 +629,8 @@ public sealed class PrivateMissouriExteriorRouteTest : GameTest
             Assert.That(OnMap(Loaner,map),Is.EquivalentTo(rods));
             Assert.That(AtEntity(Loaner,3.6f,25.55f),Is.EqualTo(rods[0]));
             Assert.That(AtEntity(Loaner,4.52f,25.53f),Is.EqualTo(rods[1]));
-            Assert.That(SComp<EntityStorageComponent>(crate).Contents.ContainedEntities,Is.Empty);
+            Assert.That(MudwaterNativeBaitTestSupport.OriginalCrate(SEntMan,crate,server,map,grid),Is.EquivalentTo(baitStock));
+            Assert.That(OnMap("ArcaneFishingBaitBread",map).Concat(OnMap("ArcaneFishingBaitDough",map)),Is.EquivalentTo(baitStock));
             CheckHardware();
             CheckOriginalBody();
             foreach (var lamp in lamps)
