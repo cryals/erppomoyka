@@ -2758,14 +2758,16 @@ entities:
     components:
     - type: Transform
       parent: 1
-      pos: 4.5,24.5
+      pos: 3.5,23.5
+      rot: 1.5707963267948966 rad
     - type: PointLight
       offset: 0,-0.25
   - uid: 343
     components:
     - type: Transform
       parent: 1
-      pos: 5.5,24.5
+      pos: 4.5,22.5
+      rot: 3.141592653589793 rad
     - type: PointLight
       offset: 0,-0.25
   - uid: 536

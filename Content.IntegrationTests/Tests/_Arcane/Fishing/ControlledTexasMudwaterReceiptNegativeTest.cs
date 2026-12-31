@@ -90,8 +90,8 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
 {
     private const string Domain = "LoneStarLake";
     private const string Profile = "ArcaneLoneStarCoveFishingWater";
-    private const string ResourceSha = "53EE4F808C737757A98C8F0E9334BF8BB9C3241B77A8B0876080EA7565A105FF";
-    private const string MudwaterResourceSha = "647616E09818B9E0A06A3C790EFE6C40BEB510214CDCF34B2C5D32BF158BFF10";
+    private const string ResourceSha = "E14E9A0177087A5CE77A8DBBA58D2691B7F151CCA4A357181BA841F4C634BEE9";
+    private const string MudwaterResourceSha = "011439A3FCC89CEC082759E097D2A564BE54A89A4460E15B63724F6D8B33A142";
     public override PoolSettings PoolSettings => new()
     {
         Connected = true, InLobby = true, DummyTicker = false, Fresh = true, Destructive = true,

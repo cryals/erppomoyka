@@ -17,8 +17,8 @@ public sealed class PrivateFishingCabinSwitchTest : InteractionTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true, Fresh = true, Destructive = true };
 
-    [TestCase("lone-star-lake",5,18,5,19,12,20,11,20,5,21,6,21,10,21)]
-    [TestCase("mudwater-river",7,26,7,25,8,20,7,20,4,24,5,24,4,20)]
+    [TestCase("lone-star-lake",5,18,5,19,12,20,11,20,5,21,6,21,9,19)]
+    [TestCase("mudwater-river",7,26,7,25,8,20,7,20,3,23,4,22,4,20)]
     public async Task OriginalThreeLightsHaveTwoIndependentPhysicalWallSwitches(
         string name, int ax, int ay, int aaX, int aaY, int bx, int by, int baX, int baY,
         int lamp1X, int lamp1Y, int lamp2X, int lamp2Y, int lamp3X, int lamp3Y)

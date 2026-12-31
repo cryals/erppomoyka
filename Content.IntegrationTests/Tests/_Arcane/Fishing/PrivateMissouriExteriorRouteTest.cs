@@ -57,7 +57,7 @@ public sealed class PrivateMissouriExteriorRouteTest : GameTest
 {
     private static readonly ResPath Resource = new("/Maps/_Arcane/Bitrun/fishing/mudwater-river.yml");
     private const string Domain = "MudwaterRiver";
-    private const string CombinedV4Sha = "647616E09818B9E0A06A3C790EFE6C40BEB510214CDCF34B2C5D32BF158BFF10";
+    private const string CombinedV4Sha = "011439A3FCC89CEC082759E097D2A564BE54A89A4460E15B63724F6D8B33A142";
     private const string Summer = "ArcaneMudwaterSummerBendFishingWater";
     private const string Pike = "ArcaneMudwaterPikeShoalFishingWater";
     private const string ClosedEast = "ArcaneMudwaterCatfishPoolFishingWater";
@@ -310,7 +310,7 @@ public sealed class PrivateMissouriExteriorRouteTest : GameTest
                 internalParts = PartContainers.Select(c=>containers.GetContainer(substation,c).ContainedEntities.Single()).ToArray();
                 Assert.That(internalParts.Distinct().Count(),Is.EqualTo(3));
                 CheckHardware();
-                lamps = [AtEntity("Poweredlight",4.5f,24.5f),AtEntity("Poweredlight",5.5f,24.5f),
+                lamps = [AtEntity("Poweredlight",3.5f,23.5f),AtEntity("Poweredlight",4.5f,22.5f),
                     AtEntity("Poweredlight",4.5f,20.5f)];
                 Assert.That(OnMap("Poweredlight",map),Is.EquivalentTo(lamps));
                 Assert.That(OnMap("DebugAPCRecharging",map),Is.Empty);

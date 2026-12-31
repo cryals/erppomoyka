@@ -48,7 +48,7 @@ public sealed class PrivateTexasExteriorRouteTest : GameTest
 {
     private static readonly ResPath Resource = new("/Maps/_Arcane/Bitrun/fishing/lone-star-lake.yml");
     private const string Domain = "LoneStarLake";
-    private const string CombinedV4Sha = "53EE4F808C737757A98C8F0E9334BF8BB9C3241B77A8B0876080EA7565A105FF";
+    private const string CombinedV4Sha = "E14E9A0177087A5CE77A8DBBA58D2691B7F151CCA4A357181BA841F4C634BEE9";
     public override PoolSettings PoolSettings => new()
     {
         Connected = true, InLobby = true, DummyTicker = false, Fresh = true, Destructive = true,
@@ -201,14 +201,14 @@ public sealed class PrivateTexasExteriorRouteTest : GameTest
                 Assert.That(stock.Distinct().Count(), Is.EqualTo(20));
                 rods = OnMap("ArcaneLoneStarLoanerRod",map).ToArray();
                 Assert.That(rods, Has.Length.EqualTo(6));
-                apc = AtEntity("APCBasic",9.5f,18.5f);
+                apc = AtEntity("APCBasic",12.5f,21.5f);
                 substation = AtEntity("SubstationWallBasic",7.5f,18.5f);
                 internalParts = new[] { "board", "servo", "powercell" }.Select(c =>
                     containers.GetContainer(substation,c).ContainedEntities.Single()).ToArray();
                 Assert.That(internalParts.Select(p=>SComp<MetaDataComponent>(p).EntityPrototype?.ID),
                     Is.EquivalentTo(new[] { "WallmountSubstationElectronics", "MicroServoStockPart", "PowerCellSmall" }));
                 lamps = new[] { AtEntity("Poweredlight",5.5f,21.5f), AtEntity("Poweredlight",6.5f,21.5f),
-                    AtEntity("Poweredlight",10.5f,21.5f) };
+                    AtEntity("Poweredlight",9.5f,19.5f) };
                 Assert.That(OnMap("DebugAPCRecharging",map), Is.Empty);
                 Assert.That(OnMap("CrateBitrunSecureReward",map), Is.Empty);
             });
@@ -356,8 +356,6 @@ public sealed class PrivateTexasExteriorRouteTest : GameTest
                 await Server.WaitAssertion(() =>
                 {
                     Shelter(9,19,true);
-                    Assert.That(AtEntity("APCBasic",9.5f,18.5f),Is.EqualTo(apc));
-                    Assert.That(interaction.InRangeUnobstructed(avatar,apc),Is.True);
                     CheckOriginals();
                 });
                 await WalkPath([(9,20),(10,20),(10,21)]);
@@ -375,6 +373,9 @@ public sealed class PrivateTexasExteriorRouteTest : GameTest
                 await WalkPath([(10,20),(11,20)]);
                 await Server.WaitAssertion(() =>
                 {
+                    Shelter(11,20,true);
+                    Assert.That(AtEntity("APCBasic",12.5f,21.5f),Is.EqualTo(apc));
+                    Assert.That(interaction.InRangeUnobstructed(avatar,apc),Is.True);
                     CheckOriginals();
                     Assert.That(run.ActiveConnections,Does.Contain(avatar));
                     Assert.That(ServerSession!.AttachedEntity,Is.EqualTo(avatar));

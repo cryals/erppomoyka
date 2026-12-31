@@ -5,7 +5,7 @@ meta:
   forkId: ""
   forkVersion: ""
   time: 12/21/2026 16:23:39
-  entityCount: 502
+  entityCount: 507
 maps: []
 grids:
 - 1
@@ -2805,12 +2805,22 @@ entities:
     components:
     - type: Transform
       parent: 1
-      pos: 9.5,18.5
+      pos: 12.5,21.5
   - uid: 517
     components:
     - type: Transform
       parent: 1
       pos: 9.5,19.5
+  - uid: 518
+    components:
+    - type: Transform
+      parent: 1
+      pos: 12.5,20.5
+  - uid: 519
+    components:
+    - type: Transform
+      parent: 1
+      pos: 11.5,20.5
 - proto: CarpetGreen
   entities:
   - uid: 478
@@ -2852,8 +2862,8 @@ entities:
   - uid: 461
     components:
     - type: Transform
-      rot: 3.141592653589793 rad
-      pos: 9.5,18.5
+      rot: -1.5707963267948966 rad
+      pos: 12.5,21.5
       parent: 1
 - proto: Paper
   entities:
@@ -2882,7 +2892,8 @@ entities:
     components:
     - type: Transform
       parent: 1
-      pos: 10.5,21.5
+      pos: 9.5,19.5
+      rot: 1.5707963267948966 rad
     - type: PointLight
       offset: 0,-0.25
 - proto: Rack
@@ -3001,7 +3012,7 @@ entities:
     components:
     - type: Transform
       parent: 1
-      pos: 9.5,18.5
+      pos: 12.5,21.5
   - uid: 508
     components:
     - type: Transform
@@ -3032,6 +3043,21 @@ entities:
     - type: Transform
       parent: 1
       pos: 8.5,20.5
+  - uid: 520
+    components:
+    - type: Transform
+      parent: 1
+      pos: 10.5,20.5
+  - uid: 521
+    components:
+    - type: Transform
+      parent: 1
+      pos: 11.5,20.5
+  - uid: 522
+    components:
+    - type: Transform
+      parent: 1
+      pos: 12.5,20.5
 - proto: SignalSwitch
   entities:
   - uid: 509

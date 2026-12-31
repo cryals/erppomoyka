@@ -18,6 +18,7 @@ using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
 using Robust.Shared.Utility;
 using Robust.UnitTesting.Pool;
 
@@ -36,8 +37,8 @@ public sealed class PrivateFishingCabinFinitePowerTest : GameTest
         Map = PoolManager.TestMap,
     };
 
-    [TestCase("lone-star-lake","53EE4F808C737757A98C8F0E9334BF8BB9C3241B77A8B0876080EA7565A105FF",9,18,7,18,50,266,1,7,13)]
-    [TestCase("mudwater-river","647616E09818B9E0A06A3C790EFE6C40BEB510214CDCF34B2C5D32BF158BFF10",8,25,2,24,70,304,9,11,15)]
+    [TestCase("lone-star-lake","E14E9A0177087A5CE77A8DBBA58D2691B7F151CCA4A357181BA841F4C634BEE9",12,21,7,18,50,266,1,10,15)]
+    [TestCase("mudwater-river","011439A3FCC89CEC082759E097D2A564BE54A89A4460E15B63724F6D8B33A142",8,25,2,24,70,304,9,11,15)]
     public async Task OriginalCabinLampsUseRealFiniteStockBatteryAndRecoverFromNativeCableReflood(
         string name,string hash,int serviceX,int serviceY,int subX,int subY,int roofCount,int waterCount,int decorativeLights,int mvCount,int lvCount)
     {
@@ -50,9 +51,9 @@ public sealed class PrivateFishingCabinFinitePowerTest : GameTest
         var tileDefs = Server.ResolveDependency<ITileDefinitionManager>();
         var isTexas = name=="lone-star-lake";
         var mvCell = isTexas ? new Vector2i(7,20) : new Vector2i(3,23);
-        var lvCell = isTexas ? new Vector2i(9,19) : new Vector2i(7,25);
+        var lvCell = isTexas ? new Vector2i(11,20) : new Vector2i(7,25);
         var mvStand = isTexas ? new Vector2i(6,20) : new Vector2i(4,23);
-        var lvStand = isTexas ? new Vector2i(9,20) : new Vector2i(7,24);
+        var lvStand = isTexas ? new Vector2i(10,20) : new Vector2i(7,24);
         var receiverSystem = SEntMan.System<PowerReceiverSystem>();
         MapId? isolated = null;
         EntityUid grid = default, substation = default, apc = default, mvCable = default, lvCable = default;
@@ -78,7 +79,7 @@ public sealed class PrivateFishingCabinFinitePowerTest : GameTest
                 Assert.That(At("CableMV",subX+.5f,subY+.5f),Is.Not.EqualTo(mvCable));
                 Assert.That(At("CableApcExtension",serviceX+.5f,serviceY+.5f),Is.Not.EqualTo(lvCable));
                 Assert.That(TileAt(mvCell).TypeId,Is.EqualTo(tileDefs["FloorWood"].TileId));
-                Assert.That(TileAt(lvCell).TypeId,Is.EqualTo(tileDefs["FloorWood"].TileId));
+                Assert.That(TileAt(lvCell).TypeId,Is.EqualTo(tileDefs[isTexas ? "FloorWoodLarge" : "FloorWood"].TileId));
                 Assert.That(OnGrid("APCBasic"),Has.Count.EqualTo(1));
                 Assert.That(OnGrid("SubstationWallBasic"),Has.Count.EqualTo(1));
                 Assert.That(OnGrid("CableMV"),Has.Count.EqualTo(mvCount));
@@ -99,14 +100,67 @@ public sealed class PrivateFishingCabinFinitePowerTest : GameTest
                 [
                     At("Poweredlight",5.5f,21.5f),
                     At("Poweredlight",6.5f,21.5f),
-                    At("Poweredlight",10.5f,21.5f),
+                    At("Poweredlight",9.5f,19.5f),
                 ] :
                 [
-                    At("Poweredlight",4.5f,24.5f),
-                    At("Poweredlight",5.5f,24.5f),
+                    At("Poweredlight",3.5f,23.5f),
+                    At("Poweredlight",4.5f,22.5f),
                     At("Poweredlight",4.5f,20.5f),
                 ];
                 Assert.That(OnGrid("Poweredlight"),Is.EquivalentTo(lamps));
+                if (isTexas)
+                {
+                    (EntityUid Lamp, Vector2 Wall, double Radians)[] mounts =
+                    [
+                        (lamps[0], new Vector2(5.5f,22.5f), 0),
+                        (lamps[1], new Vector2(6.5f,22.5f), 0),
+                        (lamps[2], new Vector2(8.5f,19.5f), Math.PI/2),
+                    ];
+                    foreach (var (lamp, wallPos, radians) in mounts)
+                    {
+                        var mountTx = SComp<TransformComponent>(lamp);
+                        var wall = At("WallWood",wallPos.X,wallPos.Y);
+                        var wallTx = SComp<TransformComponent>(wall);
+                        Assert.That(mountTx.Anchored,Is.True);
+                        Assert.That(wallTx.Anchored,Is.True);
+                        Assert.That(Math.Abs(Angle.ShortestDistance(mountTx.LocalRotation,new Angle(radians)).Theta),Is.LessThan(0.0001));
+                        Assert.That(Vector2.Distance(mountTx.LocalPosition + mountTx.LocalRotation.RotateVec(Vector2.UnitY),wallTx.LocalPosition),Is.LessThan(0.0001f));
+                        var cable = At("CableApcExtension",mountTx.LocalPosition.X,mountTx.LocalPosition.Y);
+                        Assert.That(SComp<TransformComponent>(cable).Anchored,Is.True);
+                        Assert.That(SComp<ExtensionCableReceiverComponent>(lamp).ReceptionRange,Is.EqualTo(3));
+                    }
+                    var apcTx = SComp<TransformComponent>(apc);
+                    Assert.That(apcTx.Coordinates,Is.EqualTo(SComp<TransformComponent>(At("WallWood",12.5f,21.5f)).Coordinates));
+                    Assert.That(Math.Abs(Angle.ShortestDistance(apcTx.LocalRotation,new Angle(-Math.PI/2)).Theta),Is.LessThan(0.0001));
+                    Assert.That(SComp<TransformComponent>(At("BitrunningExitMarker",11.5f,21.5f)).Coordinates,Is.Not.EqualTo(apcTx.Coordinates));
+                }
+                if (!isTexas)
+                {
+                    (EntityUid Lamp, Vector2 Wall, double Radians)[] mounts =
+                    [
+                        (lamps[0], new Vector2(2.5f,23.5f), Math.PI/2),
+                        (lamps[1], new Vector2(4.5f,21.5f), Math.PI),
+                        (lamps[2], new Vector2(4.5f,21.5f), 0),
+                    ];
+                    foreach (var (lamp, wallPos, radians) in mounts)
+                    {
+                        var mountTx = SComp<TransformComponent>(lamp);
+                        var wall = At("WallWood",wallPos.X,wallPos.Y);
+                        var wallTx = SComp<TransformComponent>(wall);
+                        Assert.That(mountTx.Anchored,Is.True);
+                        Assert.That(wallTx.Anchored,Is.True);
+                        Assert.That(mountTx.GridUid,Is.EqualTo(grid));
+                        Assert.That(wallTx.GridUid,Is.EqualTo(grid));
+                        var difference = Math.Abs(Angle.ShortestDistance(mountTx.LocalRotation,new Angle(radians)).Theta);
+                        Assert.That(difference,Is.LessThan(0.0001));
+                        var offset = mountTx.LocalRotation.RotateVec(Vector2.UnitY);
+                        Assert.That(Vector2.Distance(mountTx.LocalPosition + offset,wallTx.LocalPosition),Is.LessThan(0.0001f),
+                            "Stock wall-light artwork offset now points to a real adjacent wood wall, not empty floor/rack/crate.");
+                        var cable = At("CableApcExtension",mountTx.LocalPosition.X,mountTx.LocalPosition.Y);
+                        Assert.That(SComp<TransformComponent>(cable).Anchored,Is.True);
+                        Assert.That(SComp<ExtensionCableReceiverComponent>(lamp).ReceptionRange,Is.EqualTo(3));
+                    }
+                }
                 foreach(var lamp in lamps)
                     probes.Add(SEntMan.AddComponent<PrivateCabinPowerRampProbeComponent>(lamp));
                 Assert.That(OnGrid("WoodDoor"),Has.Count.EqualTo(3));
@@ -358,8 +412,9 @@ public sealed class PrivateFishingCabinFinitePowerTest : GameTest
                         $"Actual energized source-side provider {uid} at {xform.Coordinates} is still eligible for lamp {lamp} at {lampTx.Coordinates} after LV cut.");
                 }
             }
-            Assert.That(sourceProviders,Is.EquivalentTo(new[] {apc,endpoint}),
-                "Only the original APC and its endpoint cable remain on the energized side; no alternate source-side cable route.");
+            var expectedSourceProviders = isTexas ? new[] { apc,endpoint,At("CableApcExtension",12.5f,20.5f) } : new[] {apc,endpoint};
+            Assert.That(sourceProviders,Is.EquivalentTo(expectedSourceProviders),
+                "Only the exact authored APC and expected endpoint/short source-side segment remain energized; every provider still obeys stock range and cannot reach any lamp.");
             foreach(var lamp in lamps)
             {
                 var receiver=SComp<ApcPowerReceiverComponent>(lamp);
@@ -409,14 +464,16 @@ public sealed class PrivateFishingCabinFinitePowerTest : GameTest
                 Assert.That(SComp<TransformComponent>(original).Anchored,Is.True);
                 Assert.That(SComp<TransformComponent>(original).Coordinates,Is.EqualTo(Center(cell)));
                 var originalTile=TileAt(cell);
-                Assert.That(originalTile.TypeId,Is.EqualTo(tileDefs["FloorWood"].TileId));
+                var largeWood = isTexas && cell == lvCell;
+                var floorItemProto = largeWood ? "FloorTileItemWoodLarge" : "FloorTileItemWood";
+                Assert.That(originalTile.TypeId,Is.EqualTo(tileDefs[largeWood ? "FloorWoodLarge" : "FloorWood"].TileId));
                 // The actual existing integration actor has a hand and DoAfter. This controlled
                 // disconnected fixture supplies crowbar/cutter, never ordinary player availability.
                 var actor=SEntMan.SpawnEntity("InteractionTestMob",Center(stand));
                 var crowbar=SEntMan.SpawnEntity("Crowbar",Center(stand));
                 var cutter=SEntMan.SpawnEntity("Wirecutter",Center(stand));
                 repair=new NativeRepair(actor,crowbar,cutter,original,cell,stand,originalTile,cableProto,coilProto,
-                    OnGrid(cableProto).ToHashSet(),OnGrid(coilProto).ToHashSet(),OnGrid("FloorTileItemWood").ToHashSet());
+                    floorItemProto,OnGrid(cableProto).ToHashSet(),OnGrid(coilProto).ToHashSet(),OnGrid(floorItemProto).ToHashSet());
                 Pickup(repair,crowbar);
                 InteractOnFloor(repair,crowbar);
             });
@@ -427,7 +484,7 @@ public sealed class PrivateFishingCabinFinitePowerTest : GameTest
                 Assert.That(TileAt(cell).TypeId,Is.EqualTo(tileDefs["Plating"].TileId));
                 Assert.That(OnGrid(cableProto),Is.EquivalentTo(repair.CablesBefore));
                 Assert.That(SComp<TransformComponent>(original).Anchored,Is.True);
-                repair.FloorItem=OnGrid("FloorTileItemWood").Except(repair.FloorBefore).Single();
+                repair.FloorItem=OnGrid(repair.FloorItemProto).Except(repair.FloorBefore).Single();
                 Assert.That(CellOf(repair.FloorItem),Is.EqualTo(cell));
                 Assert.That(SComp<StackComponent>(repair.FloorItem).Count,Is.EqualTo(1));
                 Release(repair,repair.Crowbar);
@@ -489,7 +546,7 @@ public sealed class PrivateFishingCabinFinitePowerTest : GameTest
             {
                 Assert.That(TileAt(repair.Cell),Is.EqualTo(repair.OriginalTile));
                 Assert.That(SEntMan.Deleted(repair.FloorItem),Is.True);
-                Assert.That(OnGrid("FloorTileItemWood"),Is.EquivalentTo(repair.FloorBefore));
+                Assert.That(OnGrid(repair.FloorItemProto),Is.EquivalentTo(repair.FloorBefore));
                 Assert.That(SEntMan.Deleted(repair.Original),Is.True);
                 Assert.That(At(repair.CableProto,repair.Cell.X+.5f,repair.Cell.Y+.5f),Is.EqualTo(repair.Replacement));
                 Assert.That(SComp<TransformComponent>(repair.Replacement).Anchored,Is.True);
@@ -527,7 +584,7 @@ public sealed class PrivateFishingCabinFinitePowerTest : GameTest
     }
 
     private sealed record NativeRepair(EntityUid Actor,EntityUid Crowbar,EntityUid Cutter,EntityUid Original,
-        Vector2i Cell,Vector2i Stand,Tile OriginalTile,string CableProto,string CoilProto,
+        Vector2i Cell,Vector2i Stand,Tile OriginalTile,string CableProto,string CoilProto,string FloorItemProto,
         HashSet<EntityUid> CablesBefore,HashSet<EntityUid> CoilsBefore,HashSet<EntityUid> FloorBefore)
     {
         public EntityUid FloorItem;

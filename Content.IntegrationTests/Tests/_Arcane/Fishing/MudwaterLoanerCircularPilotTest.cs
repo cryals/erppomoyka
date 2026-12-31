@@ -582,7 +582,7 @@ public sealed class MudwaterLoanerCircularPilotTest : GameTest
                     Assert.That(lamp.CurrentLit, Is.True);
                     lampPositions.Add(xform.Coordinates);
                 }
-                Assert.That(lampPositions, Is.EquivalentTo(new[] { At(grid, 4.5f, 24.5f), At(grid, 5.5f, 24.5f), At(grid, 4.5f, 20.5f) }));
+                Assert.That(lampPositions, Is.EquivalentTo(new[] { At(grid, 3.5f, 23.5f), At(grid, 4.5f, 22.5f), At(grid, 4.5f, 20.5f) }));
             });
         }
         finally
