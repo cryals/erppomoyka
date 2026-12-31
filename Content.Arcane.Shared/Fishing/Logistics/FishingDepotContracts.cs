@@ -47,9 +47,12 @@ public readonly record struct FishingDepotPartPreview(NetEntity Item, string? Pr
 public readonly record struct FishingDepotSlotPreview(
     FishingRigSlot Slot, FishingDepotPartPreview? Installed, FishingDepotPartPreview? Proposed);
 
-/// <summary>Server-visible inventory and plan for one authorised actor. This does not grant edit permission.</summary>
+/// <summary>Server-visible inventory and plan for one authorised actor. DraftComplete describes
+/// only the compatible parts in the current versioned draft, not permission or guaranteed output.
+/// DraftMissingSlot is the first definitely missing required attachment, when known.</summary>
 [Serializable, NetSerializable]
 public sealed record FishingDepotSnapshot(
     FishingDepotResult Status, NetEntity? Depot, ulong InventoryGeneration, ulong DraftId, uint Revision,
     NetEntity? SelectedRig, FishingDepotEntry[] Inventory, FishingDepotSlotPreview[] Slots, NetEntity? ReadyOutput, ulong ReadyTicket = 0, bool RecoverAtDepot = false,
-    string? DepotPrototype = null, string? DepotLiteralName = null);
+    string? DepotPrototype = null, string? DepotLiteralName = null, bool DraftComplete = false,
+    FishingRigSlot? DraftMissingSlot = null);

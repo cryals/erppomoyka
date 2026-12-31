@@ -1371,6 +1371,274 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
         }
     }
 
+    private static PoolSettings StarterAssemblyFreshPair => new()
+    {
+        Connected = true, Dirty = true, Fresh = true, Destructive = true,
+    };
+
+    [TestCase(1f, "en-US", false)]
+    [TestCase(1.75f, "ru-RU", true)]
+    [PairConfig(nameof(StarterAssemblyFreshPair))]
+    public async Task ActualStarterAssemblyUsesEveryNativeClientStageAndReturnsOriginalGraph(float scale, string culture, bool floatOnly)
+    {
+        PreFinalizeHook += () =>
+        {
+            var result = TestContext.CurrentContext.Result;
+            if (result.Outcome.Status != global::NUnit.Framework.Interfaces.TestStatus.Failed)
+                return;
+            TestContext.Out.WriteLine(result.Message);
+            TestContext.Out.WriteLine(result.StackTrace);
+        };
+        Station station = null!;
+        EntityUid original = default;
+        NetEntity netRig = default;
+        var originalParts = new Dictionary<FishingRigSlot, EntityUid>();
+        var netParts = new Dictionary<FishingRigSlot, NetEntity>();
+        FishingDepotSnapshot accepted = null!;
+        var oldScale = 0f;
+        var oldAuto = true;
+        var oldCulture = "";
+        await Client.WaitAssertion(() =>
+        {
+            oldScale = Client.CfgMan.GetCVar(Robust.Shared.CVars.DisplayUIScale);
+            oldAuto = Client.CfgMan.GetCVar(Robust.Shared.CVars.ResAutoScaleEnabled);
+            oldCulture = Client.CfgMan.GetCVar(Robust.Shared.CVars.LocCultureName);
+        });
+        try
+        {
+            await Client.WaitPost(() =>
+            {
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.ResAutoScaleEnabled, false);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, scale);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.LocCultureName, culture);
+                Assert.That(Client.ResolveDependency<Robust.Shared.Localization.ILocalizationManager>().DefaultCulture!.Name,
+                    Is.EqualTo(culture));
+            });
+            await RunTicks(8);
+            await Server.WaitAssertion(() => station = SpawnStation(MapData.MapUid, MapData.MapId, MapData.Grid));
+            await WaitForPower(station.Bench);
+            await Server.WaitAssertion(() =>
+            {
+                original = Deposit("ArcaneFishingRig");
+                netRig = SEntMan.GetNetEntity(original);
+                foreach (var (slot, proto, _) in Parts)
+                {
+                    var physical = Deposit(slot == FishingRigSlot.Body && floatOnly ? "ArcaneFishingBodyFloatTele" : proto);
+                    originalParts.Add(slot, physical);
+                    netParts.Add(slot, SEntMan.GetNetEntity(physical));
+                }
+                AssertUnmoved();
+                Assert.That(Depot.GetSnapshot(SPlayer, station.Bench).DraftComplete, Is.False);
+            });
+            await OpenActualAssembly(station);
+            await Activate(() => Row(netRig));
+            await WaitForDraft(station);
+            await Sync();
+            await ReadDraft(0);
+            await CheckClientReadiness(false, FishingRigSlot.Body);
+            var slotOrder = Parts.Select(part => part.Slot).ToArray();
+            for (var index = 0; index < slotOrder.Length; index++)
+            {
+                var slot = slotOrder[index];
+                // The first slot is selected by Begin; all later slots use their actual existing button.
+                if (index != 0)
+                    await Activate(() => Shortcut(slot));
+                var before = accepted;
+                await Activate(() => Row(netParts[slot])); // A real preview is not an accepted stage.
+                await Server.WaitAssertion(() =>
+                {
+                    var current = Depot.GetSnapshot(SPlayer, station.Bench);
+                    Assert.That(current.DraftId, Is.EqualTo(before.DraftId));
+                    Assert.That(current.Revision, Is.EqualTo(before.Revision));
+                    Assert.That(current.InventoryGeneration, Is.EqualTo(before.InventoryGeneration));
+                    Assert.That(current.Slots, Is.EqualTo(before.Slots));
+                    Assert.That(current.DraftComplete, Is.EqualTo(before.DraftComplete));
+                    AssertUnmoved();
+                });
+                await Client.WaitAssertion(() =>
+                {
+                    Assert.That(FieldButton("_stage").VisibleInTree && !FieldButton("_stage").Disabled, Is.True);
+                    Assert.That(ReadField<FishingDepotEntry?>(GetWindow<FishingDepotWindow>(), "_candidate")?.Item,
+                        Is.EqualTo(netParts[slot]));
+                    Assert.That(FieldButton("_commit").Disabled, Is.EqualTo(!before.DraftComplete));
+                });
+                await Activate(() => FieldButton("_stage")); // Native Return on the actual live button; BUI wire Stage only.
+                await ReadDraft(index + 1);
+                var complete = index == 4 || index == 3 && !floatOnly;
+                FishingRigSlot? next = complete ? null : slotOrder[index + 1];
+                await CheckClientReadiness(complete, next);
+                await Client.WaitAssertion(() =>
+                    Assert.That(UiMan.KeyboardFocused, Is.SameAs(complete ? FieldButton("_commit") : Shortcut(next!.Value)),
+                        "The real Stage acknowledgement must focus a meaningful next action, not an impossible Commit."));
+            }
+            // Exactly five BUI Stage acknowledgements precede final Commit. Only now may any item move.
+            Assert.That(accepted.Revision, Is.EqualTo(5u));
+            await Activate(() => FieldButton("_commit"));
+            ulong ticket = 0;
+            await Server.WaitAssertion(() =>
+            {
+                var state = Depot.GetSnapshot(SPlayer, station.Bench);
+                ticket = state.ReadyTicket;
+                Assert.That(ticket, Is.Not.Zero);
+                Assert.That(state.ReadyOutput, Is.EqualTo(netRig));
+                Assert.That(state.DraftId, Is.Zero);
+                Assert.That(state.DraftComplete, Is.False);
+                Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.RodsContainer).ContainedEntities, Is.Empty);
+                Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.StockContainer).ContainedEntities, Is.Empty);
+                Assert.That(ReadyBin(station).ContainedEntities, Is.EqualTo(new[] { original }));
+                AssertMounted();
+            });
+            await Client.WaitAssertion(() =>
+            {
+                var state = ReadField<FishingDepotSnapshot>(GetWindow<FishingDepotWindow>(), "_snapshot");
+                Assert.That(state.ReadyTicket, Is.EqualTo(ticket));
+                Assert.That(state.ReadyOutput, Is.EqualTo(netRig));
+            });
+            await Activate(() => FieldButton("_collect"));
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(HandSys.IsHolding(SPlayer, original), Is.True);
+                Assert.That(ReadyBin(station).ContainedEntities, Is.Empty);
+                Assert.That(Depot.GetSnapshot(SPlayer, station.Bench).ReadyTicket, Is.Zero);
+                Assert.That(Depot.GetSnapshot(SPlayer, station.Bench).ReadyOutput, Is.Null);
+                Assert.That(Depot.GetSnapshot(SPlayer, station.Bench).DraftId, Is.Zero);
+                AssertMounted();
+            });
+            TestContext.Progress.WriteLine($"Actual {culture} starter assembly: five real client stages, same rig and five original part UIDs, owner collection; float-only={floatOnly}.");
+        }
+        finally
+        {
+            if (station is not null)
+                await Server.WaitPost(() => SUiSys.CloseUi(station.Bench, Key, SPlayer));
+            await Client.WaitPost(() =>
+            {
+                Client.ResolveDependency<IInputManager>().ReleaseAllKeys();
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.LocCultureName, oldCulture);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.ResAutoScaleEnabled, oldAuto);
+                Client.CfgMan.SetCVar(Robust.Shared.CVars.DisplayUIScale, oldScale);
+            });
+        }
+
+        EntityUid Deposit(string prototype)
+        {
+            // Fixture supplies only existing public loose objects through the actual hand/depot route.
+            var item = SSpawnAtPosition(prototype, At(station.Grid, 0, 0));
+            Assert.That(HandSys.TryPickupAnyHand(SPlayer, item, animate: false), Is.True);
+            Assert.That(Depot.TryDeposit(SPlayer, station.Rack, item), Is.EqualTo(FishingDepotResult.Success));
+            Assert.That(HandSys.IsHolding(SPlayer, item), Is.False);
+            return item;
+        }
+
+        void AssertUnmoved()
+        {
+            Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.RodsContainer).ContainedEntities,
+                Is.EqualTo(new[] { original }));
+            Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.StockContainer).ContainedEntities,
+                Is.EquivalentTo(originalParts.Values));
+            Assert.That(ReadyBin(station).ContainedEntities, Is.Empty);
+            foreach (var (_, _, container) in Parts)
+                Assert.That(Containers.GetContainer(original, container).ContainedEntities, Is.Empty);
+            Assert.That(HandSys.IsHolding(SPlayer, original), Is.False);
+        }
+
+        void AssertMounted()
+        {
+            foreach (var (slot, proto, container) in Parts)
+            {
+                var item = originalParts[slot];
+                Assert.That(Containers.GetContainer(original, container).ContainedEntities, Is.EqualTo(new[] { item }));
+                Assert.That(SComp<MetaDataComponent>(item).EntityPrototype?.ID,
+                    Is.EqualTo(slot == FishingRigSlot.Body && floatOnly ? "ArcaneFishingBodyFloatTele" : proto));
+            }
+            Assert.That(SComp<MetaDataComponent>(original).EntityPrototype?.ID, Is.EqualTo("ArcaneFishingRig"));
+            Assert.That(Containers.GetContainer(original, "fishing-accessory").ContainedEntities, Is.Empty);
+        }
+
+        async Task ReadDraft(int count)
+        {
+            await Server.WaitAssertion(() =>
+            {
+                var state = Depot.GetSnapshot(SPlayer, station.Bench);
+                Assert.That(state.Status, Is.EqualTo(FishingDepotResult.Success));
+                Assert.That(state.DraftId, Is.Not.Zero);
+                if (accepted != null)
+                    Assert.That(state.DraftId, Is.EqualTo(accepted.DraftId));
+                Assert.That(state.SelectedRig, Is.EqualTo(netRig));
+                Assert.That(state.Revision, Is.EqualTo((uint) count));
+                Assert.That(state.ReadyTicket, Is.Zero);
+                Assert.That(state.ReadyOutput, Is.Null);
+                Assert.That(state.Slots.Count(part => part.Proposed != null), Is.EqualTo(count));
+                Assert.That(state.Slots.All(part => part.Installed == null), Is.True);
+                foreach (var (slot, _, _) in Parts.Take(count))
+                    Assert.That(state.Slots.Single(part => part.Slot == slot).Proposed?.Item, Is.EqualTo(netParts[slot]));
+                var complete = count == 5 || count == 4 && !floatOnly;
+                Assert.That(state.DraftComplete, Is.EqualTo(complete));
+                Assert.That(state.DraftMissingSlot, Is.EqualTo(complete ? (FishingRigSlot?) null : Parts[count].Slot));
+                AssertUnmoved();
+                accepted = state;
+            });
+        }
+
+        async Task CheckClientReadiness(bool complete, FishingRigSlot? next)
+        {
+            await Client.WaitAssertion(() =>
+            {
+                var window = GetWindow<FishingDepotWindow>();
+                var state = ReadField<FishingDepotSnapshot>(window, "_snapshot");
+                Assert.That(state.DraftId, Is.EqualTo(accepted.DraftId));
+                Assert.That(state.Revision, Is.EqualTo(accepted.Revision));
+                Assert.That(state.DraftComplete, Is.EqualTo(complete));
+                Assert.That(state.DraftMissingSlot, Is.EqualTo(next));
+                Assert.That(FieldButton("_commit").VisibleInTree, Is.True);
+                Assert.That(FieldButton("_commit").Disabled, Is.EqualTo(!complete));
+                if (next is { } missing)
+                {
+                    var status = GetControlFromField<RichTextLabel>("_status", window);
+                    Assert.That(status.VisibleInTree, Is.True);
+                    Assert.That(status.GetMessage(), Does.Contain(Loc.GetString("fishing-depot-draft-missing",
+                        ("part", FishingDepotWindow.SlotName(missing)))));
+                    Assert.That(Shortcut(missing).VisibleInTree && !Shortcut(missing).Disabled, Is.True);
+                }
+            });
+        }
+
+        Button Row(NetEntity uid)
+            => GetControlFromField<BoxContainer>("_entries", GetWindow<FishingDepotWindow>())
+                .Children.OfType<FishingDepotBoardButton>().Single(row => row.Item == uid);
+        Button FieldButton(string field) => GetControlFromField<Button>(field, GetWindow<FishingDepotWindow>());
+        Button Shortcut(FishingRigSlot slot)
+            => ReadField<Dictionary<FishingRigSlot, FishingDepotBoardButton>>(GetWindow<FishingDepotWindow>(), "_shortcutButtons")[slot];
+
+        async Task Activate(Func<Button> control)
+        {
+            await Client.WaitAssertion(() =>
+            {
+                var button = control();
+                Assert.That(button.VisibleInTree && button.CanKeyboardFocus && !button.Disabled, Is.True);
+                button.GrabKeyboardFocus();
+                Assert.That(UiMan.KeyboardFocused, Is.SameAs(button));
+            });
+            await Press(Keyboard.Key.Return);
+            await Sync();
+        }
+
+        async Task Press(Keyboard.Key key)
+        {
+            await Client.WaitPost(() => Client.ResolveDependency<IInputManager>()
+                .KeyDown(new KeyEventArgs(key, false, false, false, false, false, 0)));
+            await RunTicks(1);
+            await Client.WaitPost(() => Client.ResolveDependency<IInputManager>()
+                .KeyUp(new KeyEventArgs(key, false, false, false, false, false, 0)));
+            await RunTicks(1);
+        }
+
+        async Task Sync()
+        {
+            await RunTicks(20);
+            await Pair.RunUntilSynced();
+        }
+    }
+
     [Test]
     public async Task ActualWorkbenchBuiCommitAndCollectSameRigThroughOwnerRecoveryAndViewerClose()
     {

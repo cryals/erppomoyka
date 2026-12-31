@@ -79,9 +79,31 @@ public sealed partial class FishingDepotSystem
             }
         }
 
+        // The same server predicate as Commit. This is compatible-part readiness only;
+        // actual Commit still rechecks access, draft, output, capacity and every physical transfer.
+        var draftComplete = draft != null && Compatible(draft.Proposed, requireComplete: true);
+        FishingRigSlot? missingRequiredSlot = null;
+        if (draft != null && !draftComplete)
+        {
+            foreach (var slot in Slots)
+            {
+                if (slot is (FishingRigSlot.Body or FishingRigSlot.Reel or FishingRigSlot.Line or FishingRigSlot.Terminal) &&
+                    draft.Proposed[(int) slot] == null)
+                {
+                    missingRequiredSlot = slot;
+                    break;
+                }
+            }
+            // All common attachments exist. A partially compatible but incomplete plan
+            // without a Float genuinely requires one; an already incompatible plan is unknown.
+            if (missingRequiredSlot == null && draft.Proposed[(int) FishingRigSlot.Float] == null &&
+                Compatible(draft.Proposed, requireComplete: false))
+                missingRequiredSlot = FishingRigSlot.Float;
+        }
+
         return new FishingDepotSnapshot(FishingDepotResult.Success, GetNetEntity(depot), InventoryGeneration(depot),
             draft?.Id ?? 0, draft?.Revision ?? 0, GetNetEntity(draft?.Rig), rows.ToArray(), slots, ready, readyTicket, recoverAtDepot,
-            depotPrototype, depotLiteralName);
+            depotPrototype, depotLiteralName, draftComplete, missingRequiredSlot);
 
         void AddRow(EntityUid row)
         {

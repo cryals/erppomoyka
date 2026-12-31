@@ -876,7 +876,7 @@ public sealed partial class FishingDepotWindow : FancyWindow
             {
                 FishingDepotCommand.Begin => _shortcutButtons[FishingRigSlot.Body],
                 FishingDepotCommand.Stage when clearedSlot is { } slotToReplace => _shortcutButtons[slotToReplace],
-                FishingDepotCommand.Stage => _commit,
+                FishingDepotCommand.Stage => NextAssemblyAction(),
                 FishingDepotCommand.Commit => _collect,
                 FishingDepotCommand.Collect or FishingDepotCommand.Cancel => _assemblyTab,
                 _ => null,
@@ -902,6 +902,23 @@ public sealed partial class FishingDepotWindow : FancyWindow
                 return true;
         return false;
     }
+
+    // The server alone knows whether the exact versioned proposed combination is complete.
+    // Guide keyboard focus to a missing attachment without replacing the existing tab layout.
+    private FishingRigSlot? NextRequiredSlot()
+        => _snapshot is { Status: FishingDepotResult.Success, DraftId: not 0, DraftComplete: false } state
+            ? state.DraftMissingSlot : null;
+
+    private Control NextAssemblyAction()
+        => _snapshot is { DraftComplete: true } ? _commit :
+            _shortcutButtons[NextRequiredSlot() ?? _focusedSlot ?? FishingRigSlot.Body];
+
+    private string? IncompleteAssemblyStatus()
+        => _snapshot is { Status: FishingDepotResult.Success, DraftId: not 0, DraftComplete: false }
+            ? NextRequiredSlot() is { } slot
+                ? Loc.GetString("fishing-depot-draft-missing", ("part", SlotName(slot)))
+                : Loc.GetString("fishing-depot-draft-incomplete")
+            : null;
 
     private static bool CanFocus(Control? control)
         => control is { VisibleInTree: true, CanKeyboardFocus: true } && control is not BaseButton { Disabled: true };
@@ -956,7 +973,7 @@ public sealed partial class FishingDepotWindow : FancyWindow
         _cancel.Visible = drafting;
         _commit.Visible = drafting;
         _cancel.Disabled = _pending || _snapshot?.Status != FishingDepotResult.Success;
-        _commit.Disabled = _pending || _snapshot?.Status != FishingDepotResult.Success;
+        _commit.Disabled = _pending || _snapshot is not { Status: FishingDepotResult.Success, DraftComplete: true };
         _collect.Visible = !_showRecipes && _snapshot is { ReadyOutput: not null, ReadyTicket: not 0 };
         // A ready drawer belongs to its recipient even if the bench lost power or the input link.
         _collect.Disabled = _pending || _snapshot is not { ReadyOutput: not null, ReadyTicket: not 0 };
@@ -992,6 +1009,10 @@ public sealed partial class FishingDepotWindow : FancyWindow
             : FormatResult(_snapshot.Status)
               ?? (_pending ? Loc.GetString("fishing-depot-pending") : FormatResult(_result))
               ?? (_result == FishingDepotResult.Success ? CompletionLabel(_completed) : null);
+        // Replace the ordinary draft acknowledgement, never a pending/error/recovery state.
+        // Report only the first needed part in the existing single status line.
+        if (!_pending && (_result is null or FishingDepotResult.Success) && IncompleteAssemblyStatus() is { } incomplete)
+            status = incomplete;
         if (_snapshot?.RecoverAtDepot == true)
             status = Loc.GetString("fishing-depot-recover-origin");
         var linked = NamedStockLabel();
