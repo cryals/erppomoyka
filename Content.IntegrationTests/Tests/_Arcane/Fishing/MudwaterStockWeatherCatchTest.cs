@@ -8,6 +8,7 @@ using System.Numerics;
 using Content.Arcane.Client.Fishing;
 using Content.Client.Gameplay;
 using Content.Arcane.Common.Bitrunning.Components;
+using Content.Arcane.Server.Bitrunning.Components;
 using Content.Arcane.Server.Bitrunning.Systems;
 using Content.Arcane.Server.Fishing;
 using Content.Arcane.Server.Fishing.Weather;
@@ -144,6 +145,9 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
         NetEntity netActor = default;
         NetEntity netRod = default;
         MudwaterBaitSlotState reservedBait = default;
+        EntityUid[] physicalStock = [];
+        var spentPortions = new HashSet<EntityUid>();
+        var landedJunk = new HashSet<EntityUid>();
         float settledDistance = 0f;
         Vector2 settledActor = default;
 
@@ -217,7 +221,7 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
                 Assert.That(SEntMan.System<SharedInteractionSystem>().InRangeUnobstructed(actor, rod), Is.True);
                 Assert.That(hands.TryPickup(actor, rod, animate: false), Is.True);
                 transform.SetCoordinates(actor,new EntityCoordinates(grid,new Vector2(5.5f,24.5f)));
-                var physicalStock=MudwaterNativeBaitTestSupport.OpenCabin(SEntMan,actor,grid);
+                physicalStock=MudwaterNativeBaitTestSupport.OpenCabin(SEntMan,actor,grid);
                 MudwaterNativeBaitTestSupport.Load(SEntMan,actor,rod,physicalStock[0]);
                 Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().TryCaptureUsable(rod,out reservedBait),Is.True);
                 transform.SetCoordinates(actor, origin);
@@ -242,7 +246,7 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
                 transform.SetCoordinates(actor, origin);
             });
 
-            // Let the natural first stock front occur, never assign clock or weather.
+            // Let the first ordinary live map weather sample settle; never assign clock or weather.
             await Pair.RunTicksSync(16);
             var inFullWindow=false;
             for(var i=0;i<80 && !inFullWindow;i++)
@@ -252,291 +256,379 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
             }
             Assert.That(inFullWindow,Is.True);
             await Server.WaitAssertion(() => Assert.That(ticker.RoundDuration(),Is.LessThan(TimeSpan.FromSeconds(30))));
-            await Server.WaitAssertion(() =>
+            var fishLanded = false;
+            // Keep the original selected round and weather, no new seed, map, or bait.
+            // Repeat only after one actually landed and verified passive junk item.
+            for (var attempt = 0; attempt < 8 && !fishLanded; attempt++)
             {
-                Assert.That(environment.TryGetConditions(SComp<TransformComponent>(actor).MapID,out var conditions),Is.True);
-                Assert.That(conditions.Weather,Is.EqualTo(kind));
-                Assert.That(conditions.LinePressure,Is.EqualTo(pressure));
-                Assert.That(environment.TryGetConditions(SComp<TransformComponent>(server).MapID,out _),Is.False);
-                probe = SEntMan.AddComponent<FloatBiteTimingProbeComponent>(actor);
-                probe.Rod = rod;
-                Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().MatchesUsable(reservedBait),Is.True,"Denied earlier casts must not consume or replace the original.");
-                Cast(rod, target);
-                lure = SComp<FishingRodComponent>(rod).FishingLure!.Value;
-                Assert.That(SEntMan.HasComponent<ThrownItemComponent>(lure), Is.True);
-                Assert.That(SComp<FishingLureComponent>(lure).ExternalCycle, Is.True);
-                Assert.That(cycle.GetState(actor)?.Phase, Is.EqualTo(FloatPhase.Cast));
-                nonce = cycle.GetState(actor)!.Value.Nonce;
-            });
-
-            var nibble = false;
-            var waitingCaption = false;
-            ushort? previousWaitingMinute = null;
-            string? previousWaitingText = null;
-            var waitingMinuteChanged = false;
-            var poll = Pair.SecondsToTicks(0.25f);
-            for (var elapsed = 0; elapsed < Pair.SecondsToTicks(45) && !nibble; elapsed += poll)
-            {
-                await Pair.RunTicksSync(poll);
+                // The shared-clock first front is at 90s. After actual passive junk, the old
+                // 65s coverage guard may no longer fit the selected weather. Wait on this exact
+                // live round and original empty rod, never restart or load the next original yet.
+                if (attempt != 0)
+                    await WaitForRetryWeather(attempt);
+                var junkBefore = new HashSet<EntityUid>();
+                var pointsBefore = 0;
+                var passive = false;
+                EntityUid junk = default;
                 await Server.WaitAssertion(() =>
                 {
-                    Assert.That(cycle.GetState(actor), Is.Not.Null);
-                    nibble = cycle.GetState(actor)?.Phase == FloatPhase.Nibble;
-                    Assert.That(SComp<FishingRodComponent>(rod).FishingLure, Is.EqualTo(lure));
-                });
-                // Observe the actual live circular HUD during a naturally settled cast.
-                // The exact time must be the current physical map's replicated sample.
-                if (!nibble)
-                {
-                    await Client.WaitAssertion(() =>
+                    if (attempt != 0)
                     {
-                        var fishing = CEntMan.System<FloatCycleClientSystem>();
-                        if (fishing.CurrentView?.Phase != FloatPhase.Settled ||
-                            !fishing.TryGetLocalFishingTime(out var localWeather, out var localMinute))
-                            return;
-                        var ui = Client.ResolveDependency<IUserInterfaceManager>();
-                        var controller = ui.GetUIController<FloatCycleHudController>();
-                        controller.FrameUpdate(new FrameEventArgs(0));
-                        var panel = ui.PopupRoot.Children.Single(c => c.Name == "FloatCycleHud");
-                        var label = panel.Children.OfType<Label>().Single();
-                        var caption = FloatCycleHudController.FormatWaitingConditions(localWeather, localMinute);
-                        Assert.That(panel.Visible, Is.True);
-                        Assert.That(caption, Is.Not.Null);
-                        Assert.That(label.Text, Is.EqualTo(caption));
-                        if (!waitingCaption)
+                        Assert.That(landedJunk, Has.Count.EqualTo(attempt));
+                        Assert.That(spentPortions, Has.Count.EqualTo(attempt));
+                        // Same existing fixture setup aisle; this is not a route-walking claim.
+                        transform.SetCoordinates(actor, new EntityCoordinates(grid, new Vector2(5.5f,24.5f)));
+                        MudwaterNativeBaitTestSupport.Load(SEntMan, actor, rod, physicalStock[attempt]);
+                        Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().TryCaptureUsable(rod,out reservedBait), Is.True);
+                        transform.SetCoordinates(actor, origin);
+                        // Do not pass on fish in another physical weather or restart the clock.
+                        Assert.That(model.GetConditions(ticker.RoundDuration()+TimeSpan.FromSeconds(65),
+                            unchecked((uint)ticker.RoundId)).Weather, Is.EqualTo(kind));
+                    }
+                    junkBefore = JunkOnMap();
+                    pointsBefore = run!.Points;
+                    Assert.That(environment.TryGetConditions(SComp<TransformComponent>(actor).MapID,out var conditions),Is.True);
+                    Assert.That(conditions.Weather,Is.EqualTo(kind));
+                    Assert.That(conditions.LinePressure,Is.EqualTo(pressure));
+                    Assert.That(environment.TryGetConditions(SComp<TransformComponent>(server).MapID,out _),Is.False);
+                    if (attempt == 0)
+                        probe = SEntMan.AddComponent<FloatBiteTimingProbeComponent>(actor);
+                    else
+                    {
+                        // Reset only the passive QA observer, not the simulation or rod.
+                        probe.SettledAt = null;
+                        probe.Deadline = null;
+                    }
+                    probe.Rod = rod;
+                    Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().MatchesUsable(reservedBait),Is.True,"Denied earlier casts must not consume or replace the original.");
+                    Cast(rod, target);
+                    lure = SComp<FishingRodComponent>(rod).FishingLure!.Value;
+                    Assert.That(SEntMan.HasComponent<ThrownItemComponent>(lure), Is.True);
+                    Assert.That(SComp<FishingLureComponent>(lure).ExternalCycle, Is.True);
+                    Assert.That(cycle.GetState(actor)?.Phase, Is.EqualTo(FloatPhase.Cast));
+                    nonce = cycle.GetState(actor)!.Value.Nonce;
+                });
+
+                var nibble = false;
+                var waitingCaption = false;
+                ushort? previousWaitingMinute = null;
+                string? previousWaitingText = null;
+                var waitingMinuteChanged = false;
+                var poll = Pair.SecondsToTicks(0.25f);
+                for (var elapsed = 0; elapsed < Pair.SecondsToTicks(45) && !nibble; elapsed += poll)
+                {
+                    await Pair.RunTicksSync(poll);
+                    await Server.WaitAssertion(() =>
+                    {
+                        Assert.That(cycle.GetState(actor), Is.Not.Null);
+                        nibble = cycle.GetState(actor)?.Phase == FloatPhase.Nibble;
+                        Assert.That(SComp<FishingRodComponent>(rod).FishingLure, Is.EqualTo(lure));
+                    });
+                    // Observe the actual live circular HUD during a naturally settled cast.
+                    // The exact time must be the current physical map's replicated sample.
+                    if (!nibble)
+                    {
+                        await Client.WaitAssertion(() =>
                         {
-                            // Real loaded locale bundles; no fabricated view or time. Restore before
-                            // ticking either process, so the existing gameplay fixture stays intact.
-                            var locale = Client.ResolveDependency<ILocalizationManager>();
-                            var previous = locale.DefaultCulture!;
-                            try
+                            var fishing = CEntMan.System<FloatCycleClientSystem>();
+                            if (fishing.CurrentView?.Phase != FloatPhase.Settled ||
+                                !fishing.TryGetLocalFishingTime(out var localWeather, out var localMinute))
+                                return;
+                            var ui = Client.ResolveDependency<IUserInterfaceManager>();
+                            var controller = ui.GetUIController<FloatCycleHudController>();
+                            controller.FrameUpdate(new FrameEventArgs(0));
+                            var panel = ui.PopupRoot.Children.Single(c => c.Name == "FloatCycleHud");
+                            var label = panel.Children.OfType<Label>().Single();
+                            var caption = FloatCycleHudController.FormatWaitingConditions(localWeather, localMinute);
+                            Assert.That(panel.Visible, Is.True);
+                            Assert.That(caption, Is.Not.Null);
+                            Assert.That(label.Text, Is.EqualTo(caption));
+                            if (!waitingCaption)
                             {
-                                foreach (var culture in new[] { "ru-RU", "en-US" })
+                                // Real loaded locale bundles; no fabricated view or time. Restore before
+                                // ticking either process, so the existing gameplay fixture stays intact.
+                                var locale = Client.ResolveDependency<ILocalizationManager>();
+                                var previous = locale.DefaultCulture!;
+                                try
                                 {
-                                    locale.SetCulture(CultureInfo.GetCultureInfo(culture));
+                                    foreach (var culture in new[] { "ru-RU", "en-US" })
+                                    {
+                                        locale.SetCulture(CultureInfo.GetCultureInfo(culture));
+                                        controller.FrameUpdate(new FrameEventArgs(0));
+                                        var first = label.Text;
+                                        Assert.That(first, Is.EqualTo(FloatCycleHudController.FormatWaitingConditions(localWeather, localMinute)));
+                                        Assert.That(first, Does.StartWith(culture == "ru-RU" ? "Условия ловли" : "Fishing conditions"));
+                                        var distance = panel.GetChild(2).Children.OfType<Label>().Single();
+                                        var percent = panel.GetChild(1).Children.OfType<Label>().Single();
+                                        var firstDistance = distance.Text;
+                                        var firstPercent = percent.Text;
+                                        controller.FrameUpdate(new FrameEventArgs(0));
+                                        Assert.That(label.Text, Is.SameAs(first));
+                                        Assert.That(distance.Text, Is.SameAs(firstDistance));
+                                        Assert.That(percent.Text, Is.SameAs(firstPercent));
+                                    }
+                                }
+                                finally
+                                {
+                                    locale.SetCulture(previous);
                                     controller.FrameUpdate(new FrameEventArgs(0));
-                                    var first = label.Text;
-                                    Assert.That(first, Is.EqualTo(FloatCycleHudController.FormatWaitingConditions(localWeather, localMinute)));
-                                    Assert.That(first, Does.StartWith(culture == "ru-RU" ? "Условия ловли" : "Fishing conditions"));
-                                    var distance = panel.GetChild(2).Children.OfType<Label>().Single();
-                                    var percent = panel.GetChild(1).Children.OfType<Label>().Single();
-                                    var firstDistance = distance.Text;
-                                    var firstPercent = percent.Text;
-                                    controller.FrameUpdate(new FrameEventArgs(0));
-                                    Assert.That(label.Text, Is.SameAs(first));
-                                    Assert.That(distance.Text, Is.SameAs(firstDistance));
-                                    Assert.That(percent.Text, Is.SameAs(firstPercent));
                                 }
                             }
-                            finally
+                            var stable = label.Text;
+                            controller.FrameUpdate(new FrameEventArgs(0));
+                            Assert.That(label.Text, Is.SameAs(stable));
+                            if (previousWaitingMinute is { } previousMinute)
                             {
-                                locale.SetCulture(previous);
-                                controller.FrameUpdate(new FrameEventArgs(0));
+                                if (previousMinute == localMinute)
+                                    Assert.That(label.Text, Is.SameAs(previousWaitingText));
+                                else
+                                {
+                                    Assert.That(label.Text, Is.Not.EqualTo(previousWaitingText));
+                                    waitingMinuteChanged = true;
+                                }
                             }
-                        }
-                        var stable = label.Text;
-                        controller.FrameUpdate(new FrameEventArgs(0));
-                        Assert.That(label.Text, Is.SameAs(stable));
-                        if (previousWaitingMinute is { } previousMinute)
-                        {
-                            if (previousMinute == localMinute)
-                                Assert.That(label.Text, Is.SameAs(previousWaitingText));
-                            else
-                            {
-                                Assert.That(label.Text, Is.Not.EqualTo(previousWaitingText));
-                                waitingMinuteChanged = true;
-                            }
-                        }
-                        previousWaitingMinute = localMinute;
-                        previousWaitingText = label.Text;
-                        waitingCaption = true;
-                    });
-                }
-            }
-
-            Assert.That(waitingCaption, Is.True, "A real Settled view must show the local sampled clock before the bite.");
-            Assert.That(waitingMinuteChanged, Is.True, "Actual replicated local minutes must update the visible caption.");
-            Assert.That(nibble, Is.True, "The original pilot water must produce an actual bite.");
-            await Server.WaitAssertion(() =>
-            {
-                MudwaterNativeBaitTestSupport.Debited(SEntMan,reservedBait);
-                Assert.That(probe.SettledAt,Is.Not.Null);
-                var sampled = model.GetConditions(probe.SettledAt!.Value-ticker.RoundStartTimeSpan,unchecked((uint)ticker.RoundId));
-                Assert.That(sampled.Weather,Is.EqualTo(kind));
-                Assert.That((probe.Deadline!.Value-probe.SettledAt!.Value).TotalSeconds,
-                    Is.EqualTo(Math.Clamp(20f/(float)sampled.BiteMultiplier,.1f,45f)).Within(.00001));
-                Assert.That(SEntMan.HasComponent<ThrownItemComponent>(lure), Is.False);
-                Assert.That(zones.TryGetZone(lure, out var water), Is.True);
-                Assert.That(SComp<MetaDataComponent>(water.Owner).EntityPrototype?.ID, Is.EqualTo(expectedWater));
-                Assert.That(SEntMan.HasComponent<ActiveFishingRodComponent>(rod), Is.False);
-                Assert.That(SEntMan.HasComponent<ActiveFisherComponent>(actor), Is.False);
-                Assert.That(run!.ObjectivePoints, Is.Zero);
-                Assert.That(FishOnMap(grid), Is.EquivalentTo(baseline));
-                settledActor = transform.GetWorldPosition(actor);
-                settledDistance = Vector2.Distance(settledActor, transform.GetWorldPosition(lure));
-                Assert.That(settledDistance, Is.GreaterThan(3f));
-
-                // The exact shared sampling is used by both the authoritative check
-                // and the circular client dial. Both marker and target sector move.
-                var state = cycle.GetState(actor)!.Value;
-                var start = state.NibbleStartedAt;
-                var later = start + TimeSpan.FromSeconds(0.5);
-                Assert.That(FloatStrikeTiming.Sample(start, start, state.NibbleEndsAt).Position,
-                    Is.Not.EqualTo(FloatStrikeTiming.Sample(later, start, state.NibbleEndsAt).Position));
-                Assert.That(FloatStrikeTiming.SampleZone(start, start, state.StrikeZoneMin, state.StrikeZoneMax).Min,
-                    Is.Not.EqualTo(FloatStrikeTiming.SampleZone(later, start, state.StrikeZoneMin, state.StrikeZoneMax).Min));
-            });
-            await Pair.RunTicksSync(6);
-            await Client.WaitAssertion(() =>
-            {
-                var view = CEntMan.System<FloatCycleClientSystem>().CurrentView;
-                Assert.That(view, Is.Not.Null);
-                Assert.That(view!.Nonce, Is.EqualTo(nonce));
-                Assert.That(view.Actor, Is.EqualTo(netActor));
-                Assert.That(view.Rod, Is.EqualTo(netRod));
-                Assert.That(view.Phase, Is.EqualTo(FloatPhase.Nibble));
-                Assert.That(view.DistanceTenths, Is.Positive);
-                Assert.That(view.StrikeZoneMax, Is.GreaterThan(view.StrikeZoneMin));
-                var ui = Client.ResolveDependency<IUserInterfaceManager>();
-                ui.GetUIController<FloatCycleHudController>().FrameUpdate(new FrameEventArgs(0));
-                var panel = ui.PopupRoot.Children.Single(c => c.Name == "FloatCycleHud");
-                var label = panel.Children.OfType<Label>().Single();
-                Assert.That(label.Text, Is.EqualTo(Loc.GetString("float-fishing-bite")),
-                    "The actual Nibble phase replaces the waiting clock, preserving strike clarity.");
-                Assert.That(label.Text, Is.Not.EqualTo(previousWaitingText));
-                var strikeCaption = label.Text;
-                ui.GetUIController<FloatCycleHudController>().FrameUpdate(new FrameEventArgs(0));
-                Assert.That(label.Text, Is.SameAs(strikeCaption));
-            });
-
-            // Real use-in-hand, not a server shortcut accepting a strike packet.
-            var accepted = false;
-            for (var i = 0; i < Pair.SecondsToTicks(5.55f) && !accepted; i++)
-            {
-                await Server.WaitAssertion(() =>
-                {
-                    var state = cycle.GetState(actor)!.Value;
-                    Assert.That(state.Phase, Is.EqualTo(FloatPhase.Nibble));
-                    var marker = FloatStrikeTiming.Sample(timing.CurTime, state.NibbleStartedAt, state.NibbleEndsAt);
-                    var sector = FloatStrikeTiming.SampleZone(timing.CurTime, state.NibbleStartedAt,
-                        state.StrikeZoneMin, state.StrikeZoneMax);
-                    if (!FloatStrikeTiming.IsInside(marker.Position, sector.Min, sector.Max))
-                        return;
-
-                    Assert.That(hands.TryUseItemInHand(actor), Is.True);
-                    Assert.That(cycle.GetState(actor)?.Phase, Is.EqualTo(FloatPhase.Strike));
-                    accepted = true;
-                });
-                if (!accepted)
-                    await Pair.RunTicksSync(1);
-            }
-
-            Assert.That(accepted, Is.True);
-            await Pair.RunTicksSync(6);
-            await Client.WaitAssertion(() => Assert.That(CEntMan.System<FloatCycleClientSystem>().StrikeAcceptedAt, Is.Not.Null));
-
-            // No input during these eight real Fight ticks; isolate the existing physical pressure term.
-            float previousLoad=0;
-            TimeSpan neutralStart=default;
-            await Server.WaitAssertion(() =>
-            {
-                var state=cycle.GetState(actor)!.Value;
-                Assert.That(state.Phase,Is.EqualTo(FloatPhase.Fight));
-                previousLoad=state.Tension;
-                neutralStart=timing.CurTime;
-            });
-            await Pair.RunTicksSync(8);
-            await Server.WaitAssertion(() =>
-            {
-                var state=cycle.GetState(actor)!.Value;
-                Assert.That(state.Phase,Is.EqualTo(FloatPhase.Fight));
-                Assert.That(state.Tension,Is.EqualTo(previousLoad+(pressure-.15)*(timing.CurTime-neutralStart).TotalSeconds).Within(1e-5));
-            });
-
-            // Real connected client packets, as used by the wheel/key controls.
-            // Their source/UI mapping is verified separately in actual GUI.
-            var ready = false;
-            var cadence = Pair.SecondsToTicks(0.25f);
-            var pulls = 0;
-            var releases = 0;
-            for (var i = 0; i < 100 && !ready; i++)
-            {
-                var intent = FloatIntent.Neutral;
-                await Server.WaitAssertion(() =>
-                {
-                    Assert.That(cycle.GetState(actor), Is.Not.Null);
-                    var state = cycle.GetState(actor)!.Value;
-                    ready = state.Phase == FloatPhase.Ready;
-                    if (!ready)
-                    {
-                        Assert.That(state.Phase, Is.EqualTo(FloatPhase.Strike).Or.EqualTo(FloatPhase.Fight));
-                        intent = state.Tension >= 0.65f ? FloatIntent.Release : FloatIntent.Pull;
-                        if (intent == FloatIntent.Pull)
-                            pulls++;
-                        else
-                            releases++;
+                            previousWaitingMinute = localMinute;
+                            previousWaitingText = label.Text;
+                            waitingCaption = true;
+                        });
                     }
+                }
+
+                Assert.That(waitingCaption, Is.True, "A real Settled view must show the local sampled clock before the bite.");
+                Assert.That(waitingMinuteChanged, Is.True, "Actual replicated local minutes must update the visible caption.");
+                Assert.That(nibble, Is.True, "The original pilot water must produce an actual bite.");
+                await Server.WaitAssertion(() =>
+                {
+                    MudwaterNativeBaitTestSupport.Debited(SEntMan,reservedBait);
+                    Assert.That(reservedBait.Bait, Is.EqualTo(physicalStock[attempt]));
+                    Assert.That(spentPortions.Add(physicalStock[attempt]), Is.True);
+                    CheckFiniteStock();
+                    Assert.That(probe.SettledAt,Is.Not.Null);
+                    var sampled = model.GetConditions(probe.SettledAt!.Value-ticker.RoundStartTimeSpan,unchecked((uint)ticker.RoundId));
+                    Assert.That(sampled.Weather,Is.EqualTo(kind));
+                    Assert.That((probe.Deadline!.Value-probe.SettledAt!.Value).TotalSeconds,
+                        Is.EqualTo(Math.Clamp(20f/(float)sampled.BiteMultiplier,.1f,45f)).Within(.00001));
+                    Assert.That(SEntMan.HasComponent<ThrownItemComponent>(lure), Is.False);
+                    Assert.That(zones.TryGetZone(lure, out var water), Is.True);
+                    Assert.That(SComp<MetaDataComponent>(water.Owner).EntityPrototype?.ID, Is.EqualTo(expectedWater));
+                    Assert.That(SEntMan.HasComponent<ActiveFishingRodComponent>(rod), Is.False);
+                    Assert.That(SEntMan.HasComponent<ActiveFisherComponent>(actor), Is.False);
+                    Assert.That(run!.ObjectivePoints, Is.Zero);
+                    Assert.That(FishOnMap(grid), Is.EquivalentTo(baseline));
+                    settledActor = transform.GetWorldPosition(actor);
+                    settledDistance = Vector2.Distance(settledActor, transform.GetWorldPosition(lure));
+                    Assert.That(settledDistance, Is.GreaterThan(3f));
+
+                    // The exact shared sampling is used by both the authoritative check
+                    // and the circular client dial. Both marker and target sector move.
+                    var state = cycle.GetState(actor)!.Value;
+                    var start = state.NibbleStartedAt;
+                    var later = start + TimeSpan.FromSeconds(0.5);
+                    Assert.That(FloatStrikeTiming.Sample(start, start, state.NibbleEndsAt).Position,
+                        Is.Not.EqualTo(FloatStrikeTiming.Sample(later, start, state.NibbleEndsAt).Position));
+                    Assert.That(FloatStrikeTiming.SampleZone(start, start, state.StrikeZoneMin, state.StrikeZoneMax).Min,
+                        Is.Not.EqualTo(FloatStrikeTiming.SampleZone(later, start, state.StrikeZoneMin, state.StrikeZoneMax).Min));
                 });
-                if (ready)
-                    break;
-                await Client.WaitPost(() => CEntMan.EntityNetManager.SendSystemNetworkMessage(new FloatCycleInputEvent(nonce, intent)));
-                await Pair.RunTicksSync(cadence);
+                await Pair.RunTicksSync(6);
+                await Client.WaitAssertion(() =>
+                {
+                    var view = CEntMan.System<FloatCycleClientSystem>().CurrentView;
+                    Assert.That(view, Is.Not.Null);
+                    Assert.That(view!.Nonce, Is.EqualTo(nonce));
+                    Assert.That(view.Actor, Is.EqualTo(netActor));
+                    Assert.That(view.Rod, Is.EqualTo(netRod));
+                    Assert.That(view.Phase, Is.EqualTo(FloatPhase.Nibble));
+                    Assert.That(view.DistanceTenths, Is.Positive);
+                    Assert.That(view.StrikeZoneMax, Is.GreaterThan(view.StrikeZoneMin));
+                    var ui = Client.ResolveDependency<IUserInterfaceManager>();
+                    ui.GetUIController<FloatCycleHudController>().FrameUpdate(new FrameEventArgs(0));
+                    var panel = ui.PopupRoot.Children.Single(c => c.Name == "FloatCycleHud");
+                    var label = panel.Children.OfType<Label>().Single();
+                    Assert.That(view.Presentation, Is.EqualTo(FloatLinePresentation.NeutralContact),
+                        "A mixed bite must not expose fish or junk before a real strike.");
+                    Assert.That(label.Text, Is.EqualTo(Loc.GetString("float-fishing-line-contact")),
+                        "The actual neutral contact replaces the waiting clock, preserving strike clarity.");
+                    Assert.That(label.Text, Is.Not.EqualTo(previousWaitingText));
+                    var strikeCaption = label.Text;
+                    ui.GetUIController<FloatCycleHudController>().FrameUpdate(new FrameEventArgs(0));
+                    Assert.That(label.Text, Is.SameAs(strikeCaption));
+                });
+
+                // Real use-in-hand, not a server shortcut accepting a strike packet.
+                var accepted = false;
+                for (var i = 0; i < Pair.SecondsToTicks(5.55f) && !accepted; i++)
+                {
+                    await Server.WaitAssertion(() =>
+                    {
+                        var state = cycle.GetState(actor)!.Value;
+                        Assert.That(state.Phase, Is.EqualTo(FloatPhase.Nibble));
+                        var marker = FloatStrikeTiming.Sample(timing.CurTime, state.NibbleStartedAt, state.NibbleEndsAt);
+                        var sector = FloatStrikeTiming.SampleZone(timing.CurTime, state.NibbleStartedAt,
+                            state.StrikeZoneMin, state.StrikeZoneMax);
+                        if (!FloatStrikeTiming.IsInside(marker.Position, sector.Min, sector.Max))
+                            return;
+
+                        Assert.That(hands.TryUseItemInHand(actor), Is.True);
+                        Assert.That(cycle.GetState(actor)?.Phase, Is.EqualTo(FloatPhase.Strike));
+                        accepted = true;
+                    });
+                    if (!accepted)
+                        await Pair.RunTicksSync(1);
+                }
+
+                Assert.That(accepted, Is.True);
+                await Pair.RunTicksSync(6);
+                await Client.WaitAssertion(() => Assert.That(CEntMan.System<FloatCycleClientSystem>().StrikeAcceptedAt, Is.Not.Null));
+
+                // No input during these eight real Fight ticks; isolate the existing physical pressure term.
+                float previousLoad=0;
+                TimeSpan neutralStart=default;
+                await Server.WaitAssertion(() =>
+                {
+                    var state=cycle.GetState(actor)!.Value;
+                    Assert.That(state.Phase,Is.EqualTo(FloatPhase.Fight));
+                    previousLoad=state.Tension;
+                    neutralStart=timing.CurTime;
+                });
+                await Pair.RunTicksSync(8);
+                await Server.WaitAssertion(() =>
+                {
+                    var state=cycle.GetState(actor)!.Value;
+                    Assert.That(state.Phase,Is.EqualTo(FloatPhase.Fight));
+                    Assert.That(state.Tension,Is.EqualTo(previousLoad+(pressure-.15)*(timing.CurTime-neutralStart).TotalSeconds).Within(1e-5));
+                });
+
+                // Real connected client packets, as used by the wheel/key controls.
+                // Their source/UI mapping is verified separately in actual GUI.
+                var ready = false;
+                var cadence = Pair.SecondsToTicks(0.25f);
+                var pulls = 0;
+                var releases = 0;
+                for (var i = 0; i < 100 && !ready; i++)
+                {
+                    var intent = FloatIntent.Neutral;
+                    await Server.WaitAssertion(() =>
+                    {
+                        Assert.That(cycle.GetState(actor), Is.Not.Null);
+                        var state = cycle.GetState(actor)!.Value;
+                        ready = state.Phase == FloatPhase.Ready;
+                        if (!ready)
+                        {
+                            Assert.That(state.Phase, Is.EqualTo(FloatPhase.Strike).Or.EqualTo(FloatPhase.Fight));
+                            intent = state.Tension >= 0.65f ? FloatIntent.Release : FloatIntent.Pull;
+                            if (intent == FloatIntent.Pull)
+                                pulls++;
+                            else
+                                releases++;
+                        }
+                    });
+                    if (ready)
+                        break;
+                    await Client.WaitPost(() => CEntMan.EntityNetManager.SendSystemNetworkMessage(new FloatCycleInputEvent(nonce, intent)));
+                    await Pair.RunTicksSync(cadence);
+                }
+
+                Assert.That(ready, Is.True, "The real pilot water must permit a completed fight.");
+                Assert.That(pulls, Is.Positive);
+                await Pair.RunTicksSync(6);
+                await Client.WaitAssertion(() =>
+                {
+                    var view = CEntMan.System<FloatCycleClientSystem>().CurrentView;
+                    Assert.That(view?.Phase, Is.EqualTo(FloatPhase.Ready));
+                    Assert.That(view!.Presentation, Is.EqualTo(FloatLinePresentation.Ordinary).Or.EqualTo(FloatLinePresentation.PassiveRetrieve));
+                    passive = view.Presentation == FloatLinePresentation.PassiveRetrieve;
+                });
+                if (!passive)
+                    Assert.That(releases, Is.Positive);
+
+                await Server.WaitAssertion(() =>
+                {
+                    Assert.That(FishOnMap(grid), Is.EquivalentTo(baseline));
+                    Assert.That(run!.ObjectivePoints, Is.Zero);
+                    Assert.That(Vector2.Distance(settledActor, transform.GetWorldPosition(actor)), Is.LessThan(0.1f));
+                    Assert.That(Vector2.Distance(settledActor, transform.GetWorldPosition(lure)), Is.LessThanOrEqualTo(3f));
+                    Assert.That(hands.TryUseItemInHand(actor), Is.True);
+                    Assert.That(cycle.GetState(actor), Is.Null);
+                    if (passive)
+                    {
+                        var actualJunk = JunkOnMap().Except(junkBefore).ToArray();
+                        Assert.That(actualJunk, Has.Length.EqualTo(1));
+                        junk = actualJunk.Single();
+                        Assert.That(landedJunk.Add(junk), Is.True);
+                        Assert.That(SEntMan.HasComponent<ItemComponent>(junk), Is.True);
+                        Assert.That(SEntMan.HasComponent<FishComponent>(junk), Is.False);
+                        Assert.That(SEntMan.HasComponent<BitrunningFishObjectiveCreditedComponent>(junk), Is.False);
+                        Assert.That(SEntMan.HasComponent<VerifiedFishingCatchComponent>(junk), Is.False);
+                        Assert.That(cycle.TryGetVerifiedCatch(junk, out _), Is.False);
+                        Assert.That(SComp<TransformComponent>(junk).GridUid, Is.EqualTo(grid));
+                        Assert.That(FishOnMap(grid), Is.EquivalentTo(baseline));
+                        Assert.That(run.ObjectivePoints, Is.Zero);
+                        Assert.That(run.Points, Is.EqualTo(pointsBefore));
+                        hands.TryUseItemInHand(actor);
+                        Assert.That(JunkOnMap().Except(junkBefore), Is.EquivalentTo(new[] { junk }));
+                        Assert.That(run.ObjectivePoints, Is.Zero);
+                        return;
+                    }
+                    Assert.That(JunkOnMap(), Is.EquivalentTo(junkBefore));
+                    Assert.That(run.ObjectivePoints, Is.EqualTo(1));
+                    var caught = FishOnMap(grid);
+                    caught.ExceptWith(baseline);
+                    Assert.That(caught, Has.Count.EqualTo(1));
+                    var fish = caught.Single();
+                    Assert.That(SEntMan.HasComponent<ItemComponent>(fish), Is.True);
+                    Assert.That(SEntMan.IsQueuedForDeletion(fish), Is.False);
+                    var actual = SComp<MetaDataComponent>(fish).EntityPrototype!.ID;
+                    Assert.That(Allowed(expectedWater), Does.Contain(actual));
+                    hands.TryUseItemInHand(actor);
+                    Assert.That(run.ObjectivePoints, Is.EqualTo(1));
+                });
+                await Pair.RunTicksSync(12);
+                await Client.WaitAssertion(() =>
+                {
+                    var presentation = CEntMan.System<FloatCycleClientSystem>();
+                    Assert.That(presentation.CurrentView, Is.Null);
+                    if (passive)
+                        Assert.That(presentation.LastOutcome, Is.EqualTo(FloatOutcome.JunkLanded));
+                    else
+                        Assert.That(presentation.LastOutcome, Is.EqualTo(FloatOutcome.Landed));
+                    var ui = Client.ResolveDependency<IUserInterfaceManager>();
+                    var controller = ui.GetUIController<FloatCycleHudController>();
+                    controller.FrameUpdate(new FrameEventArgs(0));
+                    var panel = ui.PopupRoot.Children.Single(c => c.Name == "FloatCycleHud");
+                    var label = panel.Children.OfType<Label>().Single();
+                    if (passive)
+                        Assert.That(label.Text, Is.EqualTo(Loc.GetString("float-fishing-junk-retrieved")));
+                    else
+                        Assert.That(label.Text, Is.EqualTo(Loc.GetString("float-fishing-caught")));
+                    var finalCaption = label.Text;
+                    controller.FrameUpdate(new FrameEventArgs(0));
+                    Assert.That(label.Text, Is.SameAs(finalCaption));
+                });
+                await Server.WaitAssertion(() =>
+                {
+                    Assert.That(SEntMan.EntityExists(lure), Is.False);
+                    Assert.That(SComp<FishingRodComponent>(rod).FishingLure, Is.Null);
+                    CheckFiniteStock();
+                    if (passive)
+                    {
+                        Assert.That(JunkOnMap().Except(junkBefore), Is.EquivalentTo(new[] { junk }));
+                        Assert.That(FishOnMap(grid), Is.EquivalentTo(baseline));
+                        Assert.That(run!.ObjectivePoints, Is.Zero);
+                        Assert.That(run.Points, Is.EqualTo(pointsBefore));
+                        return;
+                    }
+                    Assert.That(run!.ObjectivePoints, Is.EqualTo(1));
+                    var caught = FishOnMap(grid);
+                    caught.ExceptWith(baseline);
+                    Assert.That(caught, Has.Count.EqualTo(1));
+                    fishLanded = true;
+                });
+                if (passive)
+                    TestContext.WriteLine($"Actual passive junk {junk}, original portion {physicalStock[attempt]} consumed; repeat under the same real weather.");
             }
-
-            Assert.That(ready, Is.True, "The real pilot water must permit a completed fight.");
-            Assert.That(pulls, Is.Positive);
-            Assert.That(releases, Is.Positive);
-            await Pair.RunTicksSync(6);
-            await Client.WaitAssertion(() =>
-            {
-                var view = CEntMan.System<FloatCycleClientSystem>().CurrentView;
-                Assert.That(view?.Phase, Is.EqualTo(FloatPhase.Ready));
-            });
-
+            Assert.That(fishLanded, Is.True, "No actual fish in the bounded same-round catch attempts. Do not count junk or restart.");
             await Server.WaitAssertion(() =>
             {
-                Assert.That(FishOnMap(grid), Is.EquivalentTo(baseline));
-                Assert.That(run!.ObjectivePoints, Is.Zero);
-                Assert.That(Vector2.Distance(settledActor, transform.GetWorldPosition(actor)), Is.LessThan(0.1f));
-                Assert.That(Vector2.Distance(settledActor, transform.GetWorldPosition(lure)), Is.LessThanOrEqualTo(3f));
-                Assert.That(hands.TryUseItemInHand(actor), Is.True);
-                Assert.That(cycle.GetState(actor), Is.Null);
-                Assert.That(run.ObjectivePoints, Is.EqualTo(1));
-                var caught = FishOnMap(grid);
-                caught.ExceptWith(baseline);
-                Assert.That(caught, Has.Count.EqualTo(1));
-                var fish = caught.Single();
-                Assert.That(SEntMan.HasComponent<ItemComponent>(fish), Is.True);
-                Assert.That(SEntMan.IsQueuedForDeletion(fish), Is.False);
-                var actual = SComp<MetaDataComponent>(fish).EntityPrototype!.ID;
-                Assert.That(Allowed(expectedWater), Does.Contain(actual));
-                hands.TryUseItemInHand(actor);
-                Assert.That(run.ObjectivePoints, Is.EqualTo(1));
-            });
-            await Pair.RunTicksSync(12);
-            await Client.WaitAssertion(() =>
-            {
-                var presentation = CEntMan.System<FloatCycleClientSystem>();
-                Assert.That(presentation.CurrentView, Is.Null);
-                Assert.That(presentation.LastOutcome, Is.EqualTo(FloatOutcome.Landed));
-                var ui = Client.ResolveDependency<IUserInterfaceManager>();
-                var controller = ui.GetUIController<FloatCycleHudController>();
-                controller.FrameUpdate(new FrameEventArgs(0));
-                var panel = ui.PopupRoot.Children.Single(c => c.Name == "FloatCycleHud");
-                var label = panel.Children.OfType<Label>().Single();
-                Assert.That(label.Text, Is.EqualTo(Loc.GetString("float-fishing-caught")));
-                var finalCaption = label.Text;
-                controller.FrameUpdate(new FrameEventArgs(0));
-                Assert.That(label.Text, Is.SameAs(finalCaption));
-            });
-            await Server.WaitAssertion(() =>
-            {
-                Assert.That(run!.ObjectivePoints, Is.EqualTo(1));
-                var caught = FishOnMap(grid);
-                caught.ExceptWith(baseline);
-                Assert.That(caught, Has.Count.EqualTo(1));
-                Assert.That(SEntMan.EntityExists(lure), Is.False);
-                Assert.That(SComp<FishingRodComponent>(rod).FishingLure, Is.Null);
                 Assert.That(quantum.TryRequestDisconnectAvatar(actor, actor, false), Is.True);
             });
             await Pair.RunTicksSync(Pair.SecondsToTicks(6f));
@@ -547,6 +639,8 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
                 Assert.That(run!.ActiveConnections, Does.Not.Contain(actor));
                 foreach (var original in mapLoaners)
                     Assert.That(SComp<TransformComponent>(original).MapUid, Is.EqualTo(domainMap));
+                CheckFiniteStock();
+                Assert.That(landedJunk.All(JunkOnMap().Contains), Is.True);
                 Assert.That(quantum.StopDomain((server, run), immediate: true), Is.True);
             });
             await Pair.RunTicksSync(2);
@@ -554,6 +648,8 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
             {
                 Assert.That(SEntMan.Deleted(domainMap), Is.True);
                 Assert.That(mapLoaners.All(original => SEntMan.Deleted(original)), Is.True);
+                Assert.That(physicalStock.All(SEntMan.Deleted), Is.True);
+                Assert.That(landedJunk.All(SEntMan.Deleted), Is.True);
             });
         }
         finally
@@ -567,6 +663,153 @@ public sealed class MudwaterStockWeatherCatchTest : GameTest
                 if (pod.IsValid() && !SEntMan.Deleted(pod))
                     SEntMan.DeleteEntity(pod);
             });
+        }
+
+        async Task WaitForRetryWeather(int attempt)
+        {
+            // Coverage for the same existing bounded cast/fight envelope. The stock helper already
+            // establishes a 36-minute shared clock and 240-local-minute authored weather windows.
+            // Scan at most the next two simulated days of the actual schedule (not its imperfect
+            // forecast). A missing matching window is a native test failure, not another round.
+            var coverage = TimeSpan.FromSeconds(65);
+            var sampleMargin = TimeSpan.FromSeconds(1.25);
+            var clock = FishingSimulationClock.Default;
+            var scanBudget = TimeSpan.FromMinutes(clock.CycleMinutes * 2);
+            TimeSpan start = default, destination = default, elapsed = default;
+            int points = 0;
+            await Server.WaitAssertion(() =>
+            {
+                points = run!.Points;
+                AssertPendingJunkRetry();
+                start = elapsed = ticker.RoundDuration();
+                var authored = SProtoMan.Index<FishingWeatherPrototype>(MudwaterStockWeatherFixture.Profile);
+                var seed = unchecked((uint)ticker.RoundId);
+                bool Covered(TimeSpan candidate)
+                {
+                    var first = model.GetConditions(candidate, seed);
+                    var last = model.GetConditions(candidate + coverage, seed);
+                    return first.Weather == kind && first.LinePressure == pressure &&
+                        last.Weather == kind && last.LinePressure == pressure;
+                }
+                // Two consecutive endpoint samples suffice because coverage is shorter than one
+                // authored weather window. Never claim weather from a forecast for the actual map.
+                var cycleTicks = TimeSpan.FromMinutes(clock.CycleMinutes).Ticks;
+                var windowTicks = cycleTicks * authored.WeatherWindowMinutes / 1440;
+                Assert.That(TimeSpan.FromTicks(windowTicks), Is.GreaterThan(coverage + sampleMargin));
+                Assert.That(environment.TryGetConditions(SComp<TransformComponent>(actor).MapID, out var observed), Is.True);
+                destination = start;
+                if (Covered(start) && observed.Weather == kind && observed.LinePressure == pressure)
+                    return;
+                // If the actual one-second map sampler is just behind a matching front, wait for it.
+                if (Covered(start + sampleMargin))
+                {
+                    destination = start + sampleMargin;
+                    return;
+                }
+
+                var absolute = clock.AbsoluteLocalMinute(start, authored.UtcOffsetMinutes!.Value);
+                var nextFront = (decimal.Floor(absolute / authored.WeatherWindowMinutes) + 1) * authored.WeatherWindowMinutes;
+                var frontTicks = (long)decimal.Ceiling((nextFront - absolute) * cycleTicks / 1440m);
+                var candidate = start + TimeSpan.FromTicks(frontTicks) + sampleMargin;
+                var found = false;
+                var windows = 2 * 1440 / authored.WeatherWindowMinutes;
+                for (var index = 0; index < windows && candidate <= start + scanBudget; index++)
+                {
+                    if (Covered(candidate))
+                    {
+                        destination = candidate;
+                        found = true;
+                        break;
+                    }
+                    candidate += TimeSpan.FromTicks(windowTicks);
+                }
+                Assert.That(found, Is.True, "No matching natural same-round weather window for the next physical portion within two authored simulated days.");
+            });
+
+            // Normal native server/client ticks, bounded in both clock time and loop count. No time
+            // setter, simulation speed change, new seed, reissue, reload or new map.
+            var pumpBudget = (int)Math.Ceiling((destination - start).TotalSeconds / 10) + 2;
+            for (var pump = 0; pump < pumpBudget && elapsed < destination; pump++)
+            {
+                var before = elapsed;
+                await Pair.RunTicksSync(Pair.SecondsToTicks((float)Math.Min(10, (destination - elapsed).TotalSeconds)));
+                await Server.WaitAssertion(() =>
+                {
+                    AssertPendingJunkRetry();
+                    elapsed = ticker.RoundDuration();
+                    Assert.That(elapsed, Is.GreaterThan(before));
+                });
+            }
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(elapsed, Is.GreaterThanOrEqualTo(destination));
+                Assert.That(elapsed, Is.LessThanOrEqualTo(start + scanBudget + TimeSpan.FromSeconds(1)));
+                AssertPendingJunkRetry();
+                Assert.That(environment.TryGetConditions(SComp<TransformComponent>(actor).MapID, out var actual), Is.True);
+                Assert.That(actual.Weather, Is.EqualTo(kind));
+                Assert.That(actual.LinePressure, Is.EqualTo(pressure));
+                var endpoint = model.GetConditions(ticker.RoundDuration() + coverage, unchecked((uint)ticker.RoundId));
+                Assert.That(endpoint.Weather, Is.EqualTo(kind));
+                Assert.That(endpoint.LinePressure, Is.EqualTo(pressure));
+                TestContext.WriteLine($"Same-live-round weather retry after {attempt} exact passive junk item(s): {kind}, elapsed ordinary wait={elapsed-start}, no new bait loaded.");
+            });
+
+            void AssertPendingJunkRetry()
+            {
+                Assert.That(ticker.RoundId, Is.EqualTo(selectedRound));
+                Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.InRound));
+                Assert.That(run!.DomainMapUid, Is.EqualTo(domainMap));
+                Assert.That(run.DomainGridUid, Is.EqualTo(grid));
+                Assert.That(run.ActiveConnections, Does.Contain(actor));
+                Assert.That(session.AttachedEntity, Is.EqualTo(actor));
+                Assert.That(SComp<AvatarConnectionComponent>(actor).OriginalBody, Is.EqualTo(body));
+                Assert.That(SComp<TransformComponent>(actor).MapUid, Is.EqualTo(domainMap));
+                Assert.That(hands.IsHolding(actor, rod), Is.True);
+                Assert.That(cycle.GetState(actor), Is.Null);
+                Assert.That(SComp<FishingRodComponent>(rod).FishingLure, Is.Null);
+                Assert.That(SEntMan.System<MudwaterLoanerBaitSystem>().TryReadSlotState(rod, out var empty), Is.True);
+                Assert.That(empty.Bait, Is.Null);
+                Assert.That(empty.BaitSlot.ContainedEntities, Is.Empty);
+                Assert.That(landedJunk, Has.Count.EqualTo(attempt));
+                Assert.That(landedJunk.All(JunkOnMap().Contains), Is.True);
+                Assert.That(spentPortions, Has.Count.EqualTo(attempt));
+                Assert.That(run.ObjectivePoints, Is.Zero);
+                Assert.That(run.Points, Is.EqualTo(points));
+                Assert.That(FishOnMap(grid), Is.EquivalentTo(baseline));
+                CheckFiniteStock();
+            }
+        }
+
+        HashSet<EntityUid> JunkOnMap()
+        {
+            HashSet<EntityUid> result = [];
+            var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
+            while (query.MoveNext(out var uid, out var metadata, out var xform))
+                if (xform.MapUid == domainMap && PublicFishingMixedCatchTableTest.Junk.Contains(metadata.EntityPrototype?.ID ?? string.Empty))
+                    result.Add(uid);
+            return result;
+        }
+
+        void CheckFiniteStock()
+        {
+            Assert.That(physicalStock, Has.Length.EqualTo(24));
+            Assert.That(physicalStock.Distinct().Count(), Is.EqualTo(24));
+            Assert.That(spentPortions.IsSubsetOf(physicalStock), Is.True);
+            Assert.That(spentPortions.All(SEntMan.Deleted), Is.True);
+            var unspent = physicalStock.Except(spentPortions).ToHashSet();
+            var current = new HashSet<EntityUid>();
+            var query = SEntMan.AllEntityQueryEnumerator<MudwaterIssuedBaitRuntimeComponent, TransformComponent>();
+            while (query.MoveNext(out var uid, out var issue, out var location))
+            {
+                Assert.That(unspent.Contains(uid), Is.True);
+                Assert.That(issue.Server, Is.EqualTo(server));
+                Assert.That(issue.Map, Is.EqualTo(domainMap));
+                Assert.That(issue.Grid, Is.EqualTo(grid));
+                Assert.That(location.MapUid, Is.EqualTo(domainMap));
+                Assert.That(location.GridUid, Is.EqualTo(grid));
+                Assert.That(current.Add(uid), Is.True);
+            }
+            Assert.That(current, Is.EquivalentTo(unspent));
         }
 
         void SetBreathable(EntityUid map)

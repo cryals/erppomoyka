@@ -17,6 +17,8 @@
     sector: fishing-water-sector-brushy-cove
     rimColor: "#D59A42"
     externalCycle: true
+  - type: FishingSpot
+    mixedCatchTable: null
 
 - type: entity
   parent: ArcaneLoneStarDamFishingWater
@@ -28,3 +30,5 @@
     sector: fishing-water-sector-earthen-dam
     rimColor: "#D59A42"
     externalCycle: true
+  - type: FishingSpot
+    mixedCatchTable: null

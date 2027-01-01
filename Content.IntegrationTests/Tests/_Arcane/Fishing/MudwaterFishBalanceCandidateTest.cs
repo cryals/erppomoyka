@@ -30,18 +30,18 @@ public sealed class MudwaterFishBalanceCandidateTest : InteractionTest
     private const string MudwaterRoot = "ArcaneBaseMudwaterFish";
     private const string StagedMap = "/Maps/_Arcane/Bitrun/fishing/mudwater-river.yml";
 
-    private sealed record Stage(string Water, string Table, string Sector, int Tiles, Vector2i Probe, string[] Fish);
+    private sealed record Stage(string Water, string Table, string? MixedTable, string Sector, int Tiles, Vector2i Probe, string[] Fish);
 
     private static readonly Stage[] Stages =
     [
-        new("ArcaneMudwaterSummerBendFishingWater", "ArcaneMudwaterSummerBendFishTable",
+        new("ArcaneMudwaterSummerBendFishingWater", "ArcaneMudwaterSummerBendFishTable", "ArcaneMudwaterSummerBendMixedCatchTable",
             "fishing-water-sector-mudwater-summer-bend", 83, new Vector2i(18, 15),
             ["ArcaneFishLargemouthBass", "ArcaneFishWhiteCrappie", "ArcaneFishGrassPickerel"]),
-        new("ArcaneMudwaterPikeShoalFishingWater", "ArcaneMudwaterPikeShoalFishTable",
+        new("ArcaneMudwaterPikeShoalFishingWater", "ArcaneMudwaterPikeShoalFishTable", "ArcaneMudwaterPikeShoalMixedCatchTable",
             "fishing-water-sector-mudwater-pike-shoal", 78, new Vector2i(16, 6),
             ["ArcaneFishPumpkinseed", "ArcaneFishGrassPickerel", "ArcaneFishLargemouthBass",
               "ArcaneFishChainPickerel", "ArcaneFishWhiteCrappie"]),
-        new("ArcaneMudwaterCatfishPoolFishingWater", "ArcaneMudwaterClosedFishTable",
+        new("ArcaneMudwaterCatfishPoolFishingWater", "ArcaneMudwaterClosedFishTable", null,
             "fishing-water-sector-mudwater-catfish-pool-closed", 143, new Vector2i(26, 18), []),
     ];
 
@@ -142,7 +142,16 @@ public sealed class MudwaterFishBalanceCandidateTest : InteractionTest
                 }
             }
 
-            // Before exempting these six exact roots, validate their full contents.
+            // Before exempting the original six exact roots plus the two new public mixed
+            // roots, validate their full contents. The closed shore stays empty.
+            void AssertNoForeignMixed(FishingSpotComponent spot, string source)
+            {
+                if (spot.MixedCatchTable is not { } key)
+                    return;
+                Assert.That(Stages.Any(stage => stage.Table == key.Id || stage.MixedTable == key.Id), Is.False,
+                    $"Restricted Mudwater root referenced outside its exact water: {source}");
+                AssertNoRelease(SProtoMan.Index(key).Table, source);
+            }
             foreach (var stage in Stages)
             {
                 var water = SProtoMan.Index<EntityPrototype>(stage.Water);
@@ -158,6 +167,21 @@ public sealed class MudwaterFishBalanceCandidateTest : InteractionTest
                 Assert.That(selector!.TableId.Id, Is.EqualTo(stage.Table));
                 Assert.That(selector.Conditions, Is.Empty);
                 Assert.That(selector.ConditionsForChildren, Is.Empty);
+                Assert.That(spot.MixedCatchTable?.Id, Is.EqualTo(stage.MixedTable));
+                if (stage.MixedTable != null)
+                {
+                    var mixed = SProtoMan.Index<EntityTablePrototype>(stage.MixedTable).Table;
+                    Assert.That(mixed, Is.TypeOf<GroupSelector>());
+                    var mixedGroup = (GroupSelector) mixed;
+                    Assert.That(mixedGroup.Children, Has.Count.EqualTo(2));
+                    Assert.That(mixedGroup.Children.All(child => child is NestedSelector), Is.True);
+                    var children = mixedGroup.Children.Cast<NestedSelector>().ToDictionary(child => child.TableId.Id);
+                    Assert.That(children.Keys, Is.EquivalentTo(new[] { stage.Table, "ArcanePublicFishingJunkTable" }));
+                    Assert.That(children[stage.Table].Weight, Is.EqualTo(95f));
+                    Assert.That(children["ArcanePublicFishingJunkTable"].Weight, Is.EqualTo(5f));
+                    Assert.That(tables.ListSpawns(mixed).Select(row => row.Item1.Id),
+                        Is.EquivalentTo(stage.Fish.Concat(PublicFishingMixedCatchTableTest.Junk)));
+                }
 
                 var table = SProtoMan.Index<EntityTablePrototype>(stage.Table).Table;
                 if (stage.Fish.Length == 0)
@@ -191,19 +215,25 @@ public sealed class MudwaterFishBalanceCandidateTest : InteractionTest
             {
                 if (!Stages.Any(stage => stage.Water == prototype.ID) &&
                     prototype.TryComp<FishingSpotComponent>(out var spot, SEntMan.ComponentFactory))
+                {
                     AssertNoRelease(spot.FishList, prototype.ID);
+                    AssertNoForeignMixed(spot, prototype.ID);
+                }
             }
 
             foreach (var table in SProtoMan.EnumeratePrototypes<EntityTablePrototype>())
             {
-                if (!Stages.Any(stage => stage.Table == table.ID))
+                if (!Stages.Any(stage => stage.Table == table.ID || stage.MixedTable == table.ID))
                     AssertNoRelease(table.Table, table.ID);
             }
 
             // Never exempt live entities from the normal-world scan.
             var spots = SEntMan.AllEntityQueryEnumerator<FishingSpotComponent>();
             while (spots.MoveNext(out var uid, out var spot))
+            {
                 AssertNoRelease(spot.FishList, $"live FishingSpot {uid}");
+                AssertNoForeignMixed(spot, $"live FishingSpot {uid}");
+            }
 
             var mudwaterDomains = SProtoMan.EnumeratePrototypes<BitrunningVirtualDomainPrototype>()
                 .Where(domain => domain.ID.Contains("Mudwater", StringComparison.OrdinalIgnoreCase) ||
@@ -220,7 +250,7 @@ public sealed class MudwaterFishBalanceCandidateTest : InteractionTest
             Assert.That(mudwater.ObjectiveType, Is.EqualTo(Content.Arcane.Shared.Bitrunning.BitrunningObjectiveType.CatchFish));
             Assert.That(mudwater.ServerRewardPoints, Is.EqualTo(1));
             Assert.That(mudwater.BitrunningRewardPoints, Is.EqualTo(60));
-            Assert.That(mudwater.FishingEnvironmentProfile, Is.Null);
+            Assert.That(mudwater.FishingEnvironmentProfile?.Id, Is.EqualTo("MudwaterRiver"));
             foreach (var map in SProtoMan.EnumeratePrototypes<GameMapPrototype>())
             {
                 Assert.That(string.Equals(map.MapPath.CanonPath, StagedMap, StringComparison.OrdinalIgnoreCase),
@@ -235,7 +265,7 @@ public sealed class MudwaterFishBalanceCandidateTest : InteractionTest
         if (selector is NestedSelector nested)
         {
             var id = nested.TableId.Id;
-            if (Stages.Any(stage => stage.Table == id))
+            if (Stages.Any(stage => stage.Table == id || stage.MixedTable == id))
                 return true;
             return visited.Add(id) && ReferencesStage(SProtoMan.Index(nested.TableId).Table, visited);
         }

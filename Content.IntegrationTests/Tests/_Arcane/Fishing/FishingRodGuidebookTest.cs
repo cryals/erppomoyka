@@ -75,7 +75,9 @@ public sealed class FishingRodGuidebookTest : GameTest
                     russian ? "Остановить домен" : "Stop Domain",
                     russian ? "недоставленный кэш исчезают" : "an undelivered cache",
                     russian ? "охлаждение стандартного квантового сервера длится две минуты" : "the normal cooldown is two minutes",
-                    russian ? "Мусора в действующих таблицах улова нет" : "Junk is not in their active catch tables");
+                    russian ? "вместо рыбы иногда можно вытащить обычный мусор" : "you may sometimes reel in an ordinary discarded item instead of a fish",
+                    russian ? "не засчитывается в цель из пяти рыб и рыболовный прогресс" : "does not count toward the five-fish objective or fish-catching progression",
+                    russian ? "Пойманная рыба и мусор не переносятся." : "This does not export the fish or junk you caught.");
                 AssertArticle(bitrun,
                     russian ? "Рыбалка в битране" : "Bitrunning: Fishing",
                     russian ? "Клавиатура в квантовой консоли" : "Keyboard on the quantum console",

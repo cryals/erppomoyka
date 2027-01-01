@@ -13,6 +13,7 @@
   - type: FishingSpot
     fishList: !type:NestedSelector
       tableId: ArcaneMudwaterSummerBendFishTable
+    mixedCatchTable: ArcaneMudwaterSummerBendMixedCatchTable
     zoneWater: true
     fishDefaultTimer: 20.0
     fishTimerVariety: 15.0
@@ -42,6 +43,7 @@
   - type: FishingSpot
     fishList: !type:NestedSelector
       tableId: ArcaneMudwaterPikeShoalFishTable
+    mixedCatchTable: ArcaneMudwaterPikeShoalMixedCatchTable
     zoneWater: true
     fishDefaultTimer: 20.0
     fishTimerVariety: 15.0
@@ -82,3 +84,28 @@
   id: ArcaneMudwaterClosedFishTable
   table: !type:AllSelector
     children: []
+
+# Provisional SS14 local balance, NOT Fishing Planet Wiki probabilities.
+# One original fish group (95) or one ordinary debris group (5), exactly one leaf.
+- type: entityTable
+  id: ArcaneMudwaterSummerBendMixedCatchTable
+  table: !type:GroupSelector
+    children:
+    - !type:NestedSelector
+      tableId: ArcaneMudwaterSummerBendFishTable
+      weight: 95
+    - !type:NestedSelector
+      tableId: ArcanePublicFishingJunkTable
+      weight: 5
+
+- type: entityTable
+  id: ArcaneMudwaterPikeShoalMixedCatchTable
+  table: !type:GroupSelector
+    children:
+    - !type:NestedSelector
+      tableId: ArcaneMudwaterPikeShoalFishTable
+      weight: 95
+    - !type:NestedSelector
+      tableId: ArcanePublicFishingJunkTable
+      weight: 5
+

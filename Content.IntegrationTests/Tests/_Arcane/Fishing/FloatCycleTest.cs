@@ -58,6 +58,7 @@ public sealed partial class FloatCycleTest : GameTest
     zoneWater: true
     fishList: !type:NestedSelector
       tableId: TestExternalFloatRewards
+    mixedCatchTable: null
     fishDefaultTimer: 0.1
     fishTimerVariety: 0
 

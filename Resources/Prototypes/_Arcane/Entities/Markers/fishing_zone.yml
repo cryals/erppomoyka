@@ -52,6 +52,7 @@
   - type: FishingSpot
     fishList: !type:NestedSelector
       tableId: ArcaneLoneStarCoveFishTable
+    mixedCatchTable: ArcaneLoneStarCoveMixedCatchTable
     zoneWater: true
     fishDefaultTimer: 20.0
     fishTimerVariety: 15.0
@@ -70,6 +71,7 @@
   - type: FishingSpot
     fishList: !type:NestedSelector
       tableId: ArcaneLoneStarDamFishTable
+    mixedCatchTable: ArcaneLoneStarDamMixedCatchTable
     zoneWater: true
     fishDefaultTimer: 20.0
     fishTimerVariety: 15.0
@@ -113,3 +115,43 @@
       weight: 9
     - id: ArcaneFishWhiteCrappie
       weight: 20
+
+# Provisional SS14 local balance, NOT Fishing Planet Wiki probabilities.
+# One original fish group (95) or one ordinary debris group (5), exactly one leaf.
+- type: entityTable
+  id: ArcanePublicFishingJunkTable
+  table: !type:GroupSelector
+    children:
+    - id: FoodPacketChocolateTrash
+      weight: 1
+    - id: FoodPacketBoritosTrash
+      weight: 1
+    - id: FoodTinBeansTrash
+      weight: 1
+    - id: Bucket
+      weight: 1
+    - id: ScrapPAI
+      weight: 1
+
+- type: entityTable
+  id: ArcaneLoneStarCoveMixedCatchTable
+  table: !type:GroupSelector
+    children:
+    - !type:NestedSelector
+      tableId: ArcaneLoneStarCoveFishTable
+      weight: 95
+    - !type:NestedSelector
+      tableId: ArcanePublicFishingJunkTable
+      weight: 5
+
+- type: entityTable
+  id: ArcaneLoneStarDamMixedCatchTable
+  table: !type:GroupSelector
+    children:
+    - !type:NestedSelector
+      tableId: ArcaneLoneStarDamFishTable
+      weight: 95
+    - !type:NestedSelector
+      tableId: ArcanePublicFishingJunkTable
+      weight: 5
+

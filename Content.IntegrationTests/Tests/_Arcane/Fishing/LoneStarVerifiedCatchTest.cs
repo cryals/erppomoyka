@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Arcane.Client.Fishing;
 using Content.Arcane.Common.Bitrunning.Components;
+using Content.Arcane.Server.Bitrunning.Components;
 using Content.Arcane.Server.Bitrunning.Systems;
 using Content.Arcane.Server.Fishing;
 using Content.Arcane.Shared.Bitrunning.Components;
@@ -87,6 +88,9 @@ public sealed class LoneStarVerifiedCatchTest : GameTest
         EntityCoordinates origin = default, target = default;
         var witnesses = new Dictionary<EntityUid, VerifiedFishingCatch>();
         var nonces = new HashSet<uint>();
+        var allCastNonces = new HashSet<uint>();
+        var junkUids = new HashSet<EntityUid>();
+        var attemptCount = 0;
         var receiptIds = new HashSet<Guid>();
         const string profile = "ArcaneLoneStarCoveFishingWater";
         string[] allowed =
@@ -217,6 +221,9 @@ public sealed class LoneStarVerifiedCatchTest : GameTest
             {
                 Assert.That(witnesses, Has.Count.EqualTo(9));
                 Assert.That(nonces, Has.Count.EqualTo(10));
+                Assert.That(allCastNonces, Has.Count.EqualTo(10 + junkUids.Count));
+                Assert.That(nonces.IsSubsetOf(allCastNonces), Is.True);
+                Assert.That(junkUids.All(JunkOnMap().Contains), Is.True);
                 Assert.That(run!.ObjectivePoints, Is.EqualTo(5));
                 Assert.That(run.ObjectiveCompleted, Is.True);
                 foreach (var (uid, expected) in witnesses)
@@ -255,11 +262,36 @@ public sealed class LoneStarVerifiedCatchTest : GameTest
             return result;
         }
 
+        HashSet<EntityUid> JunkOnMap()
+        {
+            HashSet<EntityUid> result = [];
+            var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
+            while (query.MoveNext(out var uid, out var metadata, out var xform))
+                if (xform.MapUid == map && PublicFishingMixedCatchTableTest.Junk.Contains(metadata.EntityPrototype?.ID ?? string.Empty))
+                    result.Add(uid);
+            return result;
+        }
+
         async Task ActualLand(int index, bool deleteInCallback)
         {
-            EntityUid lure = default, caught = default;
+            // Same run and seed. Only a genuinely landed passive item may repeat
+            // this fish ordinal. No retry on broken/failed fish or missing witness.
+            while (attemptCount < 48)
+            {
+                attemptCount++;
+                if (await ActualLandAttempt(index, deleteInCallback))
+                    return;
+            }
+            Assert.Fail($"No genuine fish for ordinal {index} in 48 actual casts; no reseed or selector override.");
+        }
+
+        async Task<bool> ActualLandAttempt(int index, bool deleteInCallback)
+        {
+            EntityUid lure = default, caught = default, junk = default;
             uint nonce = 0;
-            HashSet<EntityUid> baseline = [];
+            HashSet<EntityUid> baseline = [], junkBefore = [];
+            int pointsBefore = 0;
+            bool completionBefore = false, passive = false;
             await Server.WaitAssertion(() =>
             {
                 Assert.That(run!.ObjectivePoints, Is.EqualTo(Math.Min(index - 1, 5)));
@@ -269,11 +301,14 @@ public sealed class LoneStarVerifiedCatchTest : GameTest
                 probe.Arm(actor, deleteInCallback);
                 published.Arm(actor);
                 baseline = FishOnMap();
+                junkBefore = JunkOnMap();
+                pointsBefore = run.Points;
+                completionBefore = run.ObjectiveCompleted;
                 Cast();
                 lure = SComp<FishingRodComponent>(rod).FishingLure!.Value;
                 var cast = cycle.GetState(actor)!.Value;
                 nonce = cast.Nonce;
-                Assert.That(nonces.Add(nonce), Is.True);
+                Assert.That(allCastNonces.Add(nonce), Is.True);
                 Assert.That(cast.Phase, Is.EqualTo(FloatPhase.Cast));
                 Assert.That(SEntMan.HasComponent<ThrownItemComponent>(lure), Is.True);
             });
@@ -349,15 +384,43 @@ public sealed class LoneStarVerifiedCatchTest : GameTest
             Assert.That(ready, Is.True, $"Actual fight {index} did not reach Ready.");
             await Pair.RunTicksSync(6);
             await Client.WaitAssertion(() =>
-                Assert.That(CEntMan.System<FloatCycleClientSystem>().CurrentView?.Phase, Is.EqualTo(FloatPhase.Ready)));
+            {
+                var view = CEntMan.System<FloatCycleClientSystem>().CurrentView;
+                Assert.That(view?.Phase, Is.EqualTo(FloatPhase.Ready));
+                Assert.That(view!.Presentation, Is.EqualTo(FloatLinePresentation.Ordinary).Or.EqualTo(FloatLinePresentation.PassiveRetrieve));
+                passive = view.Presentation == FloatLinePresentation.PassiveRetrieve;
+            });
 
             await Server.WaitAssertion(() =>
             {
                 Assert.That(FishOnMap(), Is.EquivalentTo(baseline));
+                Assert.That(JunkOnMap(), Is.EquivalentTo(junkBefore));
                 Assert.That(probe.Observed, Is.Empty);
                 Assert.That(published.Observed, Is.Empty);
                 Assert.That(hands.TryUseItemInHand(actor), Is.True);
                 Assert.That(cycle.GetState(actor), Is.Null);
+                if (passive)
+                {
+                    var actualJunk = JunkOnMap().Except(junkBefore).ToArray();
+                    Assert.That(actualJunk, Has.Length.EqualTo(1));
+                    junk = actualJunk.Single();
+                    Assert.That(junkUids.Add(junk), Is.True);
+                    Assert.That(SEntMan.HasComponent<ItemComponent>(junk), Is.True);
+                    Assert.That(SEntMan.HasComponent<FishComponent>(junk), Is.False);
+                    Assert.That(SEntMan.HasComponent<BitrunningFishObjectiveCreditedComponent>(junk), Is.False);
+                    Assert.That(SEntMan.HasComponent<VerifiedFishingCatchComponent>(junk), Is.False);
+                    Assert.That(cycle.TryGetVerifiedCatch(junk, out _), Is.False);
+                    Assert.That(SComp<TransformComponent>(junk).GridUid, Is.EqualTo(grid));
+                    Assert.That(FishOnMap(), Is.EquivalentTo(baseline));
+                    Assert.That(probe.Observed, Is.Empty);
+                    Assert.That(published.Observed, Is.Empty);
+                    Assert.That(run!.ObjectivePoints, Is.EqualTo(Math.Min(index - 1, 5)));
+                    Assert.That(run.ObjectiveCompleted, Is.EqualTo(completionBefore));
+                    Assert.That(run.Points, Is.EqualTo(pointsBefore));
+                    return;
+                }
+                Assert.That(JunkOnMap(), Is.EquivalentTo(junkBefore));
+                Assert.That(nonces.Add(nonce), Is.True);
                 Assert.That(probe.Observed, Has.Count.EqualTo(1));
                 caught = probe.Observed.Single();
                 Assert.That(run!.ObjectivePoints, Is.EqualTo(Math.Min(index, 5)));
@@ -400,13 +463,28 @@ public sealed class LoneStarVerifiedCatchTest : GameTest
             {
                 var presentation = CEntMan.System<FloatCycleClientSystem>();
                 Assert.That(presentation.CurrentView, Is.Null);
-                Assert.That(presentation.LastOutcome,
-                    Is.EqualTo(deleteInCallback ? FloatOutcome.Cancelled : FloatOutcome.Landed));
+                if (passive)
+                    Assert.That(presentation.LastOutcome, Is.EqualTo(FloatOutcome.JunkLanded));
+                else
+                    Assert.That(presentation.LastOutcome,
+                        Is.EqualTo(deleteInCallback ? FloatOutcome.Cancelled : FloatOutcome.Landed));
             });
             await Server.WaitAssertion(() =>
             {
                 Assert.That(SEntMan.EntityExists(lure), Is.False);
                 Assert.That(SComp<FishingRodComponent>(rod).FishingLure, Is.Null);
+                if (passive)
+                {
+                    Assert.That(junk.IsValid(), Is.True);
+                    Assert.That(JunkOnMap().Except(junkBefore), Is.EquivalentTo(new[] { junk }));
+                    Assert.That(FishOnMap(), Is.EquivalentTo(baseline));
+                    Assert.That(probe.Observed, Is.Empty);
+                    Assert.That(published.Observed, Is.Empty);
+                    Assert.That(cycle.TryGetVerifiedCatch(junk, out _), Is.False);
+                    Assert.That(run!.ObjectivePoints, Is.EqualTo(Math.Min(index - 1, 5)));
+                    Assert.That(run.Points, Is.EqualTo(pointsBefore));
+                    return;
+                }
                 if (deleteInCallback)
                 {
                     Assert.That(SEntMan.EntityExists(caught), Is.False);
@@ -421,6 +499,9 @@ public sealed class LoneStarVerifiedCatchTest : GameTest
                 Assert.That(retained, Is.EqualTo(witnesses[caught]));
                 Assert.That(published.Observed, Is.EquivalentTo(new[] { (retained, true) }));
             });
+            if (passive)
+                TestContext.Progress.WriteLine($"Actual junk UID {junk}, nonce {nonce}; fish ordinal {index} unchanged.");
+            return !passive;
         }
     }
 }
