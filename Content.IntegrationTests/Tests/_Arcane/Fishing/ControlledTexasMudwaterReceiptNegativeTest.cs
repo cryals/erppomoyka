@@ -139,6 +139,8 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
         var moBaitSlots=SEntMan.System<MudwaterLoanerBaitSystem>();
         var departureProbe = SEntMan.System<MatureReceiptNegativeDepartureProbeSystem>();
         var clock = Stopwatch.StartNew();
+        TimeSpan? lastNativeDirectionReleasedReal = null;
+        var nativeDirectionPaceChecks = 0;
         var owner = ServerSession!;
         EntityUid body = default, mind = default, card = default, station = default, grid = default, map = default;
         EntityUid console = default, server = default, byteforge = default, pod = default, gravityGenerator = default;
@@ -1561,9 +1563,30 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
 
         async Task NativeDirection(bool pull)
         {
+            // Client input throttling uses genuine wall RealTime, not accelerated test game ticks.
+            // Wait through the full real limiter interval after the preceding physical KeyUp, without
+            // ticking either game, changing clock/limiter state or replacing the native input route.
+            var interval=TimeSpan.FromMilliseconds(250);
+            var previousReleased=lastNativeDirectionReleasedReal;
+            var wait=Stopwatch.StartNew();
+            if(previousReleased is {} previous)
+            {
+                TimeSpan now=default;
+                await Client.WaitAssertion(()=>now=CGameTiming.RealTime);
+                while(now-previous<interval && wait.Elapsed<TimeSpan.FromSeconds(2))
+                {
+                    var remaining=interval-(now-previous);
+                    await Task.Delay(TimeSpan.FromMilliseconds(Math.Max(1,Math.Ceiling(remaining.TotalMilliseconds))));
+                    await Client.WaitAssertion(()=>now=CGameTiming.RealTime);
+                }
+                Assert.That(now-previous,Is.GreaterThanOrEqualTo(interval),"Native physical direction pacing must respect actual client RealTime; no limiter reset or fallback.");
+            }
+            var waited=wait.Elapsed;
+            TimeSpan keyDownAt=default;
             var physical=pull?Keyboard.Key.PageUp:Keyboard.Key.PageDown;
             await Client.WaitPost(()=>
             {
+                keyDownAt=CGameTiming.RealTime;
                 var input=Client.ResolveDependency<IInputManager>();
                 input.KeyDown(new KeyEventArgs(Keyboard.Key.Control,false,false,true,false,false,0));
                 input.KeyDown(new KeyEventArgs(physical,false,false,true,false,false,0));
@@ -1576,9 +1599,20 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
                     var input=Client.ResolveDependency<IInputManager>();
                     input.KeyUp(new KeyEventArgs(physical,false,false,true,false,false,0));
                     input.KeyUp(new KeyEventArgs(Keyboard.Key.Control,false,false,false,false,false,0));
+                    lastNativeDirectionReleasedReal=CGameTiming.RealTime;
                 });
             }
             await Pair.RunTicksSync(2);
+            if(previousReleased is {} previousKeyUp)
+            {
+                var elapsed=keyDownAt-previousKeyUp;
+                Assert.That(elapsed,Is.GreaterThanOrEqualTo(interval),"Actual next physical KeyDown must follow the prior KeyUp by at least the native client limiter interval.");
+                var observation=$"physical direction pace #{++nativeDirectionPaceChecks}: prior client KeyUp={previousKeyUp}, next client KeyDown={keyDownAt}, elapsed={elapsed.TotalMilliseconds:F3}ms, wall wait={waited.TotalMilliseconds:F3}ms";
+                // Preserve per-direction raw evidence without overflowing the original bounded 512-line stage trace.
+                TestContext.WriteLine(observation);
+                if(nativeDirectionPaceChecks==1)
+                    await Server.WaitAssertion(()=>Mark(observation));
+            }
         }
 
         async Task CatchAttempt(string domain,string profile,float x,float y,int count)

@@ -1,3 +1,4 @@
+# Shared simulated UTC day. Signed fixed standard offsets, IANA tzdb 2026f, no wall-clock or DST jumps.
 # Calibration drafts, excluded from live forecast lookup.
 # Original weights and curves inspired by the documented regional patterns.
 
@@ -6,8 +7,7 @@
 - type: fishingWeather
   id: RockyLake
   draft: true
-  cycleMinutes: 45
-  initialLocalMinute: 620
+  utcOffsetMinutes: -420
   sunriseMinute: 415
   sunsetMinute: 1120
   weatherWindowMinutes: 180
@@ -30,8 +30,7 @@
 - type: fishingWeather
   id: EmeraldLake
   draft: true
-  cycleMinutes: 47
-  initialLocalMinute: 665
+  utcOffsetMinutes: -300
   sunriseMinute: 400
   sunsetMinute: 1140
   weatherWindowMinutes: 240
@@ -54,8 +53,7 @@
 - type: fishingWeather
   id: NeherrinRiver
   draft: true
-  cycleMinutes: 42
-  initialLocalMinute: 365
+  utcOffsetMinutes: -300
   sunriseMinute: 350
   sunsetMinute: 1205
   weatherWindowMinutes: 180
@@ -78,8 +76,7 @@
 - type: fishingWeather
   id: GhentTerneuzenCanal
   draft: true
-  cycleMinutes: 51
-  initialLocalMinute: 570
+  utcOffsetMinutes: 60
   sunriseMinute: 360
   sunsetMinute: 1270
   weatherWindowMinutes: 180
@@ -102,8 +99,7 @@
 - type: fishingWeather
   id: CreuseRiver
   draft: true
-  cycleMinutes: 46
-  initialLocalMinute: 355
+  utcOffsetMinutes: 60
   sunriseMinute: 360
   sunsetMinute: 1235
   weatherWindowMinutes: 240
@@ -126,8 +122,7 @@
 - type: fishingWeather
   id: FalconLake
   draft: true
-  cycleMinutes: 44
-  initialLocalMinute: 540
+  # UTC offset unresolved: draft held until the fictional location geographic zone is established.
   sunriseMinute: 370
   sunsetMinute: 1225
   weatherWindowMinutes: 240
@@ -146,8 +141,7 @@
 - type: fishingWeather
   id: Everglades
   draft: true
-  cycleMinutes: 38
-  initialLocalMinute: 400
+  utcOffsetMinutes: -300
   sunriseMinute: 380
   sunsetMinute: 1160
   weatherWindowMinutes: 120
@@ -170,8 +164,7 @@
 - type: fishingWeather
   id: TiberRiver
   draft: true
-  cycleMinutes: 44
-  initialLocalMinute: 420
+  utcOffsetMinutes: 60
   sunriseMinute: 345
   sunsetMinute: 1215
   weatherWindowMinutes: 240
@@ -194,8 +187,7 @@
 - type: fishingWeather
   id: WhiteMooseLake
   draft: true
-  cycleMinutes: 58
-  initialLocalMinute: 570
+  utcOffsetMinutes: -360
   sunriseMinute: 505
   sunsetMinute: 995
   weatherWindowMinutes: 180
@@ -218,8 +210,7 @@
 - type: fishingWeather
   id: QuanchkinLake
   draft: true
-  cycleMinutes: 40
-  initialLocalMinute: 370
+  utcOffsetMinutes: -360
   sunriseMinute: 365
   sunsetMinute: 1195
   weatherWindowMinutes: 180
@@ -242,8 +233,7 @@
 - type: fishingWeather
   id: SaintCroixLake
   draft: true
-  cycleMinutes: 48
-  initialLocalMinute: 440
+  # UTC offset unresolved: draft held until the fictional location geographic zone is established.
   sunriseMinute: 355
   sunsetMinute: 1260
   weatherWindowMinutes: 240
@@ -266,8 +256,7 @@
 - type: fishingWeather
   id: SanJoaquinDelta
   draft: true
-  cycleMinutes: 39
-  initialLocalMinute: 430
+  utcOffsetMinutes: -480
   sunriseMinute: 370
   sunsetMinute: 1230
   weatherWindowMinutes: 180
@@ -290,8 +279,7 @@
 - type: fishingWeather
   id: KaniqCreek
   draft: true
-  cycleMinutes: 59
-  initialLocalMinute: 395
+  utcOffsetMinutes: -540
   sunriseMinute: 260
   sunsetMinute: 1310
   weatherWindowMinutes: 240
@@ -314,8 +302,7 @@
 - type: fishingWeather
   id: SanderBaggerseeLake
   draft: true
-  cycleMinutes: 48
-  initialLocalMinute: 550
+  utcOffsetMinutes: 60
   sunriseMinute: 340
   sunsetMinute: 1250
   weatherWindowMinutes: 180
@@ -338,8 +325,7 @@
 - type: fishingWeather
   id: DniproRiver
   draft: true
-  cycleMinutes: 45
-  initialLocalMinute: 455
+  utcOffsetMinutes: 120
   sunriseMinute: 350
   sunsetMinute: 1245
   weatherWindowMinutes: 240
@@ -362,8 +348,7 @@
 - type: fishingWeather
   id: SelengeRiver
   draft: true
-  cycleMinutes: 52
-  initialLocalMinute: 510
+  utcOffsetMinutes: 480
   sunriseMinute: 390
   sunsetMinute: 1150
   weatherWindowMinutes: 180
@@ -390,8 +375,7 @@
 - type: fishingWeather
   id: WeepingWillowFishery
   draft: true
-  cycleMinutes: 50
-  initialLocalMinute: 565
+  utcOffsetMinutes: 0
   sunriseMinute: 330
   sunsetMinute: 1270
   weatherWindowMinutes: 240
@@ -410,8 +394,7 @@
 - type: fishingWeather
   id: BlueCrabIsland
   draft: true
-  cycleMinutes: 42
-  initialLocalMinute: 440
+  utcOffsetMinutes: -360
   sunriseMinute: 370
   sunsetMinute: 1180
   weatherWindowMinutes: 120
@@ -434,8 +417,7 @@
 - type: fishingWeather
   id: MakuMakuLake
   draft: true
-  cycleMinutes: 43
-  initialLocalMinute: 365
+  utcOffsetMinutes: -300
   sunriseMinute: 365
   sunsetMinute: 1090
   weatherWindowMinutes: 180
@@ -458,8 +440,7 @@
 - type: fishingWeather
   id: MarronRiver
   draft: true
-  cycleMinutes: 41
-  initialLocalMinute: 345
+  utcOffsetMinutes: -240
   sunriseMinute: 345
   sunsetMinute: 1110
   weatherWindowMinutes: 180
@@ -482,8 +463,7 @@
 - type: fishingWeather
   id: AmazonianMaze
   draft: true
-  cycleMinutes: 44
-  initialLocalMinute: 440
+  # UTC offset unresolved: draft held until the fictional location geographic zone is established.
   sunriseMinute: 355
   sunsetMinute: 1095
   weatherWindowMinutes: 120
@@ -506,8 +486,7 @@
 - type: fishingWeather
   id: CongoRiver
   draft: true
-  cycleMinutes: 46
-  initialLocalMinute: 375
+  utcOffsetMinutes: 120
   sunriseMinute: 355
   sunsetMinute: 1095
   weatherWindowMinutes: 120
@@ -530,8 +509,7 @@
 - type: fishingWeather
   id: KaijiNoRi
   draft: true
-  cycleMinutes: 47
-  initialLocalMinute: 360
+  utcOffsetMinutes: 540
   sunriseMinute: 325
   sunsetMinute: 1175
   weatherWindowMinutes: 180
@@ -550,14 +528,13 @@
     nightBite: [0.79, 0.68, 0.52, 0.60, 0.92]
 
 # Neutral clock-only drafts for the two remaining canonical ordinary locations.
-# Durations/offsets/day bounds are independent Arcane in-game calibrations, not Wiki or UTC facts.
+# Geographic UTC offsets use pinned IANA 2026f standard time; sunrise/sunset and weather shapes remain Arcane calibrations.
 # No source weather frequency is inferred; private pure schedule only until actual map proof.
 # EN Skårland Fjord-Norway: north Norwegian Sea, no exact season/clock in source.
 - type: fishingWeather
   id: SkarlandFjord
   draft: true
-  cycleMinutes: 57
-  initialLocalMinute: 315
+  utcOffsetMinutes: 60
   sunriseMinute: 420
   sunsetMinute: 1140
   weatherWindowMinutes: 240
@@ -571,8 +548,7 @@
 - type: fishingWeather
   id: NoomaaKudaAtholhu
   draft: true
-  cycleMinutes: 40
-  initialLocalMinute: 730
+  utcOffsetMinutes: 300
   sunriseMinute: 360
   sunsetMinute: 1080
   weatherWindowMinutes: 240

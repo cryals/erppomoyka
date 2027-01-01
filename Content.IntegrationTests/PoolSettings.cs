@@ -45,6 +45,9 @@ public sealed class PoolSettings : PairSettings
     /// </summary>
     public bool NoLoadContent { get; init; }
 
+    /// <summary>Isolated accelerated fishing-clock fixture: one server-global cycle before round startup.</summary>
+    public int? FishingWorldClockCycleMinutes { get; init; }
+
     /// <summary>
     /// Set this to the path of a map to have the given server/client pair load the map.
     /// </summary>
@@ -61,6 +64,7 @@ public sealed class PoolSettings : PairSettings
         // Check that certain settings match.
         return DummyTicker == next.DummyTicker
                && Map == next.Map
-               && InLobby == next.InLobby;
+               && InLobby == next.InLobby
+               && FishingWorldClockCycleMinutes == next.FishingWorldClockCycleMinutes;
     }
 }

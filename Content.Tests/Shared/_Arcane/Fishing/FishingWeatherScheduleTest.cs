@@ -72,14 +72,108 @@ public sealed class FishingWeatherScheduleTest
     }
 
     [Test]
-    public void WaterwaysCanHaveDifferentClockAndBite()
+    public void WaterwaysShareUtcButKeepGeographicOffsetsAndWeatherSalt()
     {
-        var texas = new FishingWeatherSchedule("LoneStarLake", 36, 420, 365, 1160, 240, new[] { Clear, Overcast });
-        var czech = new FishingWeatherSchedule("LesniVilaFishery", 49, 310, 305, 1250, 180, new[] { Clear, Overcast });
+        var clock = FishingSimulationClock.Default;
+        var texas = new FishingWeatherSchedule("LoneStarLake", clock, -360, 365, 1160, 240, new[] { Clear, Overcast });
+        var missouri = new FishingWeatherSchedule("MudwaterRiver", clock, -360, 370, 1190, 240, new[] { Clear, Overcast });
+        var czech = new FishingWeatherSchedule("LesniVilaFishery", clock, 60, 305, 1250, 180, new[] { Clear, Overcast });
         var t = TimeSpan.FromMinutes(37);
-        Assert.That(texas.GetConditions(t, 420).LocalTime.Day, Is.EqualTo(1));
-        Assert.That(czech.GetConditions(t, 420).LocalTime.Day, Is.Zero);
-        Assert.That(texas.GetConditions(t, 420).BiteMultiplier, Is.Not.EqualTo(czech.GetConditions(t, 420).BiteMultiplier));
+        var tx = texas.GetConditions(t, 420).LocalTime;
+        var mo = missouri.GetConditions(t, 420).LocalTime;
+        var cz = czech.GetConditions(t, 420).LocalTime;
+        Assert.That(tx, Is.EqualTo(mo));
+        Assert.That(tx, Is.EqualTo(new FishingLocalTime(1, 460)));
+        Assert.That(cz.Day * 1440 + cz.MinuteOfDay - (tx.Day * 1440 + tx.MinuteOfDay), Is.EqualTo(420));
+        Assert.That(Enumerable.Range(0, 32).Any(seed => texas.GetConditions(t, (ulong) seed).Weather !=
+            missouri.GetConditions(t, (ulong) seed).Weather), Is.True, "Same clock is not the same weather salt.");
+    }
+
+    [Test]
+    public void SharedUtcHandlesNegativeLocalDayMidnightAndFractionalOffset()
+    {
+        var clock = new FishingSimulationClock(36, 0);
+        Assert.That(FishingSimulationClock.ToLocal(clock.AbsoluteLocalMinute(TimeSpan.Zero, -360)),
+            Is.EqualTo(new FishingLocalTime(-1, 1080)));
+        Assert.That(FishingSimulationClock.ToLocal(clock.AbsoluteLocalMinute(TimeSpan.Zero, 330)),
+            Is.EqualTo(new FishingLocalTime(0, 330)));
+        var before = clock.AbsoluteLocalMinute(TimeSpan.FromMinutes(9) - TimeSpan.FromTicks(1), -360);
+        Assert.That(FishingSimulationClock.ToLocal(before).Day, Is.EqualTo(-1));
+        Assert.That(FishingSimulationClock.ToLocal(clock.AbsoluteLocalMinute(TimeSpan.FromMinutes(9), -360)),
+            Is.EqualTo(new FishingLocalTime(0, 0)));
+        Assert.That(FishingSimulationClock.ToLocal(FishingSimulationClock.Default.AbsoluteLocalMinute(TimeSpan.Zero, 840)),
+            Is.EqualTo(new FishingLocalTime(1, 180)));
+        Assert.That(() => clock.AbsoluteLocalMinute(TimeSpan.Zero, 841), Throws.TypeOf<ArgumentOutOfRangeException>());
+        Assert.That(() => clock.AbsoluteLocalMinute(TimeSpan.Zero, -721), Throws.TypeOf<ArgumentOutOfRangeException>());
+        Assert.That(() => new FishingSimulationClock(0, 0), Throws.TypeOf<ArgumentOutOfRangeException>());
+        Assert.That(() => new FishingSimulationClock(1441, 0), Throws.TypeOf<ArgumentOutOfRangeException>());
+    }
+
+    [Test]
+    public void FutureForecastErrorsAreMildStableBoundedAndNeverAlterCurrent()
+    {
+        var clock = new FishingSimulationClock(36, 0);
+        var wind = Clear with { Weather = FishingWeather.Wind, LinePressure = .035f };
+        var rain = Clear with { Weather = FishingWeather.Rain, LinePressure = .11f };
+        var schedule = new FishingWeatherSchedule("LoneStarLake", clock, -360, 365, 1160, 240,
+            new[] { Clear, wind, rain }, moderateActivity: true);
+        var independent = new FishingWeatherSchedule("LoneStarLake", clock, -360, 365, 1160, 240,
+            new[] { rain, wind, Clear }, moderateActivity: true);
+        double Absolute(FishingLocalTime local) => local.Day * 1440 + local.MinuteOfDay;
+        TimeSpan At(FishingLocalTime local) => TimeSpan.FromTicks((long) ((Absolute(local) + 360) * TimeSpan.TicksPerSecond * 1.5));
+        var errors = 0;
+        for (ulong seed = 0; seed < 24; seed++)
+        {
+            // Observe a negative local day, then exact midnight, while keeping the same shared clock.
+            foreach (var elapsed in new[] { TimeSpan.Zero, TimeSpan.FromMinutes(9), TimeSpan.FromMinutes(15) })
+            {
+                var forecast = schedule.GetForecast(elapsed, seed);
+                var other = independent.GetForecast(elapsed, seed);
+                Assert.That(forecast.Current, Is.EqualTo(schedule.GetConditions(elapsed, seed)));
+                Assert.That(other.WeatherWindows, Is.EqualTo(forecast.WeatherWindows));
+                Assert.That(other.PlanningSamples, Is.EqualTo(forecast.PlanningSamples));
+                Assert.That(other.NextPeak, Is.EqualTo(forecast.NextPeak));
+                Assert.That(forecast.WeatherWindows[0].Weather, Is.EqualTo(forecast.Current.Weather));
+                Assert.That(forecast.WeatherWindows, Has.Count.EqualTo(6));
+                Assert.That(forecast.PlanningSamples, Has.Count.EqualTo(25));
+                var refreshed = schedule.GetForecast(elapsed + TimeSpan.FromSeconds(1), seed);
+                foreach (var advertised in forecast.WeatherWindows.Skip(1))
+                {
+                    var sameFuture = refreshed.WeatherWindows.Skip(1).Single(window => window.Start == advertised.Start);
+                    Assert.That(sameFuture, Is.EqualTo(advertised));
+                }
+                var mismatches = 0;
+                foreach (var advertised in forecast.WeatherWindows.Skip(1))
+                {
+                    var actual = schedule.GetConditions(At(advertised.Start), seed);
+                    var observed = schedule.GetForecast(At(advertised.Start), seed);
+                    Assert.That(observed.Current, Is.EqualTo(actual));
+                    Assert.That(observed.WeatherWindows[0].Weather, Is.EqualTo(actual.Weather));
+                    if (actual.Weather != advertised.Weather)
+                    {
+                        mismatches++;
+                        Assert.That(actual.Weather == FishingWeather.Wind || advertised.Weather == FishingWeather.Wind, Is.True,
+                            "Only mild authored neighboring states can be confused.");
+                    }
+                }
+                Assert.That(mismatches, Is.LessThanOrEqualTo(2));
+                errors += mismatches;
+                foreach (var sample in forecast.PlanningSamples)
+                {
+                    var window = forecast.WeatherWindows.Single(w => Absolute(sample.LocalTime) >= Absolute(w.Start) &&
+                        Absolute(sample.LocalTime) < Absolute(w.End));
+                    Assert.That(sample.Weather, Is.EqualTo(window.Weather));
+                }
+                if (forecast.NextPeak is { } peak)
+                {
+                    var window = forecast.WeatherWindows.Single(w => Absolute(peak.LocalTime) >= Absolute(w.Start) &&
+                        Absolute(peak.LocalTime) < Absolute(w.End));
+                    Assert.That(peak.Weather, Is.EqualTo(window.Weather));
+                }
+                Assert.That(schedule.GetConditions(elapsed, seed), Is.EqualTo(forecast.Current), "Prediction is read-only.");
+            }
+        }
+        Assert.That(errors, Is.GreaterThan(0), "A believable outlook cannot always reveal actual future weather perfectly.");
     }
 
     [Test]

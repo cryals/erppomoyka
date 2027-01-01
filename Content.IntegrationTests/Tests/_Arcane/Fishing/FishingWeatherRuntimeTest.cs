@@ -51,15 +51,24 @@ public sealed class FishingWeatherRuntimeTest : GameTest
                 .Where(p => p.ID != "TestFishingEnvironmentClockProfile").ToArray();
             Assert.That(profiles, Has.Length.EqualTo(28));
             Assert.That(profiles.Where(p => !p.Draft).Select(p => p.ID), Is.EquivalentTo(new[] { Texas.Id, Czech.Id, Missouri.Id }));
-            Assert.That(SProtoMan.Index(Texas).CycleMinutes, Is.EqualTo(36));
-            Assert.That(SProtoMan.Index(Czech).CycleMinutes, Is.EqualTo(49));
-            Assert.That(SProtoMan.Index(Missouri).CycleMinutes, Is.EqualTo(39));
+            Assert.That(FishingSimulationClock.Default.CycleMinutes, Is.EqualTo(36));
+            Assert.That(SProtoMan.Index(Texas).UtcOffsetMinutes, Is.EqualTo(-360));
+            Assert.That(SProtoMan.Index(Missouri).UtcOffsetMinutes, Is.EqualTo(-360));
+            Assert.That(SProtoMan.Index(Czech).UtcOffsetMinutes, Is.EqualTo(60));
+            Assert.That(profiles.Where(p => p.UtcOffsetMinutes == null).Select(p => p.ID),
+                Is.EquivalentTo(new[] { "FalconLake", "SaintCroixLake", "AmazonianMaze" }));
             Assert.That(SProtoMan.Index<Content.Arcane.Shared.Bitrunning.Prototypes.BitrunningVirtualDomainPrototype>("MudwaterRiver")
                 .FishingEnvironmentProfile?.Id, Is.EqualTo(Missouri.Id));
             var world = CaptureWorld();
             foreach (var profile in profiles)
             {
-                Assert.That(profile.CreateSchedule().GetConditions(TimeSpan.Zero, 123).BiteMultiplier, Is.Positive);
+                if (profile.UtcOffsetMinutes.HasValue)
+                    Assert.That(profile.CreateSchedule().GetConditions(TimeSpan.Zero, 123).BiteMultiplier, Is.Positive);
+                else
+                {
+                    Assert.That(profile.Draft, Is.True);
+                    Assert.That(() => profile.CreateSchedule(), Throws.ArgumentException);
+                }
                 if (profile.Draft)
                     AssertRejected(new ProtoId<FishingWeatherPrototype>(profile.ID));
             }
@@ -67,6 +76,19 @@ public sealed class FishingWeatherRuntimeTest : GameTest
             AssertRejected(Unknown);
             var (offlineTexas, offlineCzech) = ReadForecasts();
             var offlineMissouri = Read(Missouri);
+            Assert.That(offlineMissouri.Current.LocalTime, Is.EqualTo(offlineTexas.Current.LocalTime));
+            Assert.That(offlineCzech.Current.LocalTime.Day * 1440 + offlineCzech.Current.LocalTime.MinuteOfDay -
+                (offlineTexas.Current.LocalTime.Day * 1440 + offlineTexas.Current.LocalTime.MinuteOfDay), Is.EqualTo(420).Within(1e-8));
+            // Changing server configuration during the round cannot alter its already captured shared clock.
+            var cfg = Server.ResolveDependency<Robust.Shared.Configuration.IConfigurationManager>();
+            var oldCycle = cfg.GetCVar(Content.Arcane.Common.CCVar.ArcaneCVars.FishingWorldClockCycleMinutes);
+            try
+            {
+                cfg.SetCVar(Content.Arcane.Common.CCVar.ArcaneCVars.FishingWorldClockCycleMinutes, 1);
+                AssertEqual(Read(Texas), offlineTexas);
+                AssertEqual(Read(Missouri), offlineMissouri);
+            }
+            finally { cfg.SetCVar(Content.Arcane.Common.CCVar.ArcaneCVars.FishingWorldClockCycleMinutes, oldCycle); }
             initialTime = offlineTexas.Current.LocalTime;
             AssertUnchanged(world);
             first = CreateServer();

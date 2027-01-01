@@ -89,7 +89,11 @@ public sealed class FishingRodGuidebookTest : GameTest
                         "Your current controls are in Settings → Controls.",
                     russian ? "Дождь повышает активность клёва на 10% относительно сухой погоды в тот же местный час." :
                         "Rain raises bite activity by 10% compared with dry weather at the same local time.",
-                    russian ? "пик по модели не гарантирует улов" : "a modeled peak does not guarantee a catch");
+                    russian ? "пик по модели не гарантирует улов" : "a modeled peak does not guarantee a catch",
+                    russian ? "единое игровое время UTC" : "one simulated UTC clock",
+                    russian ? "начинается в 13:00 UTC" : "beginning at 13:00 UTC",
+                    russian ? "Лоун Стар и Маддуотер находятся в одном центральном часовом поясе" : "Lone Star and Mudwater are both in Central time",
+                    russian ? "прогноз будущего может ошибаться" : "a future forecast can be wrong");
 
                 var rack = new ProtoId<GuideEntryPrototype>("ArcaneFishingLoadingRack");
                 Assert.That(children, Does.Contain(rack));

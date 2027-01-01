@@ -1,4 +1,4 @@
-bitrunning-fishing-advice-now = Forecast now (local time): { $time } · { $dayphase } · { $weather }
+bitrunning-fishing-advice-now = Current conditions (local time): { $time } · { $dayphase } · { $weather }
 bitrunning-fishing-advice-day = Daylight
 bitrunning-fishing-advice-night = Night
 bitrunning-fishing-advice-clear = Calm

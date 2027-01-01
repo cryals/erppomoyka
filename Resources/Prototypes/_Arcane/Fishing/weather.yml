@@ -1,11 +1,11 @@
+# Shared simulated UTC day. Signed fixed standard offsets, IANA tzdb 2026f, no wall-clock or DST jumps.
 # Arcane's Texas weather for a station shift: game calibration, not measured Fishing Planet odds.
 # Baseline time curve retained from qualitative Texas chart patterns, not a transcription of probabilities.
 # https://wiki.fishingplanet.com/Lone_Star_Lake_-_Texas/ru
 # Wind keeps the same activity. Rain = 1.10 times the same time-of-day curve, not a rarity bonus.
 - type: fishingWeather
   id: LoneStarLake
-  cycleMinutes: 36
-  initialLocalMinute: 420
+  utcOffsetMinutes: -360
   sunriseMinute: 365
   sunsetMinute: 1160
   weatherWindowMinutes: 240
@@ -28,8 +28,7 @@
 # https://wiki.fishingplanet.com/Lesni_Vila_Fishery_-_Czech_Republic/ru
 - type: fishingWeather
   id: LesniVilaFishery
-  cycleMinutes: 49
-  initialLocalMinute: 310
+  utcOffsetMinutes: 60
   sunriseMinute: 305
   sunsetMinute: 1250
   weatherWindowMinutes: 180
@@ -53,8 +52,7 @@
 # https://wiki.fishingplanet.com/Mudwater_River_-_Missouri
 - type: fishingWeather
   id: MudwaterRiver
-  cycleMinutes: 39
-  initialLocalMinute: 475
+  utcOffsetMinutes: -360
   sunriseMinute: 370
   sunsetMinute: 1190
   weatherWindowMinutes: 240

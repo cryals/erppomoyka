@@ -1,4 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using Content.Arcane.Common.CCVar;
+using Robust.Shared.Configuration;
 using Content.Arcane.Shared.Fishing.Weather;
 using Content.Server.GameTicking;
 using Content.Shared.GameTicking;
@@ -12,15 +14,18 @@ public sealed partial class FishingWeatherSystem : EntitySystem
 {
     [Dependency] private ServerGameTicker _ticker = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
+    [Dependency] private IConfigurationManager _configuration = default!;
 
     private readonly Dictionary<ProtoId<FishingWeatherPrototype>, Entry?> _profiles = new();
     private (int Id, TimeSpan Started)? _round;
+    private FishingSimulationClock? _clock;
 
     /// <inheritdoc/>
     public override void Initialize()
     {
         base.Initialize();
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnReload);
+        SubscribeLocalEvent<GameRunLevelChangedEvent>(OnRunLevelChanged);
     }
 
     public bool TryGetCurrent(ProtoId<FishingWeatherPrototype> waterway, out FishingConditions conditions)
@@ -67,7 +72,7 @@ public sealed partial class FishingWeatherSystem : EntitySystem
 
         try
         {
-            entry = new(profile.CreateSchedule());
+            entry = new(profile.CreateSchedule(_clock ??= CaptureClock()));
         }
         catch (ArgumentException error)
         {
@@ -77,6 +82,26 @@ public sealed partial class FishingWeatherSystem : EntitySystem
         // Do not repeatedly log an invalid profile until the round or prototype data changes.
         _profiles.Add(waterway, entry);
         return entry != null;
+    }
+
+    private void OnRunLevelChanged(GameRunLevelChangedEvent args)
+    {
+        // RoundStartTimeSpan is assigned just after the InRound event, so capture the configuration
+        // here, not a local clock or duration. All first/later queries use the same round snapshot.
+        _profiles.Clear();
+        _round = null;
+        _clock = args.New == GameRunLevel.InRound ? CaptureClock() : null;
+    }
+
+    private FishingSimulationClock CaptureClock()
+    {
+        var minutes = _configuration.GetCVar(ArcaneCVars.FishingWorldClockCycleMinutes);
+        if (minutes is < 1 or > 1440)
+        {
+            Log.Warning($"Invalid fishing world clock cycle {minutes}; using {FishingSimulationClock.DefaultCycleMinutes}.");
+            minutes = FishingSimulationClock.DefaultCycleMinutes;
+        }
+        return new FishingSimulationClock(minutes, FishingSimulationClock.DefaultInitialUtcMinute);
     }
 
     private void OnReload(PrototypesReloadedEventArgs args)

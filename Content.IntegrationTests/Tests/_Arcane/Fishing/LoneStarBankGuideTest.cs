@@ -190,12 +190,19 @@ public sealed class LoneStarBankGuideTest : GameTest
                         ? "не раскрывает скрытый водоём и не отменяет условия запуска"
                         : "does not reveal a hidden location or bypass a deployment requirement"));
                     Assert.That(bitrunText, Does.Contain(bitrunRu
-                        ? "относительную активность, а не вероятность улова"
-                        : "relative activity, not catch probability"));
+                        ? "Будущие погодные интервалы и график относительной активности — устойчивый прогноз, а не вероятность улова"
+                        : "Future windows and the relative-activity curve are a stable forecast, not catch probability"));
                     Assert.That(bitrunText, Does.Contain(bitrunRu
                         ? "пик по модели не гарантирует улов" : "a modeled peak does not guarantee a catch"));
                     Assert.That(bitrunText, Does.Contain(bitrunRu
-                        ? "своё игровое местное время" : "its own in-game local clock"));
+                        ? "единое игровое время UTC" : "one simulated UTC clock"));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu
+                        ? "прогноз будущего может ошибаться" : "a future forecast can be wrong"));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu
+                        ? "начинается в 13:00 UTC" : "beginning at 13:00 UTC"));
+                    Assert.That(bitrunText, Does.Contain(bitrunRu
+                        ? "Лоун Стар и Маддуотер находятся в одном центральном часовом поясе"
+                        : "Lone Star and Mudwater are both in Central time"));
                     Assert.That(bitrunText, Does.Contain(bitrunRu
                         ? "Утром поклёвки немного чаще, чем в середине дня, а ночью немного реже"
                         : "Bites are slightly more frequent in the morning than at midday, and slightly less frequent at night"));
@@ -248,6 +255,8 @@ public sealed class LoneStarBankGuideTest : GameTest
                         Assert.That(mudwaterText, Does.Contain(ru ? "при первой настоящей поклёвке она расходуется" : "at the first actual bite the portion is spent"));
                         Assert.That(mudwaterText, Does.Contain(ru ? "Для нового заброса нужна насаженная порция" : "Every new cast requires a loaded portion"));
                         Assert.That(mudwaterText, Does.Not.Contain(ru ? "отдельная наживка для них не нужна" : "no separate bait is required"));
+                        Assert.That(mudwaterText, Does.Contain(ru ? "По умолчанию полные игровые сутки занимают 36 минут смены" : "By default a full in-game day takes 36 minutes of the shift"));
+                        Assert.That(mudwaterText, Does.Contain(ru ? "поэтому их местное время совпадает и продолжает идти, даже когда домен закрыт" : "so their local clocks agree and keep advancing even when the domain is closed"));
                         Assert.That(mudwaterText, Does.Contain(ru ? "Работают смена дня и ночи, штиль, ветер и дождь" : "The regional day and night, calm, wind and rain are active"));
                         Assert.That(mudwaterText, Does.Contain(ru ? "Состав улова не меняется" : "without changing which species can be caught"));
                         Assert.That(mudwaterText, Does.Not.Contain(ru ? "шесть порций хлебной наживки" : "six bread bait portions"));

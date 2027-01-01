@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using Content.Arcane.Common.CCVar;
 using Content.Client.IoC;
 using Content.Client.Parallax.Managers;
 using Content.IntegrationTests.Tests.Destructible;
@@ -122,6 +123,8 @@ public sealed partial class TestPair : RobustIntegrationTest.TestPair
     protected override RobustIntegrationTest.ServerIntegrationOptions ServerOptions()
     {
         var opts = base.ServerOptions();
+        if (((PoolSettings) Settings).FishingWorldClockCycleMinutes is { } minutes)
+            opts.CVarOverrides[ArcaneCVars.FishingWorldClockCycleMinutes.Name] = minutes.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         opts.LoadTestAssembly = false;
         opts.ContentStart = true;

@@ -43,13 +43,19 @@ public sealed class FishingMapEnvironmentTest : GameTest
         Map = PoolManager.TestMap,
     };
 
-    // Accelerated visual-only fixture. Neither weights nor one-minute clock are fishing gameplay settings.
+    private static PoolSettings AcceleratedPoolSettings => new()
+    {
+        Connected = true, DummyTicker = false, Destructive = true, Fresh = true,
+        Map = PoolManager.TestMap, FishingWorldClockCycleMinutes = 1,
+    };
+
+    // Accelerated visual-only fixture. The isolated server uses one fast shared clock for all profiles;
+    // no individual gameplay waterway has a separate rate or start.
     [TestPrototypes]
     private const string Domains = """
 - type: fishingWeather
   id: TestFishingEnvironmentClockProfile
-  cycleMinutes: 1
-  initialLocalMinute: 420
+  utcOffsetMinutes: -360
   sunriseMinute: 365
   sunsetMinute: 1160
   weatherWindowMinutes: 30
@@ -97,7 +103,7 @@ public sealed class FishingMapEnvironmentTest : GameTest
   fishingEnvironmentProfile: TestFishingEnvironmentClockProfile
 """;
 
-    [Test]
+    [Test, PairConfig(nameof(AcceleratedPoolSettings))]
     public async Task ActualOwnerAndIndependentObserverSeeNativeMapClockWeatherPauseAndRelaunch()
     {
         await Pair.CreateTestMap();
@@ -458,7 +464,7 @@ public sealed class FishingMapEnvironmentTest : GameTest
         }
     }
 
-    [Test]
+    [Test, PairConfig(nameof(AcceleratedPoolSettings))]
     public async Task UnrelatedOrPreexistingRainSurvivesModelTransitionsAndLightOverride()
     {
         await Pair.CreateTestMap();
@@ -523,7 +529,7 @@ public sealed class FishingMapEnvironmentTest : GameTest
         }
     }
 
-    [Test]
+    [Test, PairConfig(nameof(AcceleratedPoolSettings))]
     public async Task SamePrototypeEffectAppearingInNativeAddCallbackIsNotStolenOrRetimed()
     {
         await Pair.CreateTestMap();
@@ -570,7 +576,7 @@ public sealed class FishingMapEnvironmentTest : GameTest
         }
     }
 
-    [Test]
+    [Test, PairConfig(nameof(AcceleratedPoolSettings))]
     public async Task AnotherCallerRetimingTheExactModelEffectTakesOverItsLifetime()
     {
         await Pair.CreateTestMap();

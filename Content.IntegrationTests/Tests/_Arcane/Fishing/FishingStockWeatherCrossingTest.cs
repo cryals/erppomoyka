@@ -27,7 +27,7 @@ public sealed class FishingStockWeatherCrossingTest : GameTest
 {
     // Fixture-local seed for stock table selection, not a forced species, and no
     // change to the stock per-tick struggle logic.
-    public override PoolSettings PoolSettings => new() { Connected = true, DummyTicker = false, Fresh = true, Destructive = true, ServerSeed = 47301, Map = PoolManager.TestMap };
+    public override PoolSettings PoolSettings => new() { Connected = true, DummyTicker = false, Fresh = true, Destructive = true, ServerSeed = 47301, Map = PoolManager.TestMap, FishingWorldClockCycleMinutes = 1 };
 
     [TestCase("LoneStarLake", "ArcaneLoneStarCoveFishingWater", 7.5f, 11.5f, 11.5f)]
     [TestCase("LoneStarLake", "ArcaneLoneStarDamFishingWater", 28.5f, 13.5f, 24.5f)]
@@ -63,7 +63,7 @@ public sealed class FishingStockWeatherCrossingTest : GameTest
             {
                 Assert.That(cadence * SGameTiming.TickPeriod.TotalSeconds, Is.InRange(0.095, 0.105));
                 var profile = SProtoMan.Index<FishingWeatherPrototype>(domain);
-                // Only advance the clock faster for this isolated in-round server.
+                // The isolated server starts with a faster shared UTC clock, not a local clock override.
                 // All public weights, day/night bite curves and line loads remain unchanged.
                 var rules = string.Join("\n", profile.Weather.Select(rule => FormattableString.Invariant($"""
                     - kind: {rule.Kind}
@@ -75,8 +75,7 @@ public sealed class FishingStockWeatherCrossingTest : GameTest
                 var definition = FormattableString.Invariant($"""
                     - type: fishingWeather
                       id: {domain}
-                      cycleMinutes: 1
-                      initialLocalMinute: {profile.InitialLocalMinute}
+                      utcOffsetMinutes: {profile.UtcOffsetMinutes}
                       sunriseMinute: {profile.SunriseMinute}
                       sunsetMinute: {profile.SunsetMinute}
                       weatherWindowMinutes: 30
@@ -85,7 +84,8 @@ public sealed class FishingStockWeatherCrossingTest : GameTest
                 var changed = new Dictionary<Type, HashSet<string>>();
                 SProtoMan.LoadString(definition, overwrite: true, changed: changed);
                 SProtoMan.ReloadPrototypes(changed);
-                model = SProtoMan.Index<FishingWeatherPrototype>(domain).CreateSchedule();
+                model = SProtoMan.Index<FishingWeatherPrototype>(domain).CreateSchedule(
+                    new FishingSimulationClock(1, FishingSimulationClock.DefaultInitialUtcMinute));
                 server = SSpawnAtPosition(null, TestMap!.GridCoords);
                 run = SEntMan.AddComponent<QuantumServerComponent>(server);
                 Assert.That(quantum.TryColdBoot(server, domain), Is.True);

@@ -216,7 +216,8 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
             Assert.That(row.WeatherAdvice!.Windows, Has.Length.EqualTo(6));
             Assert.That(row.WeatherAdvice.Samples, Has.Length.EqualTo(25));
             Assert.That(missouri.Samples, Has.Length.EqualTo(25));
-            Assert.That(missouri.LocalMinute, Is.Not.EqualTo(row.WeatherAdvice.LocalMinute));
+            Assert.That(missouri.LocalDay, Is.EqualTo(row.WeatherAdvice.LocalDay));
+            Assert.That(missouri.LocalMinute, Is.EqualTo(row.WeatherAdvice.LocalMinute));
             startingMinute = Absolute(row.WeatherAdvice);
             startingMissouriMinute = Absolute(missouri);
         });
@@ -828,7 +829,8 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
         await Server.WaitAssertion(() =>
         {
             var profile = SProtoMan.Index<FishingWeatherPrototype>("LoneStarLake");
-            Assert.That(profile.CycleMinutes, Is.EqualTo(36));
+            Assert.That(FishingSimulationClock.Default.CycleMinutes, Is.EqualTo(36));
+            Assert.That(profile.UtcOffsetMinutes, Is.EqualTo(-360));
             var schedule = profile.CreateSchedule();
             FishingWeatherAdvice At(double elapsed) => FishingWeatherAdviceProjection.FromForecast(
                 schedule.GetForecast(TimeSpan.FromSeconds(elapsed), 123));
@@ -843,7 +845,9 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
             Assert.That(pre.WeatherKey, Is.EqualTo("bitrunning-fishing-advice-clear"));
             Assert.That(post.WeatherKey, Is.EqualTo("bitrunning-fishing-advice-wind"));
             Assert.That(pre.Windows[1].StartMinute, Is.EqualTo(post.Windows[0].StartMinute));
-            Assert.That(pre.Windows[1].WeatherKey, Is.EqualTo(post.Windows[0].WeatherKey));
+            // A previously predicted category may be corrected upon observing the actual next window.
+            Assert.That(post.Windows[0].WeatherKey, Is.EqualTo(post.WeatherKey));
+            Assert.That(pre.Windows[0].WeatherKey, Is.EqualTo(pre.WeatherKey));
             Assert.That(At(1109).Daylight, Is.True);
             Assert.That(At(1110).Daylight, Is.False); // 19:20 sunset
             var midnight = At(1530);

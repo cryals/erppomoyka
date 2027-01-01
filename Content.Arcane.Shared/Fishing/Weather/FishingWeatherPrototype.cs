@@ -8,23 +8,25 @@ public sealed partial class FishingWeatherPrototype : IPrototype
 {
     [IdDataField] public string ID { get; private set; } = default!;
     [DataField] public bool Draft { get; private set; }
-    [DataField(required: true)] public int CycleMinutes { get; private set; }
-    [DataField(required: true)] public int InitialLocalMinute { get; private set; }
+    /// <summary>Fixed geographic standard offset from pinned IANA data, in signed minutes. Missing means unresolved; no live weather.</summary>
+    [DataField] public int? UtcOffsetMinutes { get; private set; }
     [DataField(required: true)] public int SunriseMinute { get; private set; }
     [DataField(required: true)] public int SunsetMinute { get; private set; }
     [DataField(required: true)] public int WeatherWindowMinutes { get; private set; }
     [DataField(required: true)] public List<WeatherRule> Weather { get; private set; } = new();
 
-    public FishingWeatherSchedule CreateSchedule()
+    public FishingWeatherSchedule CreateSchedule(FishingSimulationClock? clock = null)
     {
+        if (UtcOffsetMinutes is not { } offset)
+            throw new ArgumentException($"Unresolved geographic UTC offset for {ID}.");
         var patterns = new FishingWeatherPattern[Weather.Count];
         for (var i = 0; i < patterns.Length; i++)
         {
             var rule = Weather[i];
             patterns[i] = new(rule.Kind, rule.Weight, rule.DayBite, rule.NightBite) { LinePressure = rule.LinePressure };
         }
-        // These are independent in-game local clock calibrations, not real-world UTC offsets.
-        return new(ID, CycleMinutes, InitialLocalMinute, SunriseMinute, SunsetMinute, WeatherWindowMinutes,
+        // All authored waterways share one simulated UTC clock. Their signed geographic offsets differ only by zone.
+        return new(ID, clock ?? FishingSimulationClock.Default, offset, SunriseMinute, SunsetMinute, WeatherWindowMinutes,
             patterns, moderateActivity: true);
     }
 

@@ -79,8 +79,7 @@ public sealed class FishingWeatherCatchTest : GameTest
                 var fixedModel = FormattableString.Invariant($"""
                     - type: fishingWeather
                       id: LoneStarLake
-                      cycleMinutes: {source.CycleMinutes}
-                      initialLocalMinute: {source.InitialLocalMinute}
+                      utcOffsetMinutes: {source.UtcOffsetMinutes}
                       sunriseMinute: {source.SunriseMinute}
                       sunsetMinute: {source.SunsetMinute}
                       weatherWindowMinutes: {source.WeatherWindowMinutes}

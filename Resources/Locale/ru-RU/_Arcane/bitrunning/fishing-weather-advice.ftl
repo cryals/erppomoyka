@@ -1,4 +1,4 @@
-bitrunning-fishing-advice-now = По прогнозу сейчас (местное время): { $time } · { $dayphase } · { $weather }
+bitrunning-fishing-advice-now = Сейчас (местное время): { $time } · { $dayphase } · { $weather }
 bitrunning-fishing-advice-day = День
 bitrunning-fishing-advice-night = Ночь
 bitrunning-fishing-advice-clear = Штиль

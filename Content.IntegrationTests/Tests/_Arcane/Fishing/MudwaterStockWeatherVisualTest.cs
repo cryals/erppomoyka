@@ -43,6 +43,10 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
 {
     private const string TestDomain = "MudwaterRiver";
     private const string TestProfile = MudwaterStockWeatherFixture.Profile;
+    // The audited stock shared UTC clock: 07:00 local at round zero, 36 actual
+    // minutes per local day; this default is asserted by AssertStock, never assigned.
+    private const double FirstStockFrontSeconds = 90;
+    private const double NextStockFrontSeconds = 450;
     private static readonly Vector2i[] Sheltered = Enumerable.Range(2,7).SelectMany(x => Enumerable.Range(17,10).Select(y => new Vector2i(x,y))).ToArray();
     private static readonly Vector2i[] Outdoor = [new(11,21),new(10,6),new(15,21),new(14,6),new(24,18)];
 
@@ -80,6 +84,7 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
         int selectedRound = 0;
         FishingWeatherSchedule stock = null!;
         FishClockSample last = default;
+        StockWitness originalStock = null!;
         var captionCaches = new Dictionary<string, FloatCycleHudController.CaptionCache>();
         var previousCaptions = new Dictionary<string, string>();
 
@@ -105,7 +110,7 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
             Assert.That(sky.LocalMinute, Is.EqualTo((ushort) Math.Floor(ent.LocalTime.MinuteOfDay)));
             var current = now.LocalTime.Day * 1440 + now.LocalTime.MinuteOfDay;
             var sample = ent.LocalTime.Day * 1440 + ent.LocalTime.MinuteOfDay;
-            Assert.That(current - sample, Is.InRange(0, 1), "One-second sample cadence on unmodified stock 39-minute clock.");
+            Assert.That(current - sample, Is.InRange(0, 1), "One-second native sample cadence on the unmodified shared 36-minute UTC clock.");
             var windPresent = effects.TryGetStatusEffect(domainMap, "ArcaneFishingWind", out _);
             Assert.That(windPresent, Is.EqualTo(ent.ModelWeather == FishingWeather.Wind));
             EntityUid? rain = null;
@@ -214,7 +219,7 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
                     Assert.That(observerSession!.AttachedEntity, Is.Null);
                     var id = ticker.RoundId;
                     ready = stock.GetConditions(TimeSpan.Zero, unchecked((uint)id)).Weather == FishingWeather.Rain &&
-                        stock.GetConditions(TimeSpan.FromSeconds(10), unchecked((uint)id)).Weather == FishingWeather.Wind;
+                        stock.GetConditions(TimeSpan.FromSeconds(FirstStockFrontSeconds), unchecked((uint)id)).Weather == FishingWeather.Wind;
                     if (ready)
                         selectedRound = id;
                     else if (i < 24)
@@ -279,6 +284,9 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
                     if (xform.GridUid == actualGrid)
                         originals++;
                 Assert.That(originals, Is.EqualTo(2));
+                // Actual original rods and the actual closed finite cabin crate are issued
+                // by the native cold boot. This environment observer never opens or moves them.
+                originalStock = CaptureOriginalStock(domainMap, assertAuthoredAnchors: true);
                 Assert.That(SEntMan.HasComponent<ImplicitRoofComponent>(actualGrid), Is.False);
                 var roof = SComp<RoofComponent>(actualGrid);
                 var grid = SComp<MapGridComponent>(actualGrid);
@@ -346,7 +354,11 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
             Assert.That(last.Rain, Is.Not.Null);
             Assert.That(last.Daylight, Is.True);
             await CheckCaption(last);
-            await Server.WaitAssertion(() => Assert.That(ticker.RoundDuration().TotalSeconds, Is.LessThan(8.125))); 
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(ticker.RoundDuration().TotalSeconds, Is.LessThan(FirstStockFrontSeconds));
+                AssertOriginalStockUnchanged(originalStock, domainMap);
+            });
             await TickBoth(Pair.SecondsToTicks(1.8f));
             await Server.WaitAssertion(() =>
             {
@@ -362,8 +374,29 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
                 }
                 Assert.That(count,Is.EqualTo(3));
             });
-            // The unmodified 39-minute clock begins at local 475, with the next
-            // 240-local-minute front at 8.125 real seconds. Observe both native clients across it.
+            // The shared UTC clock begins at local 420. The next 240-local-minute
+            // weather window starts at local 480, exactly 90 real seconds. Reach the
+            // last second of Rain using regular paired native ticks, not a time setter,
+            // altered clock CVar, test prototype, forecast or forced weather status.
+            for (var i = 0; i < 24; i++)
+            {
+                double remaining = 0;
+                await Server.WaitAssertion(() =>
+                    remaining = FirstStockFrontSeconds - 1 - ticker.RoundDuration().TotalSeconds);
+                if (remaining <= 0)
+                    break;
+                await TickBoth(Math.Max(1, Pair.SecondsToTicks((float)Math.Min(5, remaining))));
+            }
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(ticker.RoundDuration().TotalSeconds, Is.GreaterThanOrEqualTo(FirstStockFrontSeconds - 1));
+                Assert.That(ticker.RoundDuration().TotalSeconds, Is.LessThan(FirstStockFrontSeconds));
+                Assert.That(model.TryGetCurrent(TestProfile, out var actual), Is.True);
+                Assert.That(actual.Weather, Is.EqualTo(FishingWeather.Rain));
+                Assert.That(actual.LinePressure, Is.EqualTo(.11f));
+                Assert.That(Capture().Weather, Is.EqualTo(FishingWeather.Rain));
+                AssertOriginalStockUnchanged(originalStock, domainMap);
+            });
             for (var i = 0; i < 20 && !seenWind; i++)
             {
                 last = await ReadObservedSample();
@@ -374,7 +407,15 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
             Assert.That(seenWind, Is.True, "Both actual clients must observe the natural stock Rain-to-Wind front.");
             Assert.That(last.Rain, Is.Null);
             await CheckCaption(last);
-            await Server.WaitAssertion(() => Assert.That(ticker.RoundDuration().TotalSeconds, Is.GreaterThanOrEqualTo(8.125)));
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(ticker.RoundDuration().TotalSeconds, Is.GreaterThanOrEqualTo(FirstStockFrontSeconds));
+                Assert.That(ticker.RoundDuration().TotalSeconds, Is.LessThan(NextStockFrontSeconds));
+                Assert.That(model.TryGetCurrent(TestProfile, out var actual), Is.True);
+                Assert.That(actual.Weather, Is.EqualTo(FishingWeather.Wind));
+                Assert.That(actual.LinePressure, Is.EqualTo(.035f));
+                AssertOriginalStockUnchanged(originalStock, domainMap);
+            });
             // Full day/night movement is separately proven by real accelerated visual test plus
             // exact stock curve below; this short stock transition is not a full cycle.
 
@@ -382,6 +423,7 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
             await Server.WaitAssertion(() =>
             {
                 frozen = Capture();
+                AssertOriginalStockUnchanged(originalStock, domainMap);
                 mapSystem.SetPaused(mapId, true);
             });
             await TickBoth(Pair.SecondsToTicks(3));
@@ -403,12 +445,14 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
                     Assert.That(SEntMan.GetNetEntity(rain), Is.EqualTo(frozen.Rain));
                 Assert.That(model.TryGetCurrent(TestProfile, out var actual), Is.True);
                 Assert.That(actual.LocalTime, Is.Not.EqualTo(frozen.Local));
+                AssertOriginalStockUnchanged(originalStock, domainMap);
                 mapSystem.SetPaused(mapId, false);
             });
             last = await ReadObservedSample();
             Assert.That(last.Local, Is.Not.EqualTo(frozen.Local));
 
             EntityUid newMap = default;
+            StockWitness newStock = null!;
             FishingLocalTime beforeRelaunch = default;
             await Server.WaitAssertion(() =>
             {
@@ -418,16 +462,28 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
                 Assert.That(model.TryGetCurrent(TestProfile, out var current), Is.True);
                 beforeRelaunch = current.LocalTime;
                 var server = SComp<QuantumServerComponent>(serverUid);
+                AssertOriginalStockUnchanged(originalStock, domainMap);
+                Assert.That(server.ObjectivePoints, Is.Zero);
                 Assert.That(quantum.StopDomain((serverUid, server), immediate: true), Is.True);
                 Assert.That(SEntMan.Deleted(domainMap), Is.True);
                 server.Points = 1; // fixture funding only for relaunch
                 Assert.That(quantum.TryColdBoot(serverUid, TestDomain), Is.True);
                 newMap = server.DomainMapUid!.Value;
                 Assert.That(newMap, Is.Not.EqualTo(domainMap));
+                newStock = CaptureOriginalStock(newMap, assertAuthoredAnchors: true);
+                Assert.That(newStock.Generation, Is.Not.EqualTo(originalStock.Generation));
+                Assert.That(newStock.Issuer, Is.Not.SameAs(originalStock.Issuer));
+                Assert.That(newStock.Crate, Is.Not.EqualTo(originalStock.Crate));
+                Assert.That(newStock.AllOriginalUids.Intersect(originalStock.AllOriginalUids), Is.Empty);
+                Assert.That(server.ObjectivePoints, Is.Zero);
             });
             await TickBoth(Pair.SecondsToTicks(1.2f));
             await Server.WaitAssertion(() =>
             {
+                // Let the real map deletion lifecycle run; never delete or reissue any
+                // of the old stock from the test. The next cold boot has its own exact UIDs.
+                Assert.That(originalStock.AllOriginalUids.All(uid => SEntMan.Deleted(uid)), Is.True);
+                AssertOriginalStockUnchanged(newStock, newMap);
                 var env = SComp<FishingMapEnvironmentComponent>(newMap);
                 var before = beforeRelaunch.Day * 1440 + beforeRelaunch.MinuteOfDay;
                 var actual = env.LocalTime.Day * 1440 + env.LocalTime.MinuteOfDay;
@@ -533,6 +589,86 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
             });
         }
 
+        // Observe native originals by runtime identity and authored coordinates, not
+        // by the serialized map UIDs (312, 313 and 338). No opening, taking, mounting,
+        // fake issue, direct power/clock assignment, attempt to cast or payout here.
+        StockWitness CaptureOriginalStock(EntityUid map, bool assertAuthoredAnchors)
+        {
+            var run = SComp<QuantumServerComponent>(serverUid);
+            Assert.That(run.DomainMapUid, Is.EqualTo(map));
+            Assert.That(run.DomainGridUid, Is.Not.Null);
+            var grid = run.DomainGridUid!.Value;
+            var rodQuery = SEntMan.AllEntityQueryEnumerator<MudwaterLoanerRuntimeComponent, TransformComponent>();
+            var rodStates = new List<MudwaterBaitSlotState>();
+            var rodPositions = new List<Vector2>();
+            var baitSystem = SEntMan.System<MudwaterLoanerBaitSystem>();
+            while (rodQuery.MoveNext(out var uid, out var origin, out var tx))
+            {
+                if (tx.MapUid != map)
+                    continue;
+                Assert.That(tx.GridUid, Is.EqualTo(grid));
+                Assert.That(tx.ParentUid, Is.EqualTo(grid));
+                Assert.That(origin.Server, Is.EqualTo(serverUid));
+                Assert.That(origin.Map, Is.EqualTo(map));
+                Assert.That(origin.Grid, Is.EqualTo(grid));
+                Assert.That(baitSystem.TryReadSlotState(uid, out var slot), Is.True);
+                Assert.That(slot.Rig, Is.EqualTo(uid));
+                Assert.That(slot.Origin, Is.SameAs(origin));
+                Assert.That(slot.Bait, Is.Null);
+                Assert.That(slot.BaitIdentity, Is.Null);
+                Assert.That(slot.BaitGeneration, Is.Zero);
+                Assert.That(slot.BaitRevision, Is.Zero);
+                Assert.That(slot.BaitSlot.ContainedEntities, Is.Empty);
+                Assert.That(slot.RodIdentity.FishingLure, Is.Null);
+                rodStates.Add(slot);
+                rodPositions.Add(tx.Coordinates.Position);
+            }
+            Assert.That(rodStates, Has.Count.EqualTo(2));
+            if (assertAuthoredAnchors)
+            {
+                // Both original floor positions from the actual merged MO map.
+                Assert.That(rodPositions, Is.EquivalentTo(new[] { new Vector2(3.6f, 25.55f), new Vector2(4.52f, 25.53f) }));
+            }
+
+            var crateQuery = SEntMan.AllEntityQueryEnumerator<MudwaterBaitIssuerComponent, TransformComponent>();
+            EntityUid crate = default;
+            MudwaterBaitIssuerComponent? issuer = null;
+            while (crateQuery.MoveNext(out var uid, out var marker, out var tx))
+            {
+                if (tx.MapUid != map)
+                    continue;
+                Assert.That(crate.IsValid(), Is.False, "Exactly one original Mudwater issuer on this real map.");
+                crate = uid;
+                issuer = marker;
+                Assert.That(tx.GridUid, Is.EqualTo(grid));
+                Assert.That(tx.ParentUid, Is.EqualTo(grid));
+                Assert.That(tx.Coordinates.Position, Is.EqualTo(new Vector2(5.5f, 25.5f)));
+                Assert.That(SComp<MetaDataComponent>(crate).EntityPrototype?.ID, Is.EqualTo("CrateWooden"));
+            }
+            Assert.That(crate.IsValid() && issuer != null, Is.True);
+            var boundIssuer = issuer!;
+            Assert.That(boundIssuer.Crate, Is.EqualTo(crate));
+            Assert.That(boundIssuer.Generation, Is.Not.EqualTo(Guid.Empty));
+            // This canonical existing helper validates closed storage, exact 24 native
+            // issued UIDs (12 bread+12 dough), ownership, original generation and parent.
+            var portions = MudwaterNativeBaitTestSupport.OriginalCrate(SEntMan, crate, serverUid, map, grid);
+            Assert.That(portions.Intersect(rodStates.Select(slot => slot.Rig)), Is.Empty);
+            var result = new StockWitness(crate, boundIssuer, boundIssuer.Generation, rodStates.OrderBy(slot => slot.Rig.Id).ToArray(), portions);
+            Assert.That(result.AllOriginalUids.Distinct().Count(), Is.EqualTo(27));
+            return result;
+        }
+
+        void AssertOriginalStockUnchanged(StockWitness expected, EntityUid map)
+        {
+            var actual = CaptureOriginalStock(map, assertAuthoredAnchors: false);
+            Assert.That(actual.Crate, Is.EqualTo(expected.Crate));
+            Assert.That(actual.Issuer, Is.SameAs(expected.Issuer));
+            Assert.That(actual.Generation, Is.EqualTo(expected.Generation));
+            Assert.That(actual.Rods, Is.EqualTo(expected.Rods));
+            Assert.That(actual.Portions, Is.EqualTo(expected.Portions));
+            Assert.That(SComp<QuantumServerComponent>(serverUid).ObjectivePoints, Is.Zero);
+        }
+
         void SetBreathable(EntityUid map)
         {
             var gas = new float[Atmospherics.AdjustedNumberOfGases];
@@ -549,11 +685,23 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
         {
             var model=MudwaterStockWeatherFixture.AssertStock(SProtoMan);
             var p=SProtoMan.Index<FishingWeatherPrototype>(TestProfile);
-            Assert.That(model.GetConditions(TimeSpan.FromSeconds(8.1),2).Weather,Is.EqualTo(FishingWeather.Rain));
-            Assert.That(model.GetConditions(TimeSpan.FromSeconds(8.125),2).Weather,Is.EqualTo(FishingWeather.Wind));
-            Assert.That(model.GetConditions(TimeSpan.FromSeconds(1161.8),2).Daylight,Is.True);
-            Assert.That(model.GetConditions(TimeSpan.FromSeconds(1161.875),2).Daylight,Is.False);
-            Assert.That(model.GetConditions(TimeSpan.FromSeconds(2169.375),2).Daylight,Is.True);
+            var front = TimeSpan.FromSeconds(90);
+            var sunset = TimeSpan.FromSeconds(1155);
+            var nextSunrise = TimeSpan.FromSeconds(2085);
+            var tick = TimeSpan.FromTicks(1);
+            // Exact shared UTC arithmetic, with the original real stock profile.
+            // These are actual conditions, not the intentionally imperfect forecast.
+            Assert.That(model.GetConditions(front - tick, 2).Weather, Is.EqualTo(FishingWeather.Rain));
+            Assert.That(model.GetConditions(front, 2).Weather, Is.EqualTo(FishingWeather.Wind));
+            Assert.That(model.GetConditions(front - tick, 2).LinePressure, Is.EqualTo(.11f));
+            Assert.That(model.GetConditions(front, 2).LinePressure, Is.EqualTo(.035f));
+            Assert.That(model.GetConditions(front, 2).LocalTime, Is.EqualTo(new FishingLocalTime(0, 480)));
+            Assert.That(model.GetConditions(sunset - tick, 2).Daylight, Is.True);
+            Assert.That(model.GetConditions(sunset, 2).Daylight, Is.False);
+            Assert.That(model.GetConditions(sunset, 2).LocalTime, Is.EqualTo(new FishingLocalTime(0, 1190)));
+            Assert.That(model.GetConditions(nextSunrise - tick, 2).Daylight, Is.False);
+            Assert.That(model.GetConditions(nextSunrise, 2).Daylight, Is.True);
+            Assert.That(model.GetConditions(nextSunrise, 2).LocalTime, Is.EqualTo(new FishingLocalTime(1, 370)));
             Color At(double minute)=>FishingMapEnvironmentSystem.AmbientFor(p,new(0,minute));
             var day=At((p.SunriseMinute+p.SunsetMinute)/2.0);
             var night=At(((p.SunriseMinute+p.SunsetMinute+1440)/2.0)%1440);
@@ -567,6 +715,12 @@ public sealed class MudwaterStockWeatherVisualTest : GameTest
     }
 
     private readonly record struct FishClockSample(FishingLocalTime Local, bool Daylight, FishingWeather Weather, Color Ambient, NetEntity? Rain);
+
+    private sealed record StockWitness(EntityUid Crate, MudwaterBaitIssuerComponent Issuer, Guid Generation,
+        MudwaterBaitSlotState[] Rods, EntityUid[] Portions)
+    {
+        public IEnumerable<EntityUid> AllOriginalUids => Rods.Select(slot => slot.Rig).Concat(Portions).Append(Crate);
+    }
 }
 
 internal static class MudwaterStockWeatherFixture
@@ -576,8 +730,9 @@ internal static class MudwaterStockWeatherFixture
     {
         var p = manager.Index<FishingWeatherPrototype>(Profile);
         Assert.That(p.Draft,Is.False);
-        Assert.That(p.CycleMinutes,Is.EqualTo(39));
-        Assert.That(p.InitialLocalMinute,Is.EqualTo(475));
+        Assert.That(p.UtcOffsetMinutes,Is.EqualTo(-360));
+        Assert.That(FishingSimulationClock.Default.CycleMinutes,Is.EqualTo(36));
+        Assert.That(FishingSimulationClock.ToLocal(FishingSimulationClock.Default.AbsoluteLocalMinute(TimeSpan.Zero,p.UtcOffsetMinutes!.Value)).MinuteOfDay,Is.EqualTo(420));
         Assert.That(p.SunriseMinute,Is.EqualTo(370));
         Assert.That(p.SunsetMinute,Is.EqualTo(1190));
         Assert.That(p.WeatherWindowMinutes,Is.EqualTo(240));

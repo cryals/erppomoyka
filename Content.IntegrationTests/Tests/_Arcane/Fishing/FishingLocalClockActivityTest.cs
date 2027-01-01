@@ -42,8 +42,41 @@ public sealed class FishingLocalClockActivityTest : GameTest
             var profiles = SProtoMan.EnumeratePrototypes<FishingWeatherPrototype>()
                 .Where(p => p.ID != "TestFishingEnvironmentClockProfile").ToArray();
             Assert.That(profiles.Select(p => p.ID), Is.EquivalentTo(Regions));
-            Assert.That(profiles.Select(p => (p.CycleMinutes,p.InitialLocalMinute,p.SunriseMinute,p.SunsetMinute)).Distinct().Count(),
-                Is.EqualTo(Regions.Length), "Every region has its own in-game local clock tuple.");
+            Dictionary<string, int?> expectedOffsets = new()
+            {
+                ["LoneStarLake"] = -360,
+                ["MudwaterRiver"] = -360,
+                ["LesniVilaFishery"] = 60,
+                ["RockyLake"] = -420,
+                ["EmeraldLake"] = -300,
+                ["NeherrinRiver"] = -300,
+                ["GhentTerneuzenCanal"] = 60,
+                ["CreuseRiver"] = 60,
+                ["FalconLake"] = null,
+                ["Everglades"] = -300,
+                ["TiberRiver"] = 60,
+                ["WhiteMooseLake"] = -360,
+                ["QuanchkinLake"] = -360,
+                ["SaintCroixLake"] = null,
+                ["SanJoaquinDelta"] = -480,
+                ["KaniqCreek"] = -540,
+                ["SanderBaggerseeLake"] = 60,
+                ["DniproRiver"] = 120,
+                ["SelengeRiver"] = 480,
+                ["WeepingWillowFishery"] = 0,
+                ["BlueCrabIsland"] = -360,
+                ["MakuMakuLake"] = -300,
+                ["MarronRiver"] = -240,
+                ["AmazonianMaze"] = null,
+                ["CongoRiver"] = 120,
+                ["KaijiNoRi"] = 540,
+                ["SkarlandFjord"] = 60,
+                ["NoomaaKudaAtholhu"] = 300
+            };
+            Assert.That(FishingSimulationClock.Default.CycleMinutes, Is.EqualTo(36));
+            foreach (var profile in profiles)
+                Assert.That(profile.UtcOffsetMinutes, Is.EqualTo(expectedOffsets[profile.ID]), profile.ID);
+            Assert.That(profiles.Where(p => p.UtcOffsetMinutes == null).All(p => p.Draft), Is.True);
             Assert.That(profiles.Where(p => !p.Draft).Select(p => p.ID),
                 Is.EquivalentTo(new[] { "LoneStarLake","MudwaterRiver","LesniVilaFishery" }));
             Assert.That(profiles.Where(p => p.ID is "SkarlandFjord" or "NoomaaKudaAtholhu").All(p =>
@@ -51,7 +84,12 @@ public sealed class FishingLocalClockActivityTest : GameTest
             HashSet<string> shapes = [];
             foreach (var p in profiles)
             {
-                var schedule = p.CreateSchedule();
+                // Pure local-time shape audit for every original weather curve, including geographic HOLD drafts.
+                // This schedule is never installed or exposed: unresolved drafts reject actual shared-clock creation.
+                var patterns = p.Weather.Select(rule => new FishingWeatherPattern(rule.Kind, rule.Weight,
+                    rule.DayBite, rule.NightBite) { LinePressure = rule.LinePressure }).ToArray();
+                var schedule = new FishingWeatherSchedule(p.ID, FishingSimulationClock.DefaultCycleMinutes, 0,
+                    p.SunriseMinute, p.SunsetMinute, p.WeatherWindowMinutes, patterns, moderateActivity: true);
                 var daylight = p.SunsetMinute-p.SunriseMinute;
                 var darkness = 1440-daylight;
                 // The actual authored profile and selector remain intact. Seed search chooses
@@ -92,10 +130,18 @@ public sealed class FishingLocalClockActivityTest : GameTest
                         Is.EqualTo(rule.LinePressure));
                 }
 
-                var t = TimeSpan.FromSeconds(132);
-                var a = schedule.GetConditions(t,123);
-                _ = p.CreateSchedule().GetConditions(t+TimeSpan.FromHours(2),123);
-                Assert.That(p.CreateSchedule().GetConditions(t,123),Is.EqualTo(a), "No map, user or prior query changes the clock.");
+                if (p.UtcOffsetMinutes is { } offset)
+                {
+                    var t = TimeSpan.FromSeconds(132);
+                    var actual = p.CreateSchedule();
+                    var a = actual.GetConditions(t,123);
+                    var local = FishingSimulationClock.ToLocal(FishingSimulationClock.Default.AbsoluteLocalMinute(t, offset));
+                    Assert.That(a.LocalTime, Is.EqualTo(local));
+                    _ = p.CreateSchedule().GetConditions(t+TimeSpan.FromHours(2),123);
+                    Assert.That(p.CreateSchedule().GetConditions(t,123),Is.EqualTo(a), "No map, user or prior query changes the shared clock.");
+                }
+                else
+                    Assert.That(() => p.CreateSchedule(), Throws.ArgumentException, p.ID);
             }
             Assert.That(shapes.Count, Is.GreaterThan(10), "Regional silhouettes remain distinct, not one flattened curve.");
         });
@@ -103,10 +149,11 @@ public sealed class FishingLocalClockActivityTest : GameTest
 
     private static FishingConditions Sample(FishingWeatherPrototype p,FishingWeatherSchedule schedule,FishingWeather kind,double localMinute)
     {
+        // The pure shape fixture has local minute zero at elapsed zero; this does not assign a geographic zone.
         var absolute = localMinute;
-        while (absolute < p.InitialLocalMinute)
+        while (absolute < 0)
             absolute += 1440;
-        var elapsed = TimeSpan.FromMinutes((absolute-p.InitialLocalMinute)*p.CycleMinutes/1440.0);
+        var elapsed = TimeSpan.FromMinutes(absolute*FishingSimulationClock.DefaultCycleMinutes/1440.0);
         for (ulong seed=0;seed<4096;seed++)
         {
             var current = schedule.GetConditions(elapsed,seed);
@@ -118,7 +165,7 @@ public sealed class FishingLocalClockActivityTest : GameTest
     }
 
     [Test]
-    public async Task TwoOwnerlessLocationsAdvanceIndependentlyThroughUnloadAndRelaunch()
+    public async Task TwoOwnerlessLocationsShareUtcThroughUnloadAndRelaunch()
     {
         await Pair.CreateTestMap();
         var quantum = SEntMan.System<QuantumServerSystem>();
@@ -147,7 +194,7 @@ public sealed class FishingLocalClockActivityTest : GameTest
                 oldMissouriMapId = SComp<MapComponent>(missouriMap).MapId;
                 firstTexas = Read(texas, "LoneStarLake").LocalTime;
                 firstMissouri = Read(missouri, "MudwaterRiver").LocalTime;
-                Assert.That(firstTexas,Is.Not.EqualTo(firstMissouri));
+                Assert.That(firstTexas,Is.EqualTo(firstMissouri), "Texas and western Missouri share Central standard time.");
                 Assert.That(runtime.TryGetConditions(TestMap!.MapId,out _),Is.False);
             });
             await Pair.RunTicksSync(Pair.SecondsToTicks(2.2f));
@@ -158,7 +205,8 @@ public sealed class FishingLocalClockActivityTest : GameTest
                 var m = Read(missouri,"MudwaterRiver");
                 Assert.That(Absolute(t.LocalTime),Is.GreaterThan(Absolute(firstTexas)));
                 Assert.That(Absolute(m.LocalTime),Is.GreaterThan(Absolute(firstMissouri)));
-                Assert.That(Math.Abs((Absolute(t.LocalTime)-Absolute(firstTexas))-(Absolute(m.LocalTime)-Absolute(firstMissouri))),Is.GreaterThan(.001));
+                Assert.That(t.LocalTime,Is.EqualTo(m.LocalTime));
+                Assert.That(Absolute(t.LocalTime)-Absolute(firstTexas),Is.EqualTo(Absolute(m.LocalTime)-Absolute(firstMissouri)).Within(1e-8));
                 Assert.That(SComp<FishingMapEnvironmentComponent>(texasMap).LastSample,Is.GreaterThan(TimeSpan.Zero));
                 Assert.That(SComp<FishingMapEnvironmentComponent>(missouriMap).LastSample,Is.GreaterThan(TimeSpan.Zero));
                 Assert.That(SEntMan.HasComponent<FishingSkyComponent>(texasMap),Is.True);
