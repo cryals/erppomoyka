@@ -17,7 +17,8 @@ public sealed partial class FishCaughtConditionSystem : AchievementConditionSyst
     private void OnFishCaught(Entity<MetaDataComponent> ent, ref FishCaughtEvent args)
     {
         // The legacy station award event also describes junk and other non-fish rewards.
-        if (!HasComp<FishComponent>(ent.Owner))
+        var e3 = EntityManager.System<Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem>();
+        if (e3.IsE3Evidence(ent.Owner) || e3.IsE3Evidence(args.User) || !HasComp<FishComponent>(ent.Owner))
             return;
 
         ProgressAll(args.User);

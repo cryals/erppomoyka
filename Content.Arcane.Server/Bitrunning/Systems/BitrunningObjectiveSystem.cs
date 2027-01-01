@@ -125,7 +125,17 @@ public sealed partial class BitrunningObjectiveSystem : EntitySystem
 
         if (!_server.TryGetServerByDomainMap(mapUid, out var serverUid, out var server))
             return;
-
+        var e3 = EntityManager.System<Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem>();
+        if (server.CurrentDomain == Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem.PublicEmeraldDomain)
+        {
+            if (e3.TryReservePublicDeliveryFromNativeSensor(serverUid, ent.Owner, args, out var ticket) &&
+                _byteforge.TryDeliverPublicEmeraldObjectiveCargo(ticket))
+                _sparks.DoSparks(Transform(ent).Coordinates);
+            return;
+        }
+        if (server.CurrentDomain == Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem.Domain ||
+            e3.IsE3Map(mapUid) || e3.IsE3Evidence(args.OtherEntity))
+            return;
         if (!HasComp<BitrunningObjectiveCargoComponent>(args.OtherEntity))
             return;
 
@@ -219,6 +229,9 @@ public sealed partial class BitrunningObjectiveSystem : EntitySystem
 
     private void OnFishCaught(Entity<TransformComponent> fish, ref FishCaughtEvent args)
     {
+        var e3 = EntityManager.System<Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem>();
+        if (e3.IsE3Evidence(fish.Owner) || e3.IsE3Evidence(args.User))
+            return;
         if (fish.Owner != args.Fish
             || !HasComp<FishComponent>(fish)
             || HasComp<BitrunningFishObjectiveCreditedComponent>(fish)
@@ -231,7 +244,8 @@ public sealed partial class BitrunningObjectiveSystem : EntitySystem
             || !server.ActiveConnections.Contains(args.User))
             return;
 
-        if (server.State != BitrunningServerState.Running
+        if (server.CurrentDomain == Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem.PublicEmeraldDomain
+            || server.State != BitrunningServerState.Running
             || server.ObjectiveCompleted
             || server.ObjectiveGoal <= 0
             || server.ObjectiveType != BitrunningObjectiveType.CatchFish

@@ -78,9 +78,16 @@ public sealed class FishingLocalClockActivityTest : GameTest
                 Assert.That(profile.UtcOffsetMinutes, Is.EqualTo(expectedOffsets[profile.ID]), profile.ID);
             Assert.That(profiles.Where(p => p.UtcOffsetMinutes == null).All(p => p.Draft), Is.True);
             Assert.That(profiles.Where(p => !p.Draft).Select(p => p.ID),
-                Is.EquivalentTo(new[] { "LoneStarLake","MudwaterRiver","LesniVilaFishery" }));
+                Is.EquivalentTo(new[] { "LoneStarLake","MudwaterRiver","LesniVilaFishery","EmeraldLake" }));
             Assert.That(profiles.Where(p => p.ID is "SkarlandFjord" or "NoomaaKudaAtholhu").All(p =>
                 p.Draft && p.Weather.Count == 1 && p.Weather[0].Kind == FishingWeather.Clear), Is.True);
+            var emerald = profiles.Single(p => p.ID == "EmeraldLake");
+            Assert.That((emerald.SunriseMinute, emerald.SunsetMinute, emerald.WeatherWindowMinutes), Is.EqualTo((400,1140,240)));
+            Assert.That(emerald.Weather.Select(w => w.Kind), Is.EqualTo(new[] { FishingWeather.Clear, FishingWeather.Wind, FishingWeather.Rain }));
+            Assert.That(emerald.Weather.Select(w => w.Weight), Is.EqualTo(new[] { 55,35,10 }));
+            Assert.That(emerald.Weather.Select(w => w.LinePressure), Is.EqualTo(new[] { 0f,0.035f,0.11f }));
+            Assert.That(emerald.Weather[0].DayBite, Is.EqualTo(new[] { 0.58,0.72,0.90,1.17,1.46,1.35,0.93 }));
+            Assert.That(emerald.Weather[0].NightBite, Is.EqualTo(new[] { 0.73,0.45,0.28,0.40,0.65 }));
             HashSet<string> shapes = [];
             foreach (var p in profiles)
             {

@@ -39,7 +39,7 @@ public sealed class FishingConsoleDeployAvailabilityTest : InteractionTest
     [TestCase(1.75f, "ru-RU")]
     public async Task ActualFishingDeployButtonsExplainDenialsAndRejectStalePress(float scale, string culture)
     {
-        const string texas = "LoneStarLake", missouri = "MudwaterRiver";
+        const string texas = "LoneStarLake", missouri = "MudwaterRiver", emerald = "EmeraldLake";
         EntityUid serverUid = default, console = default, activeMap = default, activeGrid = default;
         NetEntity netConsole = default;
         string expectedPopup = null!;
@@ -127,10 +127,11 @@ public sealed class FishingConsoleDeployAvailabilityTest : InteractionTest
                 Assert.That(Window().UIScale, Is.EqualTo(scale).Within(.001f));
                 Assert.That(Client.ResolveDependency<ILocalizationManager>().DefaultCulture!.Name, Is.EqualTo(culture));
                 Assert.That(State().Connected && State().ServerPoints == 1 && State().ScannerTier == 0, Is.True);
-                Assert.That(State().Domains.Where(row => row.IsFishing).Select(row => row.Id), Is.EquivalentTo(new[] { texas, missouri }));
+                Assert.That(State().Domains.Where(row => row.IsFishing).Select(row => row.Id), Is.EquivalentTo(new[] { texas, missouri, emerald }));
                 Assert.That(State().Domains.Any(row => row.Difficulty == BitrunningDifficulty.Extreme), Is.False);
             });
             await Client.WaitPost(() => CEntMan.System<MudwaterNoIdPayoutPopupProbeSystem>().Arm(netConsole));
+            Button[] redactedDeployButtons = [];
             // Ordinary category pointer, not a local view replacement or invoking OnPressed manually.
             await Click(() => NamedButton("FishingButton"));
             await Client.WaitAssertion(() =>
@@ -139,7 +140,7 @@ public sealed class FishingConsoleDeployAvailabilityTest : InteractionTest
                 var state = State();
                 Assert.That(state.Connected && state.ServerPoints == 1 && state.ScannerTier == 0, Is.True);
                 var fishing = state.Domains.Where(row => row.IsFishing).ToArray();
-                Assert.That(fishing.Select(row => row.Id), Is.EquivalentTo(new[] { texas, missouri }));
+                Assert.That(fishing.Select(row => row.Id), Is.EquivalentTo(new[] { texas, missouri, emerald }));
                 foreach (var listing in fishing)
                 {
                     Assert.That(listing.Name, Is.EqualTo(expectedRedactedName), listing.Id);
@@ -149,24 +150,52 @@ public sealed class FishingConsoleDeployAvailabilityTest : InteractionTest
                 }
                 Assert.That(Loc.GetString("bitrunning-ui-cannot-deploy-scanner"), Is.EqualTo(culture == "en-US"
                     ? "The scanner cannot access this domain." : "Сканер не обеспечивает доступ к домену."));
-                Assert.That(Rows(), Has.Length.EqualTo(2));
+                Assert.That(Rows(), Has.Length.EqualTo(3));
                 foreach (var row in Rows())
                 {
                     AssertReason(row, "bitrunning-ui-cannot-deploy-scanner");
                     Assert.That(Domain(row).Text, Is.EqualTo($"▸ {expectedRedactedName}"));
                 }
+                // All redacted names are identical. Capture all three actual controls rather
+                // than identify a hidden domain by a guessed catalogue index.
+                redactedDeployButtons = Rows().Select(Deploy).ToArray();
             });
-            await Click(() => Deploy(Rows()[0]), enabled: false);
-            await AssertNoBoot(1);
+            Assert.That(redactedDeployButtons, Has.Length.EqualTo(3));
+            foreach (var redactedDeploy in redactedDeployButtons)
+            {
+                await Click(() => redactedDeploy, enabled: false);
+                await AssertNoBoot(1);
+            }
             await Client.WaitAssertion(() => Assert.That(CEntMan.System<MudwaterNoIdPayoutPopupProbeSystem>().Messages, Is.Empty));
 
             await Server.WaitAssertion(() => SComp<QuantumServerComponent>(serverUid).ScannerTier = 1);
             await WaitAvailability(missouri, QuantumDeployAvailability.Available);
+            await WaitAvailability(emerald, QuantumDeployAvailability.InsufficientPoints);
             await Client.WaitAssertion(() =>
             {
                 AssertReason(Row(texas), null);
                 AssertReason(Row(missouri), null);
+                AssertReason(Row(emerald), "bitrunning-ui-cannot-deploy-not-enough-server-points");
+                var listing = State().Domains.Single(row => row.Id == emerald);
+                Assert.That(listing.Name, Is.Not.EqualTo(expectedRedactedName));
+                Assert.That(listing.Description, Is.Not.EqualTo(expectedRedactedDescription));
+                Assert.That(listing.WeatherAdvice, Is.Not.Null);
+                Assert.That(listing.Cost, Is.EqualTo(2));
             });
+            await Click(() => Deploy(Row(emerald)), enabled: false);
+            await AssertNoBoot(1);
+            await Client.WaitAssertion(() => Assert.That(CEntMan.System<MudwaterNoIdPayoutPopupProbeSystem>().Messages, Is.Empty));
+
+            // Controlled display fixture only. Actual earned funding and real Emerald deployment
+            // belong to the separate canonical gameplay scenario; do not make a synthetic award.
+            await Server.WaitAssertion(() => SComp<QuantumServerComponent>(serverUid).Points = 2);
+            await WaitAvailability(emerald, QuantumDeployAvailability.Available);
+            await Client.WaitAssertion(() => AssertReason(Row(emerald), null));
+            await AssertNoBoot(2);
+            await Server.WaitAssertion(() => SComp<QuantumServerComponent>(serverUid).Points = 1);
+            await WaitAvailability(emerald, QuantumDeployAvailability.InsufficientPoints);
+            await Client.WaitAssertion(() => AssertReason(Row(emerald), "bitrunning-ui-cannot-deploy-not-enough-server-points"));
+
             // User opens and closes an actual row: details/forecast still work and do not deploy.
             await Click(() => Domain(Row(texas)));
             await Client.WaitAssertion(() => Assert.That(Row(texas).Children.OfType<FishingWeatherAdvicePanel>().Single().VisibleInTree, Is.True));
@@ -206,6 +235,7 @@ public sealed class FishingConsoleDeployAvailabilityTest : InteractionTest
                 Assert.That(UiMan.ControlFocused, Is.Null);
                 Assert.That(Deploy(Row(missouri)), Is.SameAs(cancelled.Button));
                 AssertReason(Row(missouri), "bitrunning-ui-cannot-deploy-not-enough-server-points");
+                AssertReason(Row(emerald), "bitrunning-ui-cannot-deploy-not-enough-server-points");
             });
             await Up(cancelled); // real release of its original control; no new press or activation
             await Sync(8);
@@ -240,6 +270,7 @@ public sealed class FishingConsoleDeployAvailabilityTest : InteractionTest
                 Assert.That(State().Connected && State().State == BitrunningServerState.Ready, Is.True);
                 AssertReason(Row(texas), "bitrunning-ui-cannot-deploy-no-power");
                 AssertReason(Row(missouri), "bitrunning-ui-cannot-deploy-no-power");
+                AssertReason(Row(emerald), "bitrunning-ui-cannot-deploy-no-power");
             });
             await Click(() => Deploy(Row(texas)), enabled: false);
             await AssertNoBoot(0);
@@ -272,6 +303,7 @@ public sealed class FishingConsoleDeployAvailabilityTest : InteractionTest
                 Assert.That(Deploy(Row(texas)).Text, Is.EqualTo(Loc.GetString("bitrunning-ui-button-deployed")));
                 Assert.That(Deploy(Row(texas)).Disabled, Is.True);
                 AssertReason(Row(missouri), "bitrunning-ui-cannot-deploy-server-busy");
+                AssertReason(Row(emerald), "bitrunning-ui-cannot-deploy-server-busy");
                 Assert.That(CEntMan.System<MudwaterNoIdPayoutPopupProbeSystem>().Messages, Is.Empty);
             });
             TimeSpan stopAt = default;
@@ -297,6 +329,8 @@ public sealed class FishingConsoleDeployAvailabilityTest : InteractionTest
                 Assert.That(State().State, Is.EqualTo(BitrunningServerState.CoolingDown));
                 Assert.That(NamedButton("StopButton").Disabled, Is.True);
                 AssertReason(Row(texas), "bitrunning-ui-cannot-deploy-server-busy");
+                AssertReason(Row(missouri), "bitrunning-ui-cannot-deploy-server-busy");
+                AssertReason(Row(emerald), "bitrunning-ui-cannot-deploy-server-busy");
             });
             await CloseBui(QuantumConsoleUiKey.Key, netConsole);
         }

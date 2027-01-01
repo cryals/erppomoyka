@@ -71,3 +71,31 @@
     dayBite: [0.924, 1.111, 1.441, 0.924, 1.232, 1.474, 1.045]
     nightBite: [0.979, 0.693, 0.44, 0.605, 0.88]
     linePressure: 0.11
+
+# Emerald: reviewed cold-region Clear curve and original local dawn/dusk/window retained.
+# Clear/Wind/Rain weights and line demand reuse the established Arcane Texas/Missouri gameplay calibration.
+# These are provisional SS14 weather weights, not Fishing Planet odds or measured New York climate frequencies.
+# Rain = 1.10 times the same local-time bite curve; no fish rarity or table change.
+# https://wiki.fishingplanet.com/Emerald_Lake_-_New_York
+- type: fishingWeather
+  id: EmeraldLake
+  utcOffsetMinutes: -300
+  sunriseMinute: 400
+  sunsetMinute: 1140
+  weatherWindowMinutes: 240
+  weather:
+  - kind: Clear
+    weight: 55
+    dayBite: [0.58, 0.72, 0.90, 1.17, 1.46, 1.35, 0.93]
+    nightBite: [0.73, 0.45, 0.28, 0.40, 0.65]
+  - kind: Wind
+    weight: 35
+    dayBite: [0.58, 0.72, 0.90, 1.17, 1.46, 1.35, 0.93]
+    nightBite: [0.73, 0.45, 0.28, 0.40, 0.65]
+    linePressure: 0.035
+  - kind: Rain
+    weight: 10
+    dayBite: [0.638, 0.792, 0.990, 1.287, 1.606, 1.485, 1.023]
+    nightBite: [0.803, 0.495, 0.308, 0.440, 0.715]
+    linePressure: 0.11
+

@@ -21,6 +21,7 @@ public sealed class FishingWeatherRuntimeTest : GameTest
     private static readonly ProtoId<FishingWeatherPrototype> Texas = "LoneStarLake";
     private static readonly ProtoId<FishingWeatherPrototype> Czech = "LesniVilaFishery";
     private static readonly ProtoId<FishingWeatherPrototype> Missouri = "MudwaterRiver";
+    private static readonly ProtoId<FishingWeatherPrototype> Emerald = "EmeraldLake";
     private static readonly ProtoId<FishingWeatherPrototype> Unknown = "UnknownFishingWaterway";
 
     public override PoolSettings PoolSettings => new()
@@ -50,15 +51,18 @@ public sealed class FishingWeatherRuntimeTest : GameTest
             var profiles = SProtoMan.EnumeratePrototypes<FishingWeatherPrototype>()
                 .Where(p => p.ID != "TestFishingEnvironmentClockProfile").ToArray();
             Assert.That(profiles, Has.Length.EqualTo(28));
-            Assert.That(profiles.Where(p => !p.Draft).Select(p => p.ID), Is.EquivalentTo(new[] { Texas.Id, Czech.Id, Missouri.Id }));
+            Assert.That(profiles.Where(p => !p.Draft).Select(p => p.ID), Is.EquivalentTo(new[] { Texas.Id, Czech.Id, Missouri.Id, Emerald.Id }));
             Assert.That(FishingSimulationClock.Default.CycleMinutes, Is.EqualTo(36));
             Assert.That(SProtoMan.Index(Texas).UtcOffsetMinutes, Is.EqualTo(-360));
             Assert.That(SProtoMan.Index(Missouri).UtcOffsetMinutes, Is.EqualTo(-360));
             Assert.That(SProtoMan.Index(Czech).UtcOffsetMinutes, Is.EqualTo(60));
+            Assert.That(SProtoMan.Index(Emerald).UtcOffsetMinutes, Is.EqualTo(-300));
             Assert.That(profiles.Where(p => p.UtcOffsetMinutes == null).Select(p => p.ID),
                 Is.EquivalentTo(new[] { "FalconLake", "SaintCroixLake", "AmazonianMaze" }));
             Assert.That(SProtoMan.Index<Content.Arcane.Shared.Bitrunning.Prototypes.BitrunningVirtualDomainPrototype>("MudwaterRiver")
                 .FishingEnvironmentProfile?.Id, Is.EqualTo(Missouri.Id));
+            Assert.That(SProtoMan.Index<Content.Arcane.Shared.Bitrunning.Prototypes.BitrunningVirtualDomainPrototype>(Emerald.Id)
+                .FishingEnvironmentProfile?.Id, Is.EqualTo(Emerald.Id));
             var world = CaptureWorld();
             foreach (var profile in profiles)
             {
@@ -76,6 +80,8 @@ public sealed class FishingWeatherRuntimeTest : GameTest
             AssertRejected(Unknown);
             var (offlineTexas, offlineCzech) = ReadForecasts();
             var offlineMissouri = Read(Missouri);
+            var offlineEmerald = Read(Emerald);
+            AssertEmeraldOffset(offlineTexas, offlineEmerald);
             Assert.That(offlineMissouri.Current.LocalTime, Is.EqualTo(offlineTexas.Current.LocalTime));
             Assert.That(offlineCzech.Current.LocalTime.Day * 1440 + offlineCzech.Current.LocalTime.MinuteOfDay -
                 (offlineTexas.Current.LocalTime.Day * 1440 + offlineTexas.Current.LocalTime.MinuteOfDay), Is.EqualTo(420).Within(1e-8));
@@ -87,6 +93,7 @@ public sealed class FishingWeatherRuntimeTest : GameTest
                 cfg.SetCVar(Content.Arcane.Common.CCVar.ArcaneCVars.FishingWorldClockCycleMinutes, 1);
                 AssertEqual(Read(Texas), offlineTexas);
                 AssertEqual(Read(Missouri), offlineMissouri);
+                AssertEqual(Read(Emerald), offlineEmerald);
             }
             finally { cfg.SetCVar(Content.Arcane.Common.CCVar.ArcaneCVars.FishingWorldClockCycleMinutes, oldCycle); }
             initialTime = offlineTexas.Current.LocalTime;
@@ -105,6 +112,7 @@ public sealed class FishingWeatherRuntimeTest : GameTest
                 AssertEqual(onlineTexas, offlineTexas);
                 AssertEqual(onlineCzech, offlineCzech);
                 AssertEqual(Read(Missouri), offlineMissouri);
+                AssertEqual(Read(Emerald), offlineEmerald);
                 AssertUnchanged(activeWorld);
             }
             finally
@@ -122,6 +130,8 @@ public sealed class FishingWeatherRuntimeTest : GameTest
             var emptyWorld = CaptureWorld();
             var (whileClosed, _) = ReadForecasts();
             Assert.That(whileClosed.Current.LocalTime, Is.Not.EqualTo(initialTime));
+            var emeraldWhileClosed = Read(Emerald);
+            AssertEmeraldOffset(whileClosed, emeraldWhileClosed);
             AssertUnchanged(emptyWorld);
             try
             {
@@ -130,6 +140,7 @@ public sealed class FishingWeatherRuntimeTest : GameTest
                 var activeWorld = CaptureWorld();
                 var (relaunched, _) = ReadForecasts();
                 AssertEqual(relaunched, whileClosed);
+                AssertEqual(Read(Emerald), emeraldWhileClosed);
                 AssertUnchanged(activeWorld);
             }
             finally
@@ -137,6 +148,14 @@ public sealed class FishingWeatherRuntimeTest : GameTest
                 quantum.StopDomain(first, immediate: true);
             }
         });
+
+        static void AssertEmeraldOffset(FishingForecast texas, FishingForecast emerald)
+        {
+            var t = texas.Current.LocalTime;
+            var e = emerald.Current.LocalTime;
+            Assert.That(e.Day * 1440 + e.MinuteOfDay - (t.Day * 1440 + t.MinuteOfDay),
+                Is.EqualTo(60).Within(1e-8), "New York and Central time share one round UTC instant.");
+        }
 
         void AssertRejected(ProtoId<FishingWeatherPrototype> id)
         {

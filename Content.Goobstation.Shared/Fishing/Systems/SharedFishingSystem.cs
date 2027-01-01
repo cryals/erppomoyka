@@ -300,17 +300,24 @@ public abstract partial class SharedFishingSystem : EntitySystem
         => ThrowFishReward(fishId, position, target, out _, verifyAuthoritative);
 
     private bool ThrowFishReward(EntProtoId fishId, EntityCoordinates position, EntityUid target,
-        out EntityUid? verifiedFish, bool verifyAuthoritative = false)
+        out EntityUid? verifiedFish, bool verifyAuthoritative = false,
+        Func<bool>? authorizePrivate = null, Action<EntityUid>? observePrivateSpawn = null,
+        bool publishCaught = true)
     {
         verifiedFish = null;
         // Arcane-Edit-End
+        if (authorizePrivate != null && !authorizePrivate())
+            return false;
         var fish = PredictedSpawnAtPosition(fishId, position);
+        // Capture the exact native UID even if a later callback invalidates the award.
+        observePrivateSpawn?.Invoke(fish);
 
         // The original predicted legacy path remains unchanged. Authoritative
         // external/mixed awards must be a live physical fish on the original map.
         bool LiveAward()
         {
-            return !TerminatingOrDeleted(fish) && !EntityManager.IsQueuedForDeletion(fish) &&
+            return (authorizePrivate == null || authorizePrivate()) &&
+                   !TerminatingOrDeleted(fish) && !EntityManager.IsQueuedForDeletion(fish) &&
                    !TerminatingOrDeleted(target) && !EntityManager.IsQueuedForDeletion(target) &&
                    HasComp<FishComponent>(fish) && HasComp<ItemComponent>(fish) &&
                    MetaData(fish).EntityPrototype?.ID == fishId.Id && _transform.IsValid(position) &&
@@ -321,8 +328,12 @@ public abstract partial class SharedFishingSystem : EntitySystem
         if (verifyAuthoritative && !LiveAward())
             return false;
 
-        var ev = new FishCaughtEvent(fish, target);
-        RaiseLocalEvent(fish, ref ev);
+        // The separate private proof has no generic objective/achievement or payout.
+        if (publishCaught)
+        {
+            var ev = new FishCaughtEvent(fish, target);
+            RaiseLocalEvent(fish, ref ev);
+        }
         if (verifyAuthoritative && !LiveAward())
             return false;
 
@@ -341,7 +352,8 @@ public abstract partial class SharedFishingSystem : EntitySystem
         var distance = Math.Clamp(length, 0.5f, 15f);
         direction *= distance / length;
 
-        _throwing.TryThrow(fish, direction, 7f);
+        var thrown = _throwing.TryThrow(fish, direction, 7f);
+        if (authorizePrivate != null && !thrown) return false;
         // Arcane-Edit-Start: Publish the verified UID only after the final live award check.
         var awarded = !verifyAuthoritative || LiveAward();
         if (verifyAuthoritative && awarded)

@@ -8,6 +8,7 @@ The Fishing list in the quantum console shows peaceful fishing destinations. It 
 - In [bold]Virtual Domains[/bold], select [bold]Fishing[/bold].
 - Choose [bold]Lone Star Lake — Texas[/bold]. It costs [bold]0 §[/bold] to deploy, so the trip does not deduct any of the quantum server's shared points.
 - Choose [bold]Mudwater River — Missouri[/bold] for the next destination. Deployment costs [bold]1 §[/bold] from the shared quantum server, not personal Bitrunning points. If the balance is empty, completing the free Lone Star trip is one way to earn server points. See its bank guide; the eastern bank is closed.
+- [bold]Emerald Lake — New York[/bold] requires a tier 1 scanner and [bold]2 §[/bold] on the shared server. Only the Dock of Peace is open.
 - Once the server is ready, use [bold]Deploy[/bold]. Enter the domain through your avatar using a connected pod.
 
 ## Keyboard on the quantum console
@@ -42,9 +43,17 @@ Hold the fitted loaner in one hand and one of these issued bait portions in the 
 
 Recalling the line before a bite keeps the loaded portion. Each valid bite consumes one portion, even if you miss the strike or fail to land the fish. The fitted loaner, its original parts and cabin bait stay in this domain. This does not grant personal gear or bait admission, or activate station rigs in this or any other domain.
 
+## Emerald Lake: Dock of Peace
+
+Take a rental rod from a cabin rack and one portion of small minnow bait from the bait crate. Hold the rod in your active hand and the bait in the other. Open the rod’s actions and select [bold]Put bait on hook[/bold].
+
+Leave through the south door and follow the dock east. From the fishing position at its end, cast four tiles farther east. The nearshore water between you and the target is not a casting spot. Black crappie, grass pickerel and redfin pickerel count toward the five-fish objective. A bite uses one portion even if the fish gets away.
+
+After the fifth catch, deliver the cache at the marked delivery tile and return through the cabin exit. The loaner and cabin bait stay at the lake.
+
 ## Catch fish
 
-Catch [bold]five fish in total[/bold] during this domain run. Fish caught by the participating avatars count toward the same objective. Picking up a fish already lying on the ground does not count. The currently open Lone Star and Mudwater sectors yield fish only. Junk is not in their active catch tables and does not count toward the objective.
+Catch [bold]five fish in total[/bold] during this domain run. Fish caught by the participating avatars count toward the same objective. Picking up a fish already lying on the ground does not count. The currently open Lone Star, Mudwater and Emerald sectors yield fish only. Junk is not in their active catch tables and does not count toward the objective.
 
 Use the loaner's cast action. Wait for the circular indicator to show a bite, then press [keybind="ActivateItemInHand"/] when the fish enters the moving sector. During the fight, scroll up to reel in and down to release line (or use the fishing control bindings). Keep the tension away from both extremes. When the fish is at the bank, use [keybind="ActivateItemInHand"/] again to land it.
 
@@ -60,7 +69,7 @@ The wheel and reel-in/pay-out bindings control the fight after a successful stri
 
 The circular indicator follows your selected HUD theme automatically. In the Misc settings, choose a HUD theme; 12 themes have their own dial, sector and keycap artwork, including Minimalist, Plasmafire, Detective and Ashen. This changes presentation, not fishing mechanics.
 
-All waters with an active environment share one simulated UTC clock. By default a full simulated day takes 36 minutes of the shift, beginning at 13:00 UTC on simulated day zero. Local clocks use fixed standard geographic time-zone offsets, not wall-clock time or daylight-saving changes. Lone Star and Mudwater are both in Central time (UTC−6), so their local clocks agree at the same instant and start at 07:00. The clock keeps advancing even when nobody is fishing or the domain is closed. Bites are slightly more frequent in the morning than at midday, and slightly less frequent at night; this is a general tendency, and the exact peak depends on the local forecast. For an ordinary rod, wind slightly increases line tension while reeling and rain increases it further. Rain raises bite activity by 10% compared with dry weather at the same local time. Neither weather nor the forecast changes fish rarity or the species in the catch table.
+All waters with an active environment share one simulated UTC clock. By default a full simulated day takes 36 minutes of the shift, beginning at 13:00 UTC on simulated day zero. Local clocks use fixed standard geographic time-zone offsets, not wall-clock time or daylight-saving changes. Lone Star and Mudwater are both in Central time (UTC−6), so their local clocks agree at the same instant and start at 07:00. The clock keeps advancing even when nobody is fishing or the domain is closed. Bites are slightly more frequent in the morning than at midday, and slightly less frequent at night; this is a general tendency, and the exact peak depends on the local forecast. For an ordinary rod, wind slightly increases line tension while reeling and rain increases it further. Rain raises bite activity by 10% compared with dry weather at the same local time. Neither weather nor the forecast changes fish rarity or the species in the catch table. Emerald Lake uses Eastern standard time (UTC−5): its local clock is one hour ahead of Lone Star and Mudwater (08:00 at the start of day zero).
 
 Completing the objective awards the usual Bitrunning rewards during the current shift. The § shown next to a trip's cost comes from the shared quantum server balance, not from any player's personal Bitrunning points. The completion message shows the shared server points and the personal NP actually credited to you, if any. For ordinary characters, personal points go to your original body's ID card on the station, not the avatar. If no personal NP were credited, the message says “No personal NP credited”. Check your ID card before entering through the pod.
 

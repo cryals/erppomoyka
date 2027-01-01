@@ -128,6 +128,8 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
                 Is.EqualTo(Loc.GetString("bitrunning-console-redacted")));
             Assert.That(state.Domains.Single(row => row.Id == "MudwaterRiver").Name,
                 Is.EqualTo(Loc.GetString("bitrunning-console-redacted")));
+            Assert.That(state.Domains.Single(row => row.Id == "EmeraldLake").Name,
+                Is.EqualTo(Loc.GetString("bitrunning-console-redacted")));
             Assert.That(state.Domains.All(row => row.WeatherAdvice == null), Is.True);
             Assert.That(UiMan.KeyboardFocused, Is.SameAs(Planning()));
             AssertNoOocHelp();
@@ -169,13 +171,14 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
             var redacted = Loc.GetString("bitrunning-console-redacted");
             Assert.That(fishing.Single(row => row.Id == "LoneStarLake").Name, Is.EqualTo(redacted));
             Assert.That(fishing.Single(row => row.Id == "MudwaterRiver").Name, Is.EqualTo(redacted));
+            Assert.That(fishing.Single(row => row.Id == "EmeraldLake").Name, Is.EqualTo(redacted));
             // The globally loaded FishingMapEnvironmentTest TestPrototypes explicitly
             // declare these two peaceful fishing identities hiddenUntilScanned:false.
             // They are test-only, not additional disclosed public domains. Lighting
             // fixtures omit difficulty (default Easy), so the fishing filter excludes them.
             foreach (var row in fishing)
             {
-                if (row.Id is "LoneStarLake" or "MudwaterRiver")
+                if (row.Id is "LoneStarLake" or "MudwaterRiver" or "EmeraldLake")
                     Assert.That(row.Name, Is.EqualTo(redacted));
                 else
                 {
@@ -204,15 +207,21 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
         // existing disclosure predicate; it is not a scanner-upgrade interaction test.
         await Server.WaitAssertion(() => SComp<QuantumServerComponent>(serverUid).ScannerTier = 1);
         await Refresh();
-        long startingMinute = 0, startingMissouriMinute = 0;
+        long startingMinute = 0, startingMissouriMinute = 0, startingEmeraldMinute = 0;
         await Client.WaitAssertion(() =>
         {
             var state = State();
             var row = state.Domains.Single(row => row.Id == "LoneStarLake");
             Assert.That(row.Name, Is.EqualTo(Loc.GetString("bitrunning-domain-lone-star-lake-name")));
             Assert.That(state.Domains.Where(row => row.WeatherAdvice != null).Select(row => row.Id),
-                Is.EquivalentTo(new[] { "LoneStarLake", "MudwaterRiver" }));
+                Is.EquivalentTo(new[] { "LoneStarLake", "MudwaterRiver", "EmeraldLake" }));
             var missouri = state.Domains.Single(row => row.Id == "MudwaterRiver").WeatherAdvice!;
+            var emeraldRow = state.Domains.Single(row => row.Id == "EmeraldLake");
+            Assert.That(emeraldRow.Name, Is.EqualTo(Loc.GetString("bitrunning-domain-emerald-lake-name")));
+            var emerald = emeraldRow.WeatherAdvice!;
+            Assert.That(emerald.Windows, Has.Length.EqualTo(6));
+            Assert.That(emerald.Samples, Has.Length.EqualTo(25));
+            Assert.That(Absolute(emerald) - Absolute(row.WeatherAdvice!), Is.EqualTo(60));
             Assert.That(row.WeatherAdvice!.Windows, Has.Length.EqualTo(6));
             Assert.That(row.WeatherAdvice.Samples, Has.Length.EqualTo(25));
             Assert.That(missouri.Samples, Has.Length.EqualTo(25));
@@ -220,6 +229,7 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
             Assert.That(missouri.LocalMinute, Is.EqualTo(row.WeatherAdvice.LocalMinute));
             startingMinute = Absolute(row.WeatherAdvice);
             startingMissouriMinute = Absolute(missouri);
+            startingEmeraldMinute = Absolute(emerald);
         });
         FishingWeatherAdvicePanel panel = null!;
         var priorScale = 0f;
@@ -456,6 +466,37 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
             Assert.That(missouriPanel.VisibleInTree, Is.True);
             Assert.That(missouriPanel.Graph.SampleCount, Is.EqualTo(25));
         });
+        // The new third disclosed location uses the same native keyboard route and independent graph.
+        await Press(EngineKeyFunctions.TextSubmit);
+        await Press(EngineKeyFunctions.TextCursorRight);
+        await Press(EngineKeyFunctions.TextSubmit);
+        FishingWeatherAdvicePanel emeraldPanel = null!;
+        await Client.WaitAssertion(() =>
+        {
+            emeraldPanel = Descendants<FishingWeatherAdvicePanel>(GetWindow<QuantumConsoleWindow>())
+                .Single(p => p.VisibleInTree);
+            Assert.That(emeraldPanel, Is.Not.SameAs(panel));
+            Assert.That(emeraldPanel, Is.Not.SameAs(missouriPanel));
+            Assert.That(Descendants<Button>(emeraldPanel.Parent!).Any(button => button.VisibleInTree &&
+                button.Text == $"▾ {Loc.GetString("bitrunning-domain-emerald-lake-name")}"), Is.True);
+            Assert.That(emeraldPanel.Graph.SampleCount, Is.EqualTo(25));
+            var state = State();
+            var now = state.Domains.Single(row => row.Id == "EmeraldLake").WeatherAdvice!;
+            var texasNow = state.Domains.Single(row => row.Id == "LoneStarLake").WeatherAdvice!;
+            Assert.That(Absolute(now), Is.GreaterThan(startingEmeraldMinute));
+            Assert.That(Absolute(now) - Absolute(texasNow), Is.EqualTo(60));
+            AssertNoOocHelp();
+        });
+        await NoDeployment();
+        await Press(EngineKeyFunctions.TextSubmit);
+        await Press(EngineKeyFunctions.TextCursorLeft);
+        await Press(EngineKeyFunctions.TextSubmit);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(missouriPanel.VisibleInTree, Is.True);
+            Assert.That(emeraldPanel.VisibleInTree, Is.False);
+            Assert.That(emeraldPanel.Graph.SampleCount, Is.Zero);
+        });
         // Mouse expands the actually selected Texas row, independent of the previous location.
         Button texasButton = null!;
         await Client.WaitAssertion(() =>
@@ -652,6 +693,9 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
             Assert.That(panel.Graph.SampleCount, Is.Zero);
             Assert.That(panel.Graph.SelectedSample, Is.Null);
             Assert.That(missouriPanel.Graph.SampleCount, Is.Zero);
+            Assert.That(emeraldPanel.Graph.SampleCount, Is.Zero);
+            Assert.That(emeraldPanel.VisibleInTree, Is.False);
+            Assert.That(Descendants<RichTextLabel>(emeraldPanel).All(label => string.IsNullOrEmpty(label.Text)), Is.True);
             AssertNoOocHelp();
         });
         await Press(EngineKeyFunctions.TextSubmit);
@@ -862,7 +906,7 @@ public sealed class FishingWeatherPlanningConsoleTest : InteractionTest
                     "SunriseMinute", "SunsetMinute", "Samples", "PeakActivity" }));
             Assert.That(typeof(FishingWeatherAdviceSample).GetFields().Select(field => field.Name),
                 Is.EquivalentTo(new[] { "LocalDay", "LocalMinute", "Daylight", "WeatherKey", "Activity" }));
-            foreach (var id in new[] { "LoneStarLake", "MudwaterRiver" })
+            foreach (var id in new[] { "LoneStarLake", "MudwaterRiver", "EmeraldLake" })
             {
                 var location = SProtoMan.Index<FishingWeatherPrototype>(id);
                 var actualSchedule = location.CreateSchedule();

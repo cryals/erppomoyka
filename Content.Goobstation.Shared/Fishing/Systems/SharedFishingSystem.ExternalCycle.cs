@@ -80,4 +80,44 @@ public abstract partial class SharedFishingSystem
 
         return reward == null || position != null;
     }
+
+    /// <summary>
+    /// Separate private server-only completion. Restore the actual native action before a
+    /// physical award, suppress public FishCaughtEvent, and require the exact final commit.
+    /// There is no message handler or public gameplay admission in this method.
+    /// </summary>
+    public bool EndExternalFishingPrivateFish(EntityUid rod, EntityUid lure, EntityUid actor,
+        EntProtoId fish, Func<bool> authorizeRetired, Func<EntityUid, bool> commitFinal,
+        out EntityUid? verifiedFish)
+    {
+        verifiedFish = null;
+        if (_net.IsClient || !authorizeRetired() || !_rodQuery.TryComp(rod, out var rodComp) ||
+            !rodComp.ExternalCycle || rodComp.FishingLure != lure || TerminatingOrDeleted(lure) ||
+            EntityManager.IsQueuedForDeletion(lure) || !_lureQuery.TryComp(lure, out var lureComp) ||
+            !lureComp.ExternalCycle || lureComp.FishingRod != rod || lureComp.Fisher != actor ||
+            lureComp.AttachedEntity != null)
+            return false;
+        var position = Transform(lure).Coordinates;
+        if (!EndExternalFishing(rod, lure, actor) || !authorizeRetired() ||
+            TerminatingOrDeleted(actor) || !_transform.IsValid(position) ||
+            _transform.GetMapId(position) != _transform.GetMapCoordinates(actor).MapId)
+            return false;
+        EntityUid? provisional = null;
+        try
+        {
+            if (!ThrowFishReward(fish, position, actor, out var actual, verifyAuthoritative: true,
+                    authorizePrivate: authorizeRetired, observePrivateSpawn: uid => provisional = uid,
+                    publishCaught: false) || actual is not { } native || native != provisional ||
+                !authorizeRetired() || !commitFinal(native))
+                return false;
+            verifiedFish = native;
+            return true;
+        }
+        finally
+        {
+            if (verifiedFish == null && provisional is { } rejected && !TerminatingOrDeleted(rejected) &&
+                !EntityManager.IsQueuedForDeletion(rejected))
+                QueueDel(rejected);
+        }
+    }
 }

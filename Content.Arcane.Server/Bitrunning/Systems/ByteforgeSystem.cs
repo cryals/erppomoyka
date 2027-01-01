@@ -142,7 +142,11 @@ public sealed partial class ByteforgeSystem : EntitySystem
         actualByteforge = null;
         if (!TryComp<QuantumServerComponent>(serverUid, out var server))
             return false;
-
+        var e3 = EntityManager.System<Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem>();
+        if (server.CurrentDomain == Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem.PublicEmeraldDomain ||
+            server.CurrentDomain == Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem.Domain ||
+            e3.IsE3Evidence(cargoUid) || server.DomainMapUid is { } map && e3.IsE3Map(map))
+            return false;
         if (HasComp<BitrunningDeliveredObjectiveCargoComponent>(cargoUid))
             return false;
 
@@ -244,6 +248,11 @@ public sealed partial class ByteforgeSystem : EntitySystem
 
     public bool TryFillRewardCacheWithLoot(EntityUid cargoUid, QuantumServerComponent server)
     {
+        var e3 = EntityManager.System<Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem>();
+        if (server.CurrentDomain == Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem.PublicEmeraldDomain ||
+            server.CurrentDomain == Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem.Domain ||
+            e3.IsE3Evidence(cargoUid) || server.DomainMapUid is { } map && e3.IsE3Map(map))
+            return false;
         // The default completion cache is a virtual objective token without storage: nothing to spawn loot into,
         // the physical crate gets its own fill when it is delivered.
         if (!HasComp<StorageComponent>(cargoUid) && !HasComp<EntityStorageComponent>(cargoUid))

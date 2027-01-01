@@ -47,6 +47,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
     [Dependency] private FishingMapEnvironmentSystem _environment = default!;
     [Dependency] private SharedFishingSystem _fishing = default!;
     [Dependency] private FishingRigSystem _rigs = default!;
+    [Dependency] private PrivateEmeraldE3LeaseSystem _e3 = default!;
     [Dependency] private LoneStarLoanerAuthoritySystem _loanerAuthority = default!;
     [Dependency] private SharedFishingWaterSystem _water = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
@@ -117,7 +118,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
             }
             var prototype = MetaData(rod.Owner).EntityPrototype?.ID;
             var revalidateLoaner = prototype == LoneStarLoanerRuntimeComponent.FittedPrototype ||
-                                   prototype == MudwaterLoanerRuntimeComponent.Prototype;
+                                   prototype == MudwaterLoanerRuntimeComponent.Prototype || plan.E3 != null;
             Abort(old);
 
             // Retiring the previous session can synchronously restore its old action
@@ -140,9 +141,18 @@ public sealed partial class FloatCycleSystem : EntitySystem
             return;
         }
 
-        if (!_sessions.TryAdd(args.Actor,
-                new Session(args.Actor, rod, args.Lure, plan, ++_nonce, _timing.CurTime + CastTimeout, bait)))
+        var nonce = ++_nonce;
+        if (plan.E3 is { } privatePlan && !_e3.BindCast(privatePlan, args.Lure, nonce))
+        {
             EndUntrackedCast(rod, args.Lure, args.Actor);
+            return;
+        }
+        if (!_sessions.TryAdd(args.Actor,
+                new Session(args.Actor, rod, args.Lure, plan, nonce, _timing.CurTime + CastTimeout, bait)))
+        {
+            if (plan.E3 is { } failed) _e3.RetireCast(failed, args.Lure, nonce);
+            EndUntrackedCast(rod, args.Lure, args.Actor);
+        }
     }
 
     private bool TryPlanCast(Entity<FishingRodComponent> rod, EntityUid actor, EntityCoordinates target, out CastPlan plan)
@@ -196,8 +206,16 @@ public sealed partial class FloatCycleSystem : EntitySystem
         if (mudwaterLoaner != MudwaterLoanerRuntimeComponent.IsPublicWater(profile))
             return false;
 
+        PrivateEmeraldE3CastPlan? e3 = null;
+        if (_e3.IsE3Evidence(actor) || _e3.IsE3Evidence(rod.Owner) || _e3.IsE3Evidence(water.Owner) ||
+            MetaData(rod.Owner).EntityPrototype?.ID == PrivateEmeraldE3LeaseSystem.Rod)
+        {
+            if (gear is not { } fitted || !_e3.TryPlanCast(actor, rod.Owner, water.Owner, fitted, out var privatePlan))
+                return false;
+            e3 = privatePlan;
+        }
         plan = new CastPlan(player, GetMind(actor), from.MapId, grid, profile,
-            breakDistance, skill, gear);
+            breakDistance, skill, gear, e3);
         return true;
     }
 
@@ -270,7 +288,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
         return _minds.TryGetMind(actor, out var mind, out _) ? mind : null;
     }
 
-    private bool StillValid(Session session, out float distance)
+    private bool StillValid(Session session, out float distance, bool e3PendingDeleted = false)
     {
         distance = 0f;
         if (!CanUseRod(session.Actor, session.Rod, out var player) || !ReferenceEquals(session.Plan.Player, player) ||
@@ -279,7 +297,8 @@ public sealed partial class FloatCycleSystem : EntitySystem
             !TryComp<FishingLureComponent>(session.Lure, out var lure) || !lure.ExternalCycle ||
             lure.Fisher != session.Actor || lure.FishingRod != session.Rod || lure.AttachedEntity != null ||
             Transform(session.Actor).GridUid != session.Plan.Grid ||
-            session.Plan.Gear is { } gear && !_rigs.MatchesFloatRig(session.Rod, gear))
+            session.Plan.Gear is { } gear && !_rigs.MatchesFloatRig(session.Rod, gear) ||
+            session.Plan.E3 is { } privatePlan && !_e3.CastLive(privatePlan, session.Lure, session.Nonce, e3PendingDeleted))
         {
             return false;
         }
@@ -300,7 +319,8 @@ public sealed partial class FloatCycleSystem : EntitySystem
         return xform.ParentUid == session.Plan.Grid &&
                TryComp<MapGridComponent>(session.Plan.Grid, out var grid) &&
                TryGetProfile((session.Plan.Grid, grid), xform.Coordinates, out var water) &&
-               MetaData(water.Owner).EntityPrototype?.ID == session.Plan.Profile &&
+               SessionWaterMatches(session, (session.Plan.Grid, grid), xform.Coordinates, water,
+                   session.Phase is FloatPhase.Cast or FloatPhase.Settled) &&
                (session.Phase != FloatPhase.Settled || MatchesSettledMixedWater(session, water));
     }
 
@@ -332,7 +352,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
         if (!StillValid(session, out var distance) || now >= session.Deadline ||
             xform.GridUid != session.Plan.Grid || !TryComp<MapGridComponent>(session.Plan.Grid, out var grid) ||
             !TryGetProfile((session.Plan.Grid, grid), xform.Coordinates, out var water) ||
-            MetaData(water.Owner).EntityPrototype?.ID != session.Plan.Profile)
+            !SessionWaterMatches(session, (session.Plan.Grid, grid), xform.Coordinates, water, true))
         {
             Abort(session);
             return;
@@ -744,7 +764,9 @@ public sealed partial class FloatCycleSystem : EntitySystem
         var next = position.Offset(direction * Math.Min(RetrieveSpeed(session) * step, distance - LandingDistance + 0.02f));
         if (!IsClearWaterStep(session, grid, position, next))
             return false;
-
+        if (session.Plan.E3 != null && (!IsCurrent(session) || !StillValid(session, out distance) || !IsCurrent(session) ||
+            Transform(session.Lure).Coordinates != position || _transform.GetMapCoordinates(session.Actor).Position != playerPosition))
+            return false;
         _transform.SetCoordinates(session.Lure, next);
         if (session.PassiveLoad)
         {
@@ -762,7 +784,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
                 return true;
 
             var fromTile = _map.TileIndicesFor(session.Plan.Grid, liveGrid, position);
-            if (!MatchesProfile((session.Plan.Grid, liveGrid), fromTile, session.Plan.Profile) ||
+            if (!MatchesProfile(session, (session.Plan.Grid, liveGrid), fromTile) ||
                 Vector2.DistanceSquared(actual.Position, next.Position) > PayoutEpsilon * PayoutEpsilon ||
                 !IsClearWaterStep(session, (session.Plan.Grid, liveGrid), position, actual) || !IsCurrent(session))
                 return false;
@@ -773,6 +795,18 @@ public sealed partial class FloatCycleSystem : EntitySystem
             return true;
         }
 
+        if (session.Plan.E3 != null)
+        {
+            if (!IsCurrent(session) || !StillValid(session, out distance) || !IsCurrent(session) ||
+                !TryComp<MapGridComponent>(session.Plan.Grid, out var liveGrid) || !HasClearFishingLine(session))
+                return false;
+            var actual = Transform(session.Lure).Coordinates;
+            var fromTile = _map.TileIndicesFor(session.Plan.Grid, liveGrid, position);
+            return actual.EntityId == next.EntityId && MatchesProfile(session, (session.Plan.Grid, liveGrid), fromTile) &&
+                Vector2.DistanceSquared(actual.Position, next.Position) <= PayoutEpsilon * PayoutEpsilon &&
+                IsClearWaterStep(session, (session.Plan.Grid, liveGrid), position, actual) && IsCurrent(session) &&
+                Transform(session.Lure).Coordinates == actual && _transform.GetMapCoordinates(session.Actor).Position == playerPosition;
+        }
         distance = (_transform.ToMapCoordinates(next).Position - playerPosition).Length();
         return true;
     }
@@ -816,7 +850,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
 
         // New autonomous run only: preflight interaction callbacks must not move an
         // obsolete lure or operate on a changed actor sample. Existing explicit release is unchanged.
-        if (runSide != 0f && (!IsCurrent(session) || !StillValid(session, out distance) || !IsCurrent(session) ||
+        if ((runSide != 0f || session.Plan.E3 != null) && (!IsCurrent(session) || !StillValid(session, out distance) || !IsCurrent(session) ||
             Transform(session.Lure).Coordinates != position || _transform.GetMapCoordinates(session.Actor) != actor))
         {
             return false;
@@ -842,12 +876,14 @@ public sealed partial class FloatCycleSystem : EntitySystem
         // Recheck the travelled water/corners and segment against the live grid after movement callbacks.
         var liveGrid = (session.Plan.Grid, liveGridComp);
         var fromTile = _map.TileIndicesFor(liveGrid.Item1, liveGridComp, position);
-        if (!MatchesProfile(liveGrid, fromTile, session.Plan.Profile) ||
+        if (!MatchesProfile(session, liveGrid, fromTile) ||
             !IsClearWaterStep(session, liveGrid, position, actual) || !IsCurrent(session))
         {
             return false;
         }
 
+        if (session.Plan.E3 != null && (Transform(session.Lure).Coordinates != actual ||
+            _transform.GetMapCoordinates(session.Actor) != actor)) return false;
         // The same local actor sample isolates lure motion from actor or grid movement in callbacks.
         var payout = Vector2.Distance(actual.Position, playerLocal) - length;
         session.ReelRemaining += Math.Clamp(payout, 0f, travel);
@@ -859,13 +895,13 @@ public sealed partial class FloatCycleSystem : EntitySystem
     {
         var fromTile = _map.TileIndicesFor(grid.Owner, grid.Comp, position);
         var toTile = _map.TileIndicesFor(grid.Owner, grid.Comp, next);
-        if (!MatchesProfile(grid, toTile, session.Plan.Profile))
+        if (!MatchesProfile(session, grid, toTile))
             return false;
 
         // A diagonal step cannot cut across the corner of dry or differently profiled cells.
         if (fromTile.X != toTile.X && fromTile.Y != toTile.Y &&
-            (!MatchesProfile(grid, new Vector2i(fromTile.X, toTile.Y), session.Plan.Profile) ||
-             !MatchesProfile(grid, new Vector2i(toTile.X, fromTile.Y), session.Plan.Profile)))
+            (!MatchesProfile(session, grid, new Vector2i(fromTile.X, toTile.Y)) ||
+             !MatchesProfile(session, grid, new Vector2i(toTile.X, fromTile.Y))))
         {
             return false;
         }
@@ -875,10 +911,19 @@ public sealed partial class FloatCycleSystem : EntitySystem
             predicate: uid => uid == session.Actor || uid == session.Lure);
     }
 
-    private bool MatchesProfile(Entity<MapGridComponent> grid, Vector2i tile, string profile)
+    private bool MatchesProfile(Session session, Entity<MapGridComponent> grid, Vector2i tile)
     {
-        return TryGetProfile(grid, tile, out var water) && MetaData(water.Owner).EntityPrototype?.ID == profile;
+        return TryGetProfile(grid, tile, out var water) && (session.Plan.E3 is { } p
+            ? _e3.CastWater(p, session.Lure, session.Nonce, tile, water.Owner, water.Comp, false)
+            : MetaData(water.Owner).EntityPrototype?.ID == session.Plan.Profile);
     }
+
+    private bool SessionWaterMatches(Session session, Entity<MapGridComponent> grid, EntityCoordinates coordinates,
+        Entity<FishingSpotComponent> water, bool settlement)
+        => session.Plan.E3 is { } p
+            ? _e3.CastWater(p, session.Lure, session.Nonce, _map.TileIndicesFor(grid.Owner, grid.Comp, coordinates),
+                water.Owner, water.Comp, settlement)
+            : MetaData(water.Owner).EntityPrototype?.ID == session.Plan.Profile;
 
     private void OnRodAction(Entity<FishingRodComponent> rod, ref ExternalFishingRodActionEvent action)
     {
@@ -920,6 +965,29 @@ public sealed partial class FloatCycleSystem : EntitySystem
             return;
         }
 
+        if (session.Plan.E3 is { } e3)
+        {
+            if (!IsCurrent(session) || !StillValid(session, out var e3distance) || !IsCurrent(session) || e3distance > LandingDistance)
+            { Abort(session); return; }
+            var actorAt = _transform.GetMapCoordinates(session.Actor);
+            var lureAt = Transform(session.Lure).Coordinates;
+            if (!HasClearFishingLine(session) || !IsCurrent(session) || _transform.GetMapCoordinates(session.Actor) != actorAt ||
+                Transform(session.Lure).Coordinates != lureAt || ! _e3.CastLive(e3, session.Lure, session.Nonce))
+            { Abort(session); return; }
+            if (session.MixedOutcome is not { Kind: FishingCatchKind.Fish } privateFish ||
+                !TryComp<MapGridComponent>(session.Plan.Grid, out var grid) ||
+                !TryGetProfile((session.Plan.Grid, grid), Transform(session.Lure).Coordinates, out var finalWater) ||
+                !SessionWaterMatches(session, (session.Plan.Grid, grid), Transform(session.Lure).Coordinates, finalWater, false) ||
+                !_e3.RetireForLanding(e3, session.Lure, session.Nonce, privateFish.Prototype))
+            {
+                Abort(session);
+                return;
+            }
+            var finalTile = _map.TileIndicesFor(session.Plan.Grid, grid, Transform(session.Lure).Coordinates);
+            _sessions.Remove(session.Actor);
+            LandE3(session, e3, privateFish.Prototype, finalTile, finalWater);
+            return;
+        }
         _sessions.Remove(session.Actor);
         if (session.MixedOutcome is { } mixed)
         {
@@ -960,6 +1028,8 @@ public sealed partial class FloatCycleSystem : EntitySystem
         }
 
         _sessions.Remove(session.Actor);
+        if (session.Plan.E3 is { } e3)
+            _e3.RetireCast(e3, session.Lure, session.Nonce);
         PublishEnd(session, outcome == FloatOutcome.Escaped && session.PassiveLoad
             ? FloatOutcome.RetrieveFailed
             : outcome);
@@ -967,7 +1037,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
     }
 
     private readonly record struct CastPlan(ICommonSession Player, EntityUid? Mind, MapId Map, EntityUid Grid, string Profile,
-        float BreakDistance, float Skill, FishingFloatRigSnapshot? Gear);
+        float BreakDistance, float Skill, FishingFloatRigSnapshot? Gear, PrivateEmeraldE3CastPlan? E3 = null);
 
     private sealed class Session(EntityUid actor, EntityUid rod, EntityUid lure, CastPlan plan, uint nonce, TimeSpan deadline,
         PhysicalBaitReservation? bait)

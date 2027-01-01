@@ -88,8 +88,13 @@ public sealed partial class FishingZoneSystem : EntitySystem
             return;
         }
 
+        var e3 = EntityManager.System<PrivateEmeraldE3LeaseSystem>();
+        if (e3.IsE3Evidence(lure.Owner) || e3.IsE3Evidence(lure.Comp.FishingRod) || e3.IsE3Evidence(lure.Comp.Fisher))
+            return;
         if (!TryGetZone(lure.Owner, out var zone))
             return;
+
+        if (e3.IsE3Evidence(zone.Owner)) return;
 
         // Mudwater's explicit loaner pilot may not be bypassed through legacy settlement.
         if (MudwaterLoanerRuntimeComponent.IsPublicWater(MetaData(zone.Owner).EntityPrototype?.ID))

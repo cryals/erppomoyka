@@ -1,0 +1,5 @@
+# Exact native cache subtype. Its own identity denies ordinary cargo even before runtime binding.
+- type: entity
+  parent: BitrunningObjectiveCacheStructure
+  id: ArcaneEmeraldDockObjectiveCache
+  categories: [ HideSpawnMenu ]

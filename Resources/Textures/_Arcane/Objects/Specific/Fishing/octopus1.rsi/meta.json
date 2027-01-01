@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "by cryals",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "part_hook_octopus1"
+    },
+    {
+      "name": "attach_hook_octopus1"
+    }
+  ]
+}

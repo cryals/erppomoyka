@@ -1,0 +1,257 @@
+- type: entity
+  id: ArcaneFishingTackleHookOctopus1
+  parent: ArcaneFishingTackleBase
+  categories: [HideSpawnMenu, DoNotMap]
+  name: 'octopus hook #1'
+  description: A short-shank black nickel hook with an upturned eye. Size number 1.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/octopus1.rsi
+    state: part_hook_octopus1
+  - type: FishingTackle
+    slot: Terminal
+    techniques: [Float]
+    minimumBodyGrade: 2
+    mountedSprite: _Arcane/Objects/Specific/Fishing/octopus1.rsi
+    mountedState: attach_hook_octopus1
+
+- type: entity
+  id: ArcaneFishingBaitSmallMinnows
+  parent: BaseItem
+  categories: [HideSpawnMenu, DoNotMap]
+  name: small minnows bait
+  description: One portion of small whole-fish bait.
+  components:
+  - type: Item
+    size: Tiny
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/small_minnows.rsi
+    state: portion
+
+- type: entity
+  parent: FloorWaterEntity
+  id: ArcaneEmeraldLakeDockClosedWater
+  name: Emerald Lake · Dock of Peace (closed)
+  description: Fishing is not available in this sector.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: FishingWaterProfile
+    region: fishing-water-region-emerald
+    sector: fishing-water-sector-emerald-dock-closed
+    externalCycle: false
+    rimColor: '#A2B58B'
+  - type: FishingSpot
+    zoneWater: false
+    fishList: !type:AllSelector
+      children: []
+
+- type: entity
+  parent: FloorWaterEntity
+  id: ArcaneEmeraldLakeMidlandClosedWater
+  name: Emerald Lake · Midland Charm (closed)
+  description: Fishing is not available in this sector.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: FishingWaterProfile
+    region: fishing-water-region-emerald
+    sector: fishing-water-sector-emerald-midland-closed
+    externalCycle: false
+    rimColor: '#A2B58B'
+  - type: FishingSpot
+    zoneWater: false
+    fishList: !type:AllSelector
+      children: []
+
+- type: entity
+  parent: FloorWaterEntity
+  id: ArcaneEmeraldLakeBasinClosedWater
+  name: Emerald Lake · central basin (closed)
+  description: Fishing is not available in this sector.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: FishingWaterProfile
+    region: fishing-water-region-emerald
+    sector: fishing-water-sector-emerald-basin-closed
+    externalCycle: false
+    rimColor: '#A2B58B'
+  - type: FishingSpot
+    zoneWater: false
+    fishList: !type:AllSelector
+      children: []
+
+- type: entity
+  parent: ArcaneFishingRig
+  id: ArcaneEmeraldDockLoanerRig
+  name: Emerald Lake fitted loaner rod
+  description: A telescopic float rig for the fishing cabin.
+  categories: [HideSpawnMenu]
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/modular_rod_bases.rsi
+    layers:
+    - state: float_tele_assembled
+  - type: Item
+    size: Normal
+    sprite: _Arcane/Objects/Specific/Fishing/InHand/float_tele.rsi
+  - type: ContainerContainer
+    containers:
+      fishing-body: !type:ContainerSlot
+      fishing-reel: !type:ContainerSlot
+      fishing-line: !type:ContainerSlot
+      fishing-terminal: !type:ContainerSlot
+      fishing-float: !type:ContainerSlot
+      fishing-accessory: !type:ContainerSlot
+      fishing-bait: !type:ContainerSlot
+  - type: ContainerFill
+    containers:
+      fishing-body:
+      - ArcaneFishingBodyFloatTele
+      fishing-reel:
+      - ArcaneFishingTackleReelRearSpin
+      fishing-line:
+      - ArcaneFishingTackleLineMono018
+      fishing-terminal:
+      - ArcaneFishingTackleHookOctopus1
+      fishing-float:
+      - ArcaneFishingTackleFloatPear
+  - type: GuideHelp
+    guides:
+    - ArcaneFishingBitrun
+
+- type: entity
+  parent: BaseStructure
+  id: ArcaneEmeraldLoanerRack
+  name: Emerald Lake rod rack
+  description: The cabin stock of fitted rental rods.
+  categories: [HideSpawnMenu, DoNotMap]
+  components:
+  - type: InteractionOutline
+  - type: Sprite
+    sprite: Structures/Furniture/furniture.rsi
+    state: rack
+    snapCardinals: true
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.3,-0.3,0.3,0.3"
+        density: 140
+        mask:
+        - TableMask
+        layer:
+        - TableLayer
+  - type: Climbable
+  - type: ContainerContainer
+    containers:
+      emerald-rod-1: !type:ContainerSlot
+      emerald-rod-2: !type:ContainerSlot
+      emerald-rod-3: !type:ContainerSlot
+  - type: ContainerFill
+    containers:
+      emerald-rod-1:
+      - ArcaneEmeraldDockLoanerRig
+      emerald-rod-2:
+      - ArcaneEmeraldDockLoanerRig
+      emerald-rod-3:
+      - ArcaneEmeraldDockLoanerRig
+
+- type: entity
+  parent: BaseStructure
+  id: ArcaneEmeraldBaitCrate
+  name: Emerald Lake bait crate
+  description: A cabin crate containing small minnow bait.
+  categories: [HideSpawnMenu, DoNotMap]
+  components:
+  - type: Transform
+    noRot: true
+  - type: InteractionOutline
+  - type: Icon
+    sprite: _Arcane/Structures/Storage/Crates/wood.rsi
+    state: icon
+  - type: Sprite
+    sprite: _Arcane/Structures/Storage/Crates/wood.rsi
+    noRot: true
+    offset: 0, 0.25
+    layers:
+    - state: base
+    - state: closed
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.4,-0.4,0.4,0.29"
+        density: 50
+        mask:
+        - CrateMask
+        layer:
+        - MachineLayer
+  - type: ContainerContainer
+    containers:
+      emerald-bait-stock: !type:Container
+  - type: ContainerFill
+    containers:
+      emerald-bait-stock:
+      - ArcaneFishingBaitSmallMinnows
+      - ArcaneFishingBaitSmallMinnows
+      - ArcaneFishingBaitSmallMinnows
+      - ArcaneFishingBaitSmallMinnows
+      - ArcaneFishingBaitSmallMinnows
+      - ArcaneFishingBaitSmallMinnows
+      - ArcaneFishingBaitSmallMinnows
+      - ArcaneFishingBaitSmallMinnows
+      - ArcaneFishingBaitSmallMinnows
+      - ArcaneFishingBaitSmallMinnows
+      - ArcaneFishingBaitSmallMinnows
+      - ArcaneFishingBaitSmallMinnows
+
+- type: entity
+  parent: ArcaneEmeraldLakeDockClosedWater
+  id: ArcaneEmeraldDockTargetWater
+  name: Emerald Lake · Dock of Peace
+  description: Water by the fishing dock.
+  components:
+  - type: PrivateEmeraldE3Target
+  - type: FishingWaterProfile
+    region: fishing-water-region-emerald
+    sector: fishing-water-sector-emerald-dock
+    externalCycle: true
+    rimColor: '#A2B58B'
+  - type: FishingSpot
+    zoneWater: true
+    fishList: !type:NestedSelector
+      tableId: ArcaneEmeraldDockFishTable
+    mixedCatchTable: ArcaneEmeraldDockFishTable
+    fishDefaultTimer: 20.0
+    fishTimerVariety: 15.0
+
+- type: entity
+  parent: ArcaneEmeraldLakeDockClosedWater
+  id: ArcaneEmeraldDockTransitWater
+  name: Emerald Lake · Dock of Peace
+  description: Nearshore water.
+  components:
+  - type: PrivateEmeraldE3Transit
+  - type: FishingWaterProfile
+    region: fishing-water-region-emerald
+    sector: fishing-water-sector-emerald-dock
+    externalCycle: true
+    rimColor: '#A2B58B'
+  - type: FishingSpot
+    zoneWater: true
+    fishList: !type:AllSelector
+      children: []
+    fishDefaultTimer: 20.0
+    fishTimerVariety: 15.0
+
+- type: entityTable
+  id: ArcaneEmeraldDockFishTable
+  table: !type:GroupSelector
+    children:
+    - id: ArcaneFishBlackCrappie
+      weight: 1
+    - id: ArcaneFishGrassPickerel
+      weight: 1
+    - id: ArcaneFishRedfinPickerel
+      weight: 1

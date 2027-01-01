@@ -31,6 +31,15 @@ public sealed partial class FloatCycleSystem
     private bool TryReserveBait(EntityUid rig, CastPlan plan, out PhysicalBaitReservation? bait)
     {
         bait = null;
+        if (plan.E3 is { } privatePlan)
+        {
+            if (plan.Gear is not { } privateGear || !_baitSlots.TryCaptureUsable(rig, out var exact) ||
+                exact.Terminal != privateGear.Terminal || exact != privatePlan.Slot)
+                return false;
+            bait = new PhysicalBaitReservation(exact, null);
+            return true;
+        }
+
         // Only the two exact original Mudwater basic loaners take this integral-hook path.
         // Missing or empty native slot can never turn back into the implicit legacy route.
         if (MetaData(rig).EntityPrototype?.ID == MudwaterLoanerRuntimeComponent.Prototype)
@@ -42,7 +51,7 @@ public sealed partial class FloatCycleSystem
         }
 
         if (!HasComp<FishingBaitSlotComponent>(rig))
-            return !TerminatingOrDeleted(rig) && !EntityManager.IsQueuedForDeletion(rig) &&
+            return plan.E3 == null && !TerminatingOrDeleted(rig) && !EntityManager.IsQueuedForDeletion(rig) &&
                    MetaData(rig).EntityPrototype?.ID != LoneStarLoanerRuntimeComponent.FittedPrototype;
 
         if (plan.Gear is not { } gear || !_baitSlots.TryCaptureUsable(rig, out var current) ||
@@ -71,6 +80,8 @@ public sealed partial class FloatCycleSystem
 
     private bool TryDebitBait(Session session, ref float distance)
     {
+        if (session.Plan.E3 is { } e3)
+            return TryDebitE3(session, e3, ref distance);
         if (session.Bait is not { } reservation)
             return !MudwaterLoanerRuntimeComponent.IsPublicWater(session.Plan.Profile);
 

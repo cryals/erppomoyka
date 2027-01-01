@@ -264,6 +264,7 @@ public sealed partial class QuantumConsoleSystem : EntitySystem
         {
             "LoneStarLake" => domain.MapPath == new ResPath("/Maps/_Arcane/Bitrun/fishing/lone-star-lake.yml"),
             "MudwaterRiver" => domain.MapPath == new ResPath("/Maps/_Arcane/Bitrun/fishing/mudwater-river.yml"),
+            "EmeraldLake" => domain.MapPath == new ResPath("/Maps/_Arcane/Bitrun/fishing/emerald-lake.yml"),
             _ => false,
         };
         if (!canonical || !domain.IsFishing || domain.Difficulty != BitrunningDifficulty.Peaceful ||

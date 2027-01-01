@@ -25,29 +25,6 @@
     dayBite: [0.52, 0.66, 0.74, 0.89, 1.14, 1.46, 1.26]
     nightBite: [0.85, 0.51, 0.27, 0.38, 0.62]
 
-# Cold family: original calibration.
-# https://wiki.fishingplanet.com/Emerald_Lake_-_New_York
-- type: fishingWeather
-  id: EmeraldLake
-  draft: true
-  utcOffsetMinutes: -300
-  sunriseMinute: 400
-  sunsetMinute: 1140
-  weatherWindowMinutes: 240
-  weather:
-  - kind: Clear
-    weight: 30
-    dayBite: [0.58, 0.72, 0.90, 1.17, 1.46, 1.35, 0.93]
-    nightBite: [0.73, 0.45, 0.28, 0.40, 0.65]
-  - kind: Overcast
-    weight: 44
-    dayBite: [0.87, 1.05, 1.36, 0.88, 1.17, 1.40, 0.99]
-    nightBite: [0.69, 0.43, 0.27, 0.38, 0.62]
-  - kind: Rain
-    weight: 26
-    dayBite: [1.10, 1.21, 1.20, 1.09, 1.14, 1.23, 1.07]
-    nightBite: [0.74, 0.46, 0.29, 0.41, 0.66]
-
 # Temperate family: original calibration.
 # https://wiki.fishingplanet.com/Neherrin_River_-_North_Carolina
 - type: fishingWeather

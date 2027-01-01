@@ -29,6 +29,7 @@ public sealed partial class FishingBaitSlotSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private FishingLoanerBaitIssueSystem _issuer = default!;
     [Dependency] private LoneStarLoanerAuthoritySystem _loanerAuthority = default!;
+    [Dependency] private PrivateEmeraldE3LeaseSystem _e3 = default!;
     private readonly HashSet<EntityUid> _fittedEdits = [];
     private readonly Dictionary<EntityUid, (EntityUid Actor, EntityUid Bait)> _fittedInsert = [];
 
@@ -67,7 +68,7 @@ public sealed partial class FishingBaitSlotSystem : EntitySystem
     internal bool TryCaptureUsable(EntityUid rig, out FishingBaitSlotState state)
     {
         if (TryReadSlotState(rig, out state) && state.Bait is { } bait && IsApprovedForRig(rig, bait) &&
-            state.Terminal is { } hook && IsPilotHook(hook))
+            state.Terminal is { } hook && (_e3.IsE3Evidence(rig) ? _e3.IsE3OriginalHook(rig, hook) : IsPilotHook(hook)))
         {
             return true;
         }
@@ -136,7 +137,22 @@ public sealed partial class FishingBaitSlotSystem : EntitySystem
         => IsLive(rig) && MetaData(rig).EntityPrototype?.ID == LoneStarLoanerRuntimeComponent.FittedPrototype;
 
     private bool IsApprovedForRig(EntityUid rig, EntityUid bait)
-        => IsApprovedPortion(bait) && (!IsFitted(rig) || _issuer.IsIssuedForRig(bait, rig));
+        => _e3.IsE3Evidence(rig) || _e3.IsE3Evidence(bait)
+            ? _e3.IsE3OriginalPortion(rig, bait)
+            : IsApprovedPortion(bait) && (!IsFitted(rig) || _issuer.IsIssuedForRig(bait, rig));
+
+    internal bool TryEnableE3Original(EntityUid rig, out FishingBaitSlotState state)
+    {
+        state = default;
+        if (!IsLive(rig) || !HasComp<PrivateEmeraldE3StockComponent>(rig) || HasComp<FishingBaitSlotComponent>(rig) ||
+            !HasComp<FishingRigComponent>(rig) || !_containers.TryGetContainer(rig, BaitContainerId, out var native) ||
+            native is not ContainerSlot slot || slot.ContainedEntity != null ||
+            !_containers.TryGetContainer(rig, TerminalContainerId, out var terminal) || terminal is not ContainerSlot terminalSlot ||
+            terminalSlot.ContainedEntity is not { } hook || !_e3.IsE3OriginalHook(rig, hook)) return false;
+        EnsureComp<FishingBaitSlotComponent>(rig);
+        return TryReadSlotState(rig, out state) && state.Bait == null && state.Terminal == hook &&
+               ReferenceEquals(state.BaitSlot, slot) && ReferenceEquals(state.TerminalSlot, terminalSlot);
+    }
 
     private bool CanEditFitted(EntityUid actor, EntityUid rig)
         => FittedStillHeld(actor, rig) && _actions.CanInteract(actor, rig) && FittedStillHeld(actor, rig);

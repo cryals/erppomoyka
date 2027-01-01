@@ -213,6 +213,7 @@ public sealed partial class FishingRigSystem : EntitySystem
     private bool CanEdit(EntityUid actor, EntityUid rig)
         => !TerminatingOrDeleted(actor) &&
            !TerminatingOrDeleted(rig) &&
+           !EntityManager.System<PrivateEmeraldE3LeaseSystem>().IsE3Evidence(rig) &&
            (!TryComp<FishingRodComponent>(rig, out var rod) || rod.FishingLure is null) &&
            _hands.IsHolding(actor, rig) &&
            _actions.CanInteract(actor, rig);

@@ -86,6 +86,8 @@ public sealed partial class QuantumServerSystem : EntitySystem
     [Dependency] private MudwaterLoanerCustodySystem _mudwaterLoanerCustody = default!;
     [Dependency] private MudwaterLoanerBaitSystem _mudwaterBait = default!;
     [Dependency] private FishingResearchLifecycleSystem _fishingReceipts = default!;
+    [Dependency] private PrivateEmeraldClosedStockLeaseSystem _closedEmeraldLease = default!;
+    [Dependency] private PrivateEmeraldE3LeaseSystem _e3 = default!;
     [Dependency] private MapSystem _map = default!;
     [Dependency] private MapLoaderSystem _mapLoader = default!;
     [Dependency] private PopupSystem _popup = default!;
@@ -185,7 +187,7 @@ public sealed partial class QuantumServerSystem : EntitySystem
 
     public bool TryColdBoot(EntityUid serverUid, string domainId, bool randomized = false)
     {
-        if (!TryComp<QuantumServerComponent>(serverUid, out var server))
+        if (_publicEmeraldBoots.Contains(serverUid) || !TryComp<QuantumServerComponent>(serverUid, out var server))
             return false;
 
         if (!_power.IsPowered(serverUid))
@@ -198,6 +200,19 @@ public sealed partial class QuantumServerSystem : EntitySystem
             return false;
 
         if (!_domains.TryGetDomain(domainId, out var domain))
+            return false;
+
+        // Exact canonical Emerald uses its typed, pre-debit physical stock/marker/forge/weather boot.
+        // A shadow ID/path can never fall back to ordinary domain activation.
+        if (domainId == PrivateEmeraldE3LeaseSystem.PublicEmeraldDomain ||
+            domain.MapPath.CanonPath == PrivateEmeraldE3LeaseSystem.PublicEmeraldMapPath)
+            return TryColdBootPublicEmerald(serverUid, server, domain, randomized);
+
+        // The isolated closed-stock E1 prototype is pair-local only. Never accept a shadow or randomized route.
+        if (domainId == PrivateEmeraldClosedStockLeaseSystem.Domain && !_closedEmeraldLease.MatchesFixture(domain, randomized))
+            return false;
+        if ((domainId == PrivateEmeraldE3LeaseSystem.Domain || domain.MapPath.CanonPath == PrivateEmeraldE3LeaseSystem.MapPath) &&
+            !_e3.MatchesFixture(domain, randomized))
             return false;
 
         if (!CanAccessDomain(server, domain))
@@ -263,6 +278,20 @@ public sealed partial class QuantumServerSystem : EntitySystem
             return false;
         }
 
+        // Bind exactly the native closed V5 stock before Running, never create stock or enable fishing.
+        if (domainId == PrivateEmeraldClosedStockLeaseSystem.Domain &&
+            !_closedEmeraldLease.TryBindBeforeRun(serverUid, mapEntity, grid.Value.Owner, domain))
+        {
+            _map.DeleteMap(mapId);
+            return false;
+        }
+        if (domainId == PrivateEmeraldE3LeaseSystem.Domain &&
+            !_e3.TryBindBeforeRun(serverUid, mapEntity, grid.Value.Owner, domain))
+        {
+            _map.DeleteMap(mapId);
+            return false;
+        }
+
         var objectiveType = PickObjectiveType(domain);
 
         server.DomainMapUid = mapEntity;
@@ -270,6 +299,8 @@ public sealed partial class QuantumServerSystem : EntitySystem
         server.CurrentDomain = domainId;
         server.State = BitrunningServerState.Running;
         server.DomainStartTime = _timing.CurTime;
+        if (domainId == PrivateEmeraldE3LeaseSystem.Domain)
+            _e3.OnNativeRunStarted(serverUid);
         server.ObjectivePoints = 0;
         server.NextSatiationProgressTime = _timing.CurTime;
         server.ObjectiveType = objectiveType;
@@ -575,6 +606,7 @@ public sealed partial class QuantumServerSystem : EntitySystem
 
     public bool StopDomain(Entity<QuantumServerComponent> serverEnt, bool immediate = false)
     {
+        if (!immediate && _publicEmeraldBoots.Contains(serverEnt.Owner)) return false;
         // A second stop (another console, a stale UI) would start a second cooldown timer.
         if (!immediate && serverEnt.Comp.State != BitrunningServerState.Running)
             return false;
@@ -657,7 +689,7 @@ public sealed partial class QuantumServerSystem : EntitySystem
 
     public bool TryConnectRunner(EntityUid serverUid, EntityUid podUid, EntityUid user)
     {
-        if (!TryComp<QuantumServerComponent>(serverUid, out var server) || !TryComp<NetpodComponent>(podUid, out var pod))
+        if (_publicEmeraldBoots.Contains(serverUid) || !TryComp<QuantumServerComponent>(serverUid, out var server) || !TryComp<NetpodComponent>(podUid, out var pod))
             return false;
 
         if (!_power.IsPowered(serverUid))
@@ -674,6 +706,8 @@ public sealed partial class QuantumServerSystem : EntitySystem
 
         if (!_mind.TryGetMind(user, out var mindId, out var mind))
             return false;
+        var publicEmerald = server.CurrentDomain == PrivateEmeraldE3LeaseSystem.PublicEmeraldDomain;
+        if (publicEmerald && !_e3.CanBeginPublicAdmission(serverUid, user, podUid, mindId)) return false;
 
         if (pod.Avatar != null || pod.DeployedAvatar)
         {
@@ -683,6 +717,8 @@ public sealed partial class QuantumServerSystem : EntitySystem
                 return true;
             }
 
+            // Public reconnect failure must not harm/clear a foreign kept shell or use generic fallback.
+            if (publicEmerald) return false;
             if (pod.DeployedAvatar)
             {
                 _popup.PopupEntity(Loc.GetString("bitrunning-netpod-connect-failed"), podUid, user);
@@ -731,10 +767,19 @@ public sealed partial class QuantumServerSystem : EntitySystem
         pod.LinkedServer = serverUid;
 
         server.ActiveConnections.Add(avatar);
+        if (publicEmerald && !_e3.TryAdmitPublic(serverUid, avatar, user, podUid, mindId))
+        {
+            DisconnectAvatar(avatar, false);
+            return false;
+        }
 
         _netpod.UpdateVisuals((podUid, pod));
         Dirty(serverUid, server);
         _bitrunningDisk.RefreshAvatarEffects(avatar);
+        if (server.CurrentDomain == PrivateEmeraldClosedStockLeaseSystem.Domain)
+            _closedEmeraldLease.OnFreshAdmission(serverUid, avatar, user, podUid, mindId);
+        else if (server.CurrentDomain == PrivateEmeraldE3LeaseSystem.Domain)
+            _e3.OnFreshAdmission(serverUid, avatar, user, podUid, mindId);
         return true;
     }
 
@@ -761,13 +806,32 @@ public sealed partial class QuantumServerSystem : EntitySystem
         var isMindOwnerReconnect = connection.RunnerMind == mindId;
         if (!isOriginalBodyReconnect && !isMindOwnerReconnect)
             return false;
+        var publicEmerald = serverEnt.Comp.CurrentDomain == PrivateEmeraldE3LeaseSystem.PublicEmeraldDomain;
+        if (publicEmerald && (!isOriginalBodyReconnect || !isMindOwnerReconnect ||
+            !_e3.CanReconnectPublic(serverEnt.Owner, avatarUid, user, pod.Owner, mindId))) return false;
 
         _mind.TransferTo(mindId, avatarUid, mind: mind);
         _actions.AddAction(avatarUid, ref connection.DisconnectActionEntity, connection.DisconnectActionPrototype, avatarUid);
         connection.Netpod = pod.Owner;
         connection.OriginalBody = user;
 
+        if (publicEmerald)
+        {
+            pod.Comp.Occupant = user;
+            pod.Comp.Avatar = avatarUid;
+            pod.Comp.DeployedAvatar = true;
+            pod.Comp.LinkedServer = serverEnt.Owner;
+        }
         serverEnt.Comp.ActiveConnections.Add(avatarUid);
+        if (publicEmerald)
+        {
+            if (!_e3.TryAdmitPublic(serverEnt.Owner, avatarUid, user, pod.Owner, mindId))
+            {
+                DisconnectAvatar(avatarUid, false);
+                return false;
+            }
+            _netpod.UpdateVisuals((pod.Owner, pod.Comp));
+        }
         var objectivePopupText = serverEnt.Comp.ObjectiveCompleted
             ? Loc.GetString("bitrunning-objective-completed")
             : GetObjectiveInstructions(serverEnt.Comp);
@@ -827,7 +891,19 @@ public sealed partial class QuantumServerSystem : EntitySystem
         harmful |= IsAvatarInCriticalState(avatarUid);
         _fishingReceipts.ObserveReceiptDisconnect(avatarUid, connection, harmful, receiptExit);
 
-        ReleaseAvatarHands(avatarUid);
+        // Revoke normal private holder rights before the native hand loop. The scoped
+        // retiring token can authorize only this exact healthy hand removal; public unchanged.
+        var retirement = _closedEmeraldLease.RevokeForDisconnect(avatarUid, connection.Server, harmful);
+        var e3retirement = _e3.RevokeForDisconnect(avatarUid, connection.Server, harmful);
+        try
+        {
+            ReleaseAvatarHands(avatarUid, retirement, e3retirement);
+        }
+        finally
+        {
+            _closedEmeraldLease.EndRetirement(retirement);
+            _e3.EndRetirement(e3retirement);
+        }
 
         var originalBody = connection.OriginalBody;
         var serverUid = connection.Server;
@@ -901,7 +977,9 @@ public sealed partial class QuantumServerSystem : EntitySystem
 
     public void AddObjectiveProgress(EntityUid serverUid, int points)
     {
-        if (!TryComp<QuantumServerComponent>(serverUid, out var server))
+        if (!TryComp<QuantumServerComponent>(serverUid, out var server) ||
+            server.CurrentDomain == PrivateEmeraldE3LeaseSystem.PublicEmeraldDomain || server.CurrentDomain == PrivateEmeraldE3LeaseSystem.Domain ||
+            server.DomainMapUid is { } e3map && _e3.IsE3Map(e3map))
             return;
 
         if (server.State != BitrunningServerState.Running)
@@ -956,7 +1034,9 @@ public sealed partial class QuantumServerSystem : EntitySystem
 
     private void CompleteObjective(Entity<QuantumServerComponent> serverEnt)
     {
-        if (serverEnt.Comp.ObjectiveCompleted)
+        if (serverEnt.Comp.CurrentDomain == PrivateEmeraldE3LeaseSystem.PublicEmeraldDomain ||
+            serverEnt.Comp.CurrentDomain == PrivateEmeraldE3LeaseSystem.Domain ||
+            serverEnt.Comp.DomainMapUid is { } e3map && _e3.IsE3Map(e3map) || serverEnt.Comp.ObjectiveCompleted)
             return;
 
         serverEnt.Comp.ObjectiveCompleted = true;
@@ -1136,6 +1216,9 @@ public sealed partial class QuantumServerSystem : EntitySystem
 
     private void SpawnRewardCache(Entity<QuantumServerComponent> server, EntityCoordinates coordinates)
     {
+        if (server.Comp.CurrentDomain == PrivateEmeraldE3LeaseSystem.PublicEmeraldDomain ||
+            server.Comp.CurrentDomain == PrivateEmeraldE3LeaseSystem.Domain || server.Comp.DomainMapUid is { } e3map && _e3.IsE3Map(e3map))
+            return;
         var cache = Spawn(server.Comp.CompletionRewardCachePrototype, coordinates);
         _byteforge.TryFillRewardCacheWithLoot(cache, server.Comp);
         _sparks.DoSparks(coordinates);
@@ -1642,7 +1725,8 @@ public sealed partial class QuantumServerSystem : EntitySystem
         }
     }
 
-    private void ReleaseAvatarHands(EntityUid avatarUid)
+    private void ReleaseAvatarHands(EntityUid avatarUid, PrivateEmeraldClosedLeaseRetirement? retirement,
+        PrivateEmeraldE3LeaseRetirement? e3retirement)
     {
         foreach (var hand in _hands.EnumerateHands(avatarUid).ToArray())
         {
@@ -1655,7 +1739,18 @@ public sealed partial class QuantumServerSystem : EntitySystem
                 continue;
             }
 
-            _hands.TryDrop(avatarUid, hand);
+            var ticket = _closedEmeraldLease.BeginRetiringHand(retirement, avatarUid, hand, held.Value);
+            var e3ticket = _e3.BeginRetiringHand(e3retirement, avatarUid, hand, held.Value);
+            var dropped = false;
+            try
+            {
+                dropped = _hands.TryDrop(avatarUid, hand);
+            }
+            finally
+            {
+                _closedEmeraldLease.EndRetiringHand(ticket, dropped);
+                _e3.EndRetiringHand(e3ticket, dropped);
+            }
         }
     }
 }

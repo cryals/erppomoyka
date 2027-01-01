@@ -46,7 +46,8 @@ public sealed partial class FishingRigSystem
         // This vertical slice uses B2's implicit bait and standard lure. Do not ignore a
         // mounted unimplemented accessory or pretend an unspecified hook modifies a catch.
         if (GetInstalledPart(rig, FishingRigSlot.Accessory) is not null ||
-            !HasPrototype(terminal, "ArcaneFishingTackleHookBarbed") ||
+            !(HasPrototype(terminal, "ArcaneFishingTackleHookBarbed") ||
+              EntityManager.System<PrivateEmeraldE3LeaseSystem>().IsE3OriginalHook(rig, terminal)) ||
             MetaData(floatPart).EntityPrototype?.ID is not
                 ("ArcaneFishingTackleFloatPencil" or "ArcaneFishingTackleFloatPear"))
         {
