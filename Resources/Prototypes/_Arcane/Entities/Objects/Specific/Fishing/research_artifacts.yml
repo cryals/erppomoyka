@@ -1,0 +1,25 @@
+- type: entity
+  id: ArcaneFishingResearchFragmentF1
+  parent: BaseItem
+  categories: [DoNotMap]
+  name: fishing research fragment
+  description: A fragment of the Mudwater tackle design.
+  components:
+  - type: Item
+    size: Tiny
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/blueprint_fragment.rsi
+    state: icon
+
+- type: entity
+  id: ArcaneFishingResearchBlueprintF1
+  parent: BaseItem
+  categories: [DoNotMap]
+  name: Mudwater tackle blueprint
+  description: A complete design for a first family of improved float tackle.
+  components:
+  - type: Item
+    size: Small
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Fishing/blueprint.rsi
+    state: icon

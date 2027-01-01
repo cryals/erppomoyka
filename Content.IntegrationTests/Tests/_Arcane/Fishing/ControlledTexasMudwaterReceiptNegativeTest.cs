@@ -77,6 +77,8 @@ using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
 using Robust.UnitTesting;
 using Robust.UnitTesting.Pool;
+using Content.Server.Lathe;
+using Content.Shared.Lathe;
 
 namespace Content.IntegrationTests.Tests._Arcane.Fishing;
 
@@ -1155,7 +1157,7 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
                 Assert.That(lifecycle.TryGetStationRunReceipts(station,out var reset),Is.False);
                 Assert.That(reset,Is.Empty);
                 Assert.That(lifecycle.TryGetRunReceiptProgress(server,out _),Is.False);
-                Assert.That(lifecycle.TryGetConfiguredFirstFamily(out _),Is.False);
+                AssertFamilyDefinedButNotGranted();
                 Stage("actual native round cleanup retired old station registration, mature negative history stayed empty; no artifact or recipe grant");
             });
         }
@@ -1170,6 +1172,31 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
         }
         EntityCoordinates AtStation(int x,int y)=>new(grid,new Vector2(x+.5f,y+.5f));
         EntityUid[] HubDevices()=>[server,console,pod,byteforge,gravityGenerator];
+        void AssertFamilyDefinedButNotGranted()
+        {
+            Assert.That(lifecycle.TryGetConfiguredFirstFamily(out var family), Is.True);
+            Assert.That(family.RequiredDistinctReceipts, Is.EqualTo(10));
+            Assert.That(family.Recipes.Select(x => x.Id), Is.EqualTo(FishingResearchLifecycleSystem.FirstFamilyRecipes));
+            Assert.That(SProtoMan.TryIndex<FishingStationResearchFamilyPrototype>(FishingResearchLifecycleSystem.FirstFamilyId, out var authored), Is.True);
+            Assert.That(authored, Is.SameAs(family));
+            Assert.That(SProtoMan.TryIndex<EntityPrototype>(FishingResearchLifecycleSystem.FirstFragmentId, out _), Is.True);
+            Assert.That(SProtoMan.TryIndex<EntityPrototype>(FishingResearchLifecycleSystem.FirstBlueprintId, out _), Is.True);
+
+            // Authored prototypes are not issued originals. No player in these lifecycle/
+            // account phases has claimed a fragment or applied an earned blueprint.
+            var artifacts = SEntMan.AllEntityQueryEnumerator<MetaDataComponent>();
+            while (artifacts.MoveNext(out var artifact, out var metadata))
+                Assert.That(metadata.EntityPrototype?.ID is FishingResearchLifecycleSystem.FirstFragmentId or FishingResearchLifecycleSystem.FirstBlueprintId,
+                    Is.False, $"Unexpected physical research artifact: {artifact}");
+
+            var lathes = SEntMan.AllEntityQueryEnumerator<LatheComponent>();
+            var latheSystem = SEntMan.System<LatheSystem>();
+            while (lathes.MoveNext(out var lathe, out var component))
+                if (!SEntMan.IsQueuedForDeletion(lathe))
+                    Assert.That(latheSystem.GetAvailableRecipes(lathe, component).Any(x => FishingResearchLifecycleSystem.FirstFamilyRecipes.Contains(x.Id)),
+                        Is.False, $"F1 recipe available without the original blueprint: {lathe}");
+        }
+
         void CheckStationAuthority()
         {
             Assert.That(ticker.RunLevel,Is.EqualTo(GameRunLevel.InRound));
@@ -1183,10 +1210,7 @@ public sealed class ControlledTexasMudwaterReceiptNegativeTest : GameTest
             Assert.That(SComp<StationMemberComponent>(grid).Station,Is.EqualTo(station));
             Assert.That(stations.GetOwningStation(grid),Is.EqualTo(station));
             Assert.That(SComp<TransformComponent>(grid).MapUid,Is.EqualTo(map));
-            Assert.That(lifecycle.TryGetConfiguredFirstFamily(out _),Is.False);
-            Assert.That(SProtoMan.TryIndex<FishingStationResearchFamilyPrototype>(FishingResearchLifecycleSystem.FirstFamilyId,out _),Is.False);
-            Assert.That(SProtoMan.TryIndex<EntityPrototype>(FishingResearchLifecycleSystem.FirstFragmentId,out _),Is.False);
-            Assert.That(SProtoMan.TryIndex<EntityPrototype>(FishingResearchLifecycleSystem.FirstBlueprintId,out _),Is.False);
+            AssertFamilyDefinedButNotGranted();
         }
         void CheckNoStationReceipt()
         {

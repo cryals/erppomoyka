@@ -611,6 +611,7 @@ public sealed partial class QuantumServerSystem : EntitySystem
         if (!immediate && serverEnt.Comp.State != BitrunningServerState.Running)
             return false;
 
+        var firstEligibilityStop = _fishingReceipts.PrepareFirstEligibilityStop(serverEnt, immediate);
         _fishingReceipts.StopReceiptTracking(serverEnt.Owner);
         serverEnt.Comp.State = immediate
             ? BitrunningServerState.Ready
@@ -663,23 +664,47 @@ public sealed partial class QuantumServerSystem : EntitySystem
         {
             var effectiveEfficiency = Math.Max(serverEnt.Comp.CooldownEfficiency, 0.001f);
             var delay = TimeSpan.FromSeconds(serverEnt.Comp.Cooldown.TotalSeconds / effectiveEfficiency);
-            var cooldownEnd = _timing.CurTime + delay;
+            var cooldownStarted = _timing.CurTime;
+            var cooldownEnd = cooldownStarted + delay;
             serverEnt.Comp.CooldownEndTime = cooldownEnd;
-            Timer.Spawn(delay,
-                () =>
+            _fishingReceipts.ObserveFirstEligibilityCoolingDown(firstEligibilityStop, serverEnt, cooldownStarted, cooldownEnd);
+            Timer.Spawn(delay, FinishCooldown);
+
+            void FinishCooldown()
+            {
+                if (!TryComp(serverEnt.Owner, out QuantumServerComponent? server))
+                    return;
+
+                // Only the cooldown this timer was started for may end; a newer run or cooldown owns the state now.
+                if (server.State != BitrunningServerState.CoolingDown || server.CooldownEndTime != cooldownEnd)
+                    return;
+
+                if (firstEligibilityStop != null)
                 {
-                    if (!TryComp(serverEnt.Owner, out QuantumServerComponent? server))
+                    if (!ReferenceEquals(server, serverEnt.Comp))
                         return;
 
-                    // Only the cooldown this timer was started for may end; a newer run or cooldown owns the state now.
-                    if (server.State != BitrunningServerState.CoolingDown || server.CooldownEndTime != cooldownEnd)
+                    // The native float timer can fire a fraction of a tick before the absolute
+                    // simulation deadline. Keep the same F1 cooldown and ticket until that deadline.
+                    var remaining = cooldownEnd - _timing.CurTime;
+                    if (remaining > TimeSpan.Zero)
+                    {
+                        // TimerManager can update a newly appended timer in this same frame.
+                        // Two periods of padding (rounded up to a positive millisecond delay)
+                        // keep the rearm from immediately calling itself before time advances.
+                        var retry = remaining + _timing.TickPeriod + _timing.TickPeriod;
+                        var retryMs = (int)Math.Clamp(Math.Ceiling(retry.TotalMilliseconds), 1d, int.MaxValue);
+                        Timer.Spawn(retryMs, FinishCooldown);
                         return;
+                    }
+                }
 
-                    server.State = BitrunningServerState.Ready;
-                    server.CooldownEndTime = TimeSpan.Zero;
-                    UpdateServerVisuals((serverEnt.Owner, server));
-                    Dirty(serverEnt.Owner, server);
-                });
+                server.State = BitrunningServerState.Ready;
+                server.CooldownEndTime = TimeSpan.Zero;
+                _fishingReceipts.ObserveFirstEligibilityReady(firstEligibilityStop, (serverEnt.Owner, server), cooldownEnd);
+                UpdateServerVisuals((serverEnt.Owner, server));
+                Dirty(serverEnt.Owner, server);
+            }
         }
 
         UpdateServerVisuals(serverEnt);

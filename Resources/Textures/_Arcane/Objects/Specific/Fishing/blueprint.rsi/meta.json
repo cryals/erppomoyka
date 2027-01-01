@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Original fishing blueprint sprite by cryals; palette reference: stock Objects/Tools/blueprint.rsi (vgstation, existing attribution) and Trauma schematics by Armok. No source pixels copied.",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon"
+    }
+  ]
+}

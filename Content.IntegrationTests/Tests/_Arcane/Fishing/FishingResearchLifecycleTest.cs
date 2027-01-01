@@ -17,7 +17,7 @@ using Robust.Shared.Map;
 namespace Content.IntegrationTests.Tests._Arcane.Fishing;
 
 /// <summary>
-/// Real station/round/bench lifecycle only. No F1 production definition, fixture family,
+/// Real station/round/bench lifecycle only. Authored F1 exists, but no fixture family,
 /// manual registration, receipt, blueprint, recipe grant, or seeded research.
 /// </summary>
 [NonParallelizable]
@@ -166,16 +166,38 @@ public sealed class FishingResearchLifecycleTest : GameTest
                 Assert.That(revalidated.Station, Is.EqualTo(initialStation));
                 Assert.That(revalidated.SiteGeneration, Is.GreaterThan(newSite.SiteGeneration));
 
-                // Existing public R&D paths have not been removed or replaced by this registration.
+                // Ordinary R&D keeps its exact eight advanced designs. The four F1 designs are
+                // a separate earned station family, not a generic technology unlock. All eighteen
+                // remain physical bench capabilities (including stock whitelist purposes).
+                string[] starter = ["ArcaneFishingRig", "ArcaneFishingBodyWood", "ArcaneFishingTackleReelOpenSpin",
+                    "ArcaneFishingTackleLineMono", "ArcaneFishingTackleHookBarbed", "ArcaneFishingTackleFloatPear"];
+                string[] ordinary = ["ArcaneFishingTackleReelFineSpin", "ArcaneFishingTackleLineBraid",
+                    "ArcaneFishingBodyFeeder", "ArcaneFishingBodyUltralight", "ArcaneFishingTackleCastingSpoonSilver7g",
+                    "ArcaneFishingBodyReinforced", "ArcaneFishingTackleReelLowCast", "ArcaneFishingTackleLineFluorocarbon"];
+                string[] managed = ["ArcaneFishingBodyFloatTele", "ArcaneFishingTackleReelRearSpin",
+                    "ArcaneFishingTackleLineMono018", "ArcaneFishingTackleFloatPencil"];
                 var technology = SProtoMan.Index<TechnologyPrototype>("FishingEquipAdv");
-                var advanced = technology.RecipeUnlocks.Select(id => id.Id).ToArray();
-                var listedWhenUnavailable = SEntMan.System<LatheSystem>()
-                    .GetAvailableRecipes(initialBench, SComp<LatheComponent>(initialBench), getUnavailable: true)
-                    .Select(id => id.Id).ToArray();
-                foreach (var id in FishingResearchLifecycleSystem.FirstFamilyRecipes)
+                Assert.That(technology.RecipeUnlocks.Select(id => id.Id), Is.EquivalentTo(ordinary));
+                Assert.That(FishingResearchLifecycleSystem.FirstFamilyRecipes, Is.EquivalentTo(managed));
+                var latheSystem = SEntMan.System<LatheSystem>();
+                foreach (var bench in new[] { initialBench, lateBench, rawBench })
                 {
-                    Assert.That(advanced, Does.Contain(id));
-                    Assert.That(listedWhenUnavailable, Does.Contain(id));
+                    var component = SComp<LatheComponent>(bench);
+                    Assert.That(latheSystem.GetAllPossibleRecipes(component).Select(id => id.Id),
+                        Is.EquivalentTo(starter.Concat(ordinary).Concat(managed)));
+                    // The unavailable=true list is the material-whitelist capability query. Unlike
+                    // the UI/queue list, a registered station bench can include its still-locked F1
+                    // material needs. The raw/unregistered site must not even expose that family.
+                    var capability = bench == rawBench ? starter.Concat(ordinary) : starter.Concat(ordinary).Concat(managed);
+                    Assert.That(latheSystem.GetAvailableRecipes(bench, component, getUnavailable: true).Select(id => id.Id),
+                        Is.EquivalentTo(capability));
+                    // These isolated lifecycle benches have no linked R&D or researched recipes.
+                    // Station registration itself does not grant starter/ordinary or F1 recipes.
+                    var actionable = latheSystem.GetAvailableRecipes(bench, component).Select(id => id.Id).ToArray();
+                    Assert.That(actionable, Is.Empty);
+                    foreach (var id in managed)
+                        Assert.That(lifecycle.FirstFamilyAllowsRecipe(bench, SProtoMan.Index<LatheRecipePrototype>(id)), Is.False,
+                            $"Registration or a material-whitelist lookup must not grant {id} at {bench}.");
                 }
                 AssertDormant();
             });
@@ -214,12 +236,34 @@ public sealed class FishingResearchLifecycleTest : GameTest
                 await Server.WaitPost(() => ticker.RestartRound());
         }
 
+        void AssertFamilyDefinedButNotGranted()
+        {
+            Assert.That(lifecycle.TryGetConfiguredFirstFamily(out var family), Is.True);
+            Assert.That(family.RequiredDistinctReceipts, Is.EqualTo(10));
+            Assert.That(family.Recipes.Select(x => x.Id), Is.EqualTo(FishingResearchLifecycleSystem.FirstFamilyRecipes));
+            Assert.That(SProtoMan.TryIndex<FishingStationResearchFamilyPrototype>(FishingResearchLifecycleSystem.FirstFamilyId, out var authored), Is.True);
+            Assert.That(authored, Is.SameAs(family));
+            Assert.That(SProtoMan.TryIndex<EntityPrototype>(FishingResearchLifecycleSystem.FirstFragmentId, out _), Is.True);
+            Assert.That(SProtoMan.TryIndex<EntityPrototype>(FishingResearchLifecycleSystem.FirstBlueprintId, out _), Is.True);
+
+            // Authored prototypes are not issued originals. No player in these lifecycle/
+            // account phases has claimed a fragment or applied an earned blueprint.
+            var artifacts = SEntMan.AllEntityQueryEnumerator<MetaDataComponent>();
+            while (artifacts.MoveNext(out var artifact, out var metadata))
+                Assert.That(metadata.EntityPrototype?.ID is FishingResearchLifecycleSystem.FirstFragmentId or FishingResearchLifecycleSystem.FirstBlueprintId,
+                    Is.False, $"Unexpected physical research artifact: {artifact}");
+
+            var lathes = SEntMan.AllEntityQueryEnumerator<LatheComponent>();
+            var latheSystem = SEntMan.System<LatheSystem>();
+            while (lathes.MoveNext(out var lathe, out var component))
+                if (!SEntMan.IsQueuedForDeletion(lathe))
+                    Assert.That(latheSystem.GetAvailableRecipes(lathe, component).Any(x => FishingResearchLifecycleSystem.FirstFamilyRecipes.Contains(x.Id)),
+                        Is.False, $"F1 recipe available without the original blueprint: {lathe}");
+        }
+
         void AssertDormant()
         {
-            Assert.That(SProtoMan.TryIndex<FishingStationResearchFamilyPrototype>(FishingResearchLifecycleSystem.FirstFamilyId, out _), Is.False);
-            Assert.That(SProtoMan.TryIndex<EntityPrototype>(FishingResearchLifecycleSystem.FirstFragmentId, out _), Is.False);
-            Assert.That(SProtoMan.TryIndex<EntityPrototype>(FishingResearchLifecycleSystem.FirstBlueprintId, out _), Is.False);
-            Assert.That(lifecycle.TryGetConfiguredFirstFamily(out _), Is.False);
+            AssertFamilyDefinedButNotGranted();
         }
 
         StationConfig Config() => new()

@@ -74,7 +74,7 @@
     Plastic: 100
 
 # Proposed station economy: same one-sheet unit and duration as the starter floats/line.
-# Research gate is FishingEquipAdv; source floating weight and line strength are not prices.
+# Shared fishing research F1 is the gate; source floating weight and line strength are not prices.
 - type: latheRecipe
   id: ArcaneFishingTackleFloatPencil
   result: ArcaneFishingTackleFloatPencil
@@ -99,7 +99,7 @@
     Plastic: 100
 
 # Station material adaptation: use the existing advanced reel and standard mono comparators.
-# Unlock both together through FishingEquipAdv; source ratings are not recipe prices.
+# Unlock both together through shared fishing research F1; source ratings are not recipe prices.
 - type: latheRecipe
   id: ArcaneFishingTackleReelRearSpin
   result: ArcaneFishingTackleReelRearSpin

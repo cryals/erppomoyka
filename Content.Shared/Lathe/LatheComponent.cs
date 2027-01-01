@@ -144,6 +144,18 @@ namespace Content.Shared.Lathe
         }
     }
 
+    // Arcane-Start
+    /// <summary>Server-only narrowing pass, after all ordinary recipe suppliers have provided their results.</summary>
+    public sealed class LatheFilterRecipesEvent(Entity<LatheComponent> lathe, bool getUnavailable) : EntityEventArgs
+    {
+        public readonly EntityUid Lathe = lathe.Owner;
+        public readonly bool GetUnavailable = getUnavailable;
+        private readonly HashSet<ProtoId<LatheRecipePrototype>> _denied = new();
+        public IReadOnlyCollection<ProtoId<LatheRecipePrototype>> Denied => _denied;
+        public void Deny(ProtoId<LatheRecipePrototype> recipe) => _denied.Add(recipe);
+    }
+    // Arcane-End
+
     [Serializable]
     public sealed partial class LatheRecipeBatch
     {

@@ -71,7 +71,19 @@ In the catalogue, Tab and Shift+Tab move focus, Enter activates the focused opti
 
 ## Advanced tackle and ratings
 
-Scan three separate fish at a research console and purchase advanced fishing equipment research for 5,000 general research points. A linked workbench or Service TechFab can fabricate the telescopic blank (100 Steel, 100 Glass, 100 Plastic), pencil float (100 Plastic), fine spinning reel (100 Steel, 100 Plastic), rear-drag spinning reel (100 Steel, 100 Plastic), and 0.18 mm monofilament line (100 Plastic). The pencil float is a compatible alternative to the pear float; its different shape does not itself mean a higher bite chance.
+### Shared Mudwater fishing research
+
+Complete paid Mudwater River expeditions for your station: catch five fish, deliver the completion cache to the marked delivery tile and return alive through the marked cabin exit to the original body. Non-fish catches and fish picked up from the ground do not advance this research. Only one eligible research expedition can run at a time for the station. Stop it normally and wait for the server to become ready. A run started less than two minutes after cooldown begins is not eligible, even if the server becomes ready sooner. An incomplete expedition, a generic avatar disconnect or a concurrent non-eligible expedition supplies no fragment.
+
+The Mudwater line in the recipe catalogue reports how many of the four designs are available at that bench, independently of materials and search. Examining the bench shows unclaimed fragments, surviving originals and any complete blueprint awaiting registration.
+
+At the powered fishing tackle bench, open its context menu and select [bold]Retrieve research fragment[/bold]. One earned fragment is dispensed at your feet per eligible completed expedition; the station's ledger is shared. Put ten original fragments loose on the floor beside the bench, within one and a half tiles of its centre, and keep them reachable. Choose [bold]Assemble Mudwater blueprint[/bold] from that same menu. Pick up the completed physical blueprint into your active hand and use it on the bench. The ten fragments are consumed at assembly, and the original blueprint is consumed when it registers the four designs. Lost or destroyed originals are not reissued; earn new fragments from new eligible expeditions.
+
+Once registered, anyone at a valid powered fishing tackle bench on this station can fabricate the telescopic blank (100 Steel, 100 Glass, 100 Plastic), pencil float (100 Plastic), rear-drag spinning reel (100 Steel, 100 Plastic), and 0.18 mm monofilament line (100 Plastic), including crewmembers joining late. Materials still cost their full amount. Other stations do not inherit this research. Ordinary R&amp;D, generic research disks and ordinary Service TechFabs cannot bypass this separate research family. The pencil float is a compatible alternative to the pear float; its different shape does not itself mean a higher bite chance.
+
+### Ordinary advanced equipment research
+
+Scan three separate fish at a research console and purchase advanced fishing equipment research for 5,000 general research points. This still unlocks the fine spinning reel (100 Steel, 100 Plastic) and the other ordinary advanced designs listed below; it does not unlock the four Mudwater designs.
 
 The fine spinning reel (Callisto XS 1000) is for compatible grade-2 or higher float and spinning blanks, with maximum drag 2.20 kgf, pickup 60 cm per handle revolution and 5.3:1 gear ratio. It holds 100 m of the starter 0.12 mm mono line. Replacing the starter reel does not raise the 0.90 kgf line limit.
 
@@ -93,5 +105,5 @@ For fishing, 1 tile is approximately 2 m. Line capacity and in-game casting dist
 
 The workbench's completed output is not public inventory in the rack. Only its authorised owner can collect it. If the original link is unavailable, interact with the original rack and use the Collect the assembled rod interaction. Do not start a second assembly instead. If the output is occupied and collection is unavailable, report the blockage.
 
-The rack is a station stock device, not a route to export virtual-domain equipment. In Lone Star, use its existing basic loaner or fitted domain float rig; in Mudwater, use its own basic loaner. Assembling a station rig does not enable personal equipment in either domain.
+The rack is a station stock device, not a route to export virtual-domain equipment. In Lone Star, use its existing basic loaner or fitted domain float rig; in Mudwater, use its own basic loaner. Assembling a station rig does not enable personal equipment in either domain. At Emerald Lake, take the rental rod and small minnow bait from its own cabin. Station assembly does not grant personal gear or bait admission there either.
 </Document>

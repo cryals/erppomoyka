@@ -44,7 +44,7 @@ internal readonly record struct FishingResearchWorkbenchSnapshot(EntityUid Bench
 
 /// <summary>
 /// Registers real ordinary stations and their physical bench sites independently of players and
-/// bench construction. The receipt-only history has no recipe provider, unlock or artifact mutation.
+/// bench construction. First-family research uses the same station and exact native receipt authority.
 /// </summary>
 public sealed partial class FishingResearchLifecycleSystem : EntitySystem
 {
@@ -53,13 +53,7 @@ public sealed partial class FishingResearchLifecycleSystem : EntitySystem
     internal const string FirstBlueprintId = "ArcaneFishingResearchBlueprintF1";
     private const string WorkbenchPrototypeId = "ArcaneFishingWorkbench";
 
-    internal static readonly IReadOnlyList<string> FirstFamilyRecipes = Array.AsReadOnly(new[]
-    {
-        "ArcaneFishingBodyFloatTele",
-        "ArcaneFishingTackleReelRearSpin",
-        "ArcaneFishingTackleLineMono018",
-        "ArcaneFishingTackleFloatPencil",
-    });
+    internal static readonly IReadOnlyList<string> FirstFamilyRecipes = FishingWorkbenchResearchCatalogue.MudwaterRecipes;
 
     [Dependency] private ServerGameTicker _ticker = default!;
     [Dependency] private StationSystem _stations = default!;
@@ -95,6 +89,8 @@ public sealed partial class FishingResearchLifecycleSystem : EntitySystem
         SubscribeLocalEvent<FishingWorkbenchComponent, AnchorStateChangedEvent>(OnWorkbenchAnchorChanged);
         SubscribeLocalEvent<FishingWorkbenchComponent, ComponentShutdown>(OnWorkbenchShutdown);
         InitializeRunReceipts();
+        InitializeFirstEligibility();
+        InitializeFirstFamily();
     }
 
     private bool Alive(EntityUid uid)
@@ -173,6 +169,7 @@ public sealed partial class FishingResearchLifecycleSystem : EntitySystem
         {
             _currentRound = 0;
             ClearPendingRunReceipts();
+            BlockPendingFirstEligibility();
             return;
         }
 
@@ -197,6 +194,7 @@ public sealed partial class FishingResearchLifecycleSystem : EntitySystem
     private void OnStationGridRemoved(StationGridRemovedEvent args)
     {
         InvalidateReceiptGrid(args.Station, args.GridId);
+        BlockStationFirstEligibility(args.Station, args.GridId);
         foreach (var (bench, site) in _benchSites.ToArray())
         {
             if (site.Grid == args.GridId && site.Ledger.Station == args.Station)
@@ -253,6 +251,7 @@ public sealed partial class FishingResearchLifecycleSystem : EntitySystem
 
         _stationLedgers.Remove(station.Owner);
         RemoveStationReceipts(station.Owner);
+        BlockStationFirstEligibility(station.Owner);
         foreach (var (bench, site) in _benchSites.ToArray())
         {
             if (ReferenceEquals(site.Ledger, current))
@@ -360,6 +359,8 @@ public sealed partial class FishingResearchLifecycleSystem : EntitySystem
         _benchSites.Clear();
         _nextSiteGeneration = 0;
         ClearRunReceiptHistory();
+        _firstEligibility.Clear();
+        _familyProgress.Clear();
         // The native round cleanup subsequently flushes all station/bench entities.
     }
 
@@ -393,14 +394,13 @@ public sealed partial class FishingResearchLifecycleSystem : EntitySystem
     }
 
     /// <summary>
-    /// Reads the future authored F1 schema if present and exactly valid. No F1 definition is
-    /// registered by this foundation; this method grants no recipe or station progress.
+    /// Reads the authored F1 schema only when exactly valid. Reading it grants no recipe or station progress.
     /// </summary>
     internal bool TryGetConfiguredFirstFamily(out FishingStationResearchFamilyPrototype definition)
     {
         definition = default!;
         if (!_prototypes.TryIndex<FishingStationResearchFamilyPrototype>(FirstFamilyId, out var family) ||
-            family.RequiredDistinctReceipts <= 0 ||
+            family.RequiredDistinctReceipts != FirstFamilyRequired ||
             !family.Recipes.Select(x => x.Id).SequenceEqual(FirstFamilyRecipes) ||
             family.Domain.Id != MudwaterLoanerRuntimeComponent.Domain ||
             family.Fragment.Id != FirstFragmentId || family.Blueprint.Id != FirstBlueprintId ||

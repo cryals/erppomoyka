@@ -150,7 +150,7 @@ public sealed partial class LatheMenu
         // the compact layout is presentation only, never a second production path.
         var moving = new Control[]
         {
-            _fishingAssemblyButton!, SearchBar, FilterOption, AmountLineEdit, RecipeCount, RecipeList, ServerListButton,
+            _fishingAssemblyButton!, _fishingMudwaterCatalogue!, SearchBar, FilterOption, AmountLineEdit, RecipeCount, RecipeList, ServerListButton,
             ResetQueueList, FabricatingContainer, QueueList, MaterialsList, MiningPointsContainer,
             FabricatingDisplayContainer, DeleteFabricating,
         };
@@ -191,6 +191,7 @@ public sealed partial class LatheMenu
         root.AddChild(tabs);
 
         var recipePage = FishingStack(5);
+        recipePage.AddChild(_fishingMudwaterCatalogue!);
         var search = new BoxContainer { SeparationOverride = 5, Orientation = BoxContainer.LayoutOrientation.Horizontal };
         search.AddChild(SearchBar);
         search.AddChild(FilterOption);

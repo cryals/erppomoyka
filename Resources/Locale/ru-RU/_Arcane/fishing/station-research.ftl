@@ -1,0 +1,14 @@
+ent-ArcaneFishingResearchFragmentF1 = фрагмент рыболовного чертежа
+    .desc = Часть чертежа снастей Маддуотера.
+ent-ArcaneFishingResearchBlueprintF1 = чертёж снастей Маддуотера
+    .desc = Полный чертёж первой серии улучшенных поплавочных снастей.
+fishing-research-claim-verb = Получить фрагмент чертежа
+fishing-research-assemble-verb = Собрать чертёж Маддуотера
+fishing-research-fragment-issued = Фрагмент чертежа выдан к вашим ногам.
+fishing-research-blueprint-issued = Полный чертёж Маддуотера собран у ваших ног.
+fishing-research-unlocked = Чертежи снастей Маддуотера внесены в реестр исследований станции.
+fishing-research-refused = Этот чертёж здесь не зарегистрировать.
+fishing-research-status-unlocked = Исследование снастей Маддуотера: завершено.
+fishing-research-status-locked = Исследование снастей Маддуотера: к выдаче — { $available }; сохранилось оригиналов — { $originals } (нужно { $required }).
+fishing-research-status-blueprint-ready = Собранный оригинал чертежа ожидает регистрации.
+fishing-research-catalogue = Маддуотер: доступно { $available }/{ $total } рецептов

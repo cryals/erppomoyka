@@ -168,6 +168,11 @@ namespace Content.Server.Lathe
             var ev = new LatheGetRecipesEvent((uid, component), getUnavailable);
             AddRecipesFromPacks(ev.Recipes, component.StaticPacks);
             RaiseLocalEvent(uid, ev);
+            // Arcane-Start: Final deny-only authority pass after all recipe suppliers.
+            var filter = new LatheFilterRecipesEvent((uid, component), getUnavailable);
+            RaiseLocalEvent(uid, filter);
+            ev.Recipes.ExceptWith(filter.Denied);
+            // Arcane-End
             return ev.Recipes.ToList();
         }
 

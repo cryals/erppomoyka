@@ -271,11 +271,7 @@
   requiredExperiments:
   - ScanningFish
   recipeUnlocks:
-  - ArcaneFishingBodyFloatTele
-  - ArcaneFishingTackleFloatPencil
   - ArcaneFishingTackleReelFineSpin
-  - ArcaneFishingTackleReelRearSpin
-  - ArcaneFishingTackleLineMono018
   - ArcaneFishingTackleLineBraid
   - ArcaneFishingBodyFeeder
   - ArcaneFishingBodyUltralight

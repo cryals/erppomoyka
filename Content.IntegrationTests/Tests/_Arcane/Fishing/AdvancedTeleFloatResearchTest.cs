@@ -1,6 +1,7 @@
 using System.Linq;
 using Content.Arcane.Server.Fishing;
 using Content.Arcane.Server.Fishing.Logistics;
+using Content.Arcane.Server.Fishing.Workbench;
 using Content.Arcane.Shared.Fishing;
 using Content.Arcane.Shared.Fishing.Logistics;
 using Content.Client.Lathe.UI;
@@ -45,6 +46,14 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
     private const string CastingSpoon = "ArcaneFishingTackleCastingSpoonSilver7g";
     private const string Tech = "FishingEquipAdv";
     private const string Experiment = "ScanningFish";
+    private const string Ash = "ArcaneFishingBodyWood";
+    private const string Pear = "ArcaneFishingTackleFloatPear";
+    private static readonly string[] Managed = [Recipe, RearSpin, Mono018, Pencil];
+    private static readonly string[] OrdinaryAdvanced =
+    [
+        FineSpin, Braid, Feeder, Ultralight, CastingSpoon, "ArcaneFishingBodyReinforced",
+        "ArcaneFishingTackleReelLowCast", "ArcaneFishingTackleLineFluorocarbon",
+    ];
     protected override string PlayerPrototype => "MobHuman";
 
     // One empty, test-only fishing surface. The actual preceding Float cast is
@@ -66,7 +75,7 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
 """;
 
     [Test]
-    public async Task ResearchByScanningUnlocksPaidTeleFloatAndPencilAndCollectsSameRod()
+    public async Task ResearchByScanningUnlocksOrdinaryGearButNotStationFamilyAndCollectsSameRod()
     {
         EntityUid service = default, bench = default, rack = default, server = default, console = default;
         FishingWorkbenchBoardPrintProbeComponent benchOutput = null!;
@@ -119,26 +128,39 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
             Assert.That(db.ActiveExperiments, Does.Contain(Experiment));
             Assert.That(IsAvailable(), Is.False);
             var lathe = Server.System<LatheSystem>();
+            var family = Server.System<FishingResearchLifecycleSystem>();
+            Assert.That(family.TryGetConfiguredFirstFamily(out var configured), Is.True);
+            Assert.That(configured.RequiredDistinctReceipts, Is.EqualTo(10));
+            Assert.That(configured.Recipes.Select(x => x.Id), Is.EquivalentTo(Managed));
+            var possible = lathe.GetAllPossibleRecipes(SComp<LatheComponent>(bench)).Select(x => x.Id).ToArray();
+            Assert.That(possible, Has.Length.EqualTo(18));
+            Assert.That(Managed.All(possible.Contains), Is.True);
+            Assert.That(OrdinaryAdvanced.All(possible.Contains), Is.True);
+            Assert.That(lathe.GetAvailableRecipes(bench, SComp<LatheComponent>(bench), getUnavailable: true), Has.Count.EqualTo(14));
             foreach (var machine in new[] { service, bench })
-                Assert.That(lathe.GetAvailableRecipes(machine, SComp<LatheComponent>(machine), getUnavailable: true)
-                    .Select(x => x.Id), Does.Contain(Pencil).And.Contain(FineSpin).And.Contain(RearSpin).And.Contain(Mono018));
-            Assert.That(lathe.GetAvailableRecipes(service, SComp<LatheComponent>(service), getUnavailable: true)
-                .Select(x => x.Id), Does.Not.Contain(Braid).And.Not.Contain(Feeder).And.Not.Contain(Ultralight).And.Not.Contain(CastingSpoon),
-                "Braid, feeder and the two physical Spin designs are dedicated-workbench recipes.");
-            Assert.That(lathe.GetAvailableRecipes(bench, SComp<LatheComponent>(bench), getUnavailable: true)
-                .Select(x => x.Id), Does.Contain(Braid).And.Contain(Feeder).And.Contain(Ultralight).And.Contain(CastingSpoon));
-            foreach (var dedicated in new[] { "ArcaneFishingBodyReinforced", "ArcaneFishingTackleReelLowCast", "ArcaneFishingTackleLineFluorocarbon" })
             {
-                Assert.That(lathe.GetAvailableRecipes(service, SComp<LatheComponent>(service), getUnavailable: true)
-                    .Select(x => x.Id), Does.Not.Contain(dedicated));
-                Assert.That(lathe.GetAvailableRecipes(bench, SComp<LatheComponent>(bench), getUnavailable: true)
-                    .Select(x => x.Id), Does.Contain(dedicated));
+                var visible = lathe.GetAvailableRecipes(machine, SComp<LatheComponent>(machine), getUnavailable: true).Select(x => x.Id).ToArray();
+                Assert.That(visible, Does.Contain(FineSpin));
+                foreach (var id in Managed)
+                {
+                    Assert.That(visible, Does.Not.Contain(id));
+                    Assert.That(family.FirstFamilyAllowsRecipe(machine, Server.ProtoMan.Index<LatheRecipePrototype>(id)), Is.False);
+                }
+            }
+            Assert.That(Managed.Any(id => lathe.GetAllPossibleRecipes(SComp<LatheComponent>(service)).Any(x => x.Id == id)), Is.False);
+            foreach (var dedicated in OrdinaryAdvanced.Except(new[] { FineSpin }))
+            {
+                Assert.That(lathe.GetAvailableRecipes(service, SComp<LatheComponent>(service), getUnavailable: true).Select(x => x.Id), Does.Not.Contain(dedicated));
+                Assert.That(lathe.GetAvailableRecipes(bench, SComp<LatheComponent>(bench), getUnavailable: true).Select(x => x.Id), Does.Contain(dedicated));
             }
             var storage = Server.System<SharedMaterialStorageSystem>();
             foreach (var sheet in new[] { "SheetSteel1", "SheetGlass1", "SheetPlastic1" })
             {
-                var material = SSpawnAtPosition(sheet, MapData.GridCoords);
-                Assert.That(storage.TryInsertMaterialEntity(SPlayer, material, service), Is.True, sheet);
+                foreach (var machine in new[] { service, bench })
+                {
+                    var material = SSpawnAtPosition(sheet, MapData.GridCoords);
+                    Assert.That(storage.TryInsertMaterialEntity(SPlayer, material, machine), Is.True, sheet);
+                }
             }
             var pencilCosts = Server.ProtoMan.Index<LatheRecipePrototype>(Pencil);
             Assert.That(pencilCosts.Result?.Id, Is.EqualTo(Pencil));
@@ -155,6 +177,20 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
                 Assert.That(costs.Materials[mat], Is.EqualTo(100));
                 Assert.That(storage.GetMaterialAmount(service, mat), Is.EqualTo(100));
             }
+
+            var rearCosts = Server.ProtoMan.Index<LatheRecipePrototype>(RearSpin);
+            var lineCosts = Server.ProtoMan.Index<LatheRecipePrototype>(Mono018);
+            Assert.That(rearCosts.Result?.Id, Is.EqualTo(RearSpin));
+            Assert.That(rearCosts.CompleteTime.TotalSeconds, Is.EqualTo(4));
+            Assert.That(rearCosts.ApplyMaterialDiscount, Is.False);
+            Assert.That(rearCosts.Materials.Count, Is.EqualTo(2));
+            Assert.That(rearCosts.Materials["Steel"], Is.EqualTo(100));
+            Assert.That(rearCosts.Materials["Plastic"], Is.EqualTo(100));
+            Assert.That(lineCosts.Result?.Id, Is.EqualTo(Mono018));
+            Assert.That(lineCosts.CompleteTime.TotalSeconds, Is.EqualTo(2));
+            Assert.That(lineCosts.ApplyMaterialDiscount, Is.False);
+            Assert.That(lineCosts.Materials.Count, Is.EqualTo(1));
+            Assert.That(lineCosts.Materials["Plastic"], Is.EqualTo(100));
 
             // Disable only passive generation in this fixture so the actual research purchase has
             // an exact auditable debit. Keep every machine powered and all research gates intact.
@@ -199,38 +235,92 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
         });
         await CloseBui(ResearchConsoleUiKey.Key, consoleNet);
 
+        // A real ordinary paid R&D unlock must not open the four station-family recipes.
+        // Both actual powered machines are fully funded for each exact original recipe.
+        // Send the same native BUI used by regular players, and additionally verify the
+        // final server guard: no queue, no output, no material or research-point debit.
+        foreach (var machine in new[] { service, bench })
+        {
+            Target = SEntMan.GetNetEntity(machine);
+            await Activate(Target);
+            Assert.That(IsUiOpen(LatheUiKey.Key));
+            foreach (var id in Managed)
+            {
+                await Server.WaitAssertion(() =>
+                {
+                    var recipe = Server.ProtoMan.Index<LatheRecipePrototype>(id);
+                    var storage = Server.System<SharedMaterialStorageSystem>();
+                    foreach (var (material, cost) in recipe.Materials)
+                        Assert.That(storage.GetMaterialAmount(machine, material), Is.GreaterThanOrEqualTo(cost), id);
+                    Assert.That(Server.System<PowerReceiverSystem>().IsPowered(machine), Is.True);
+                });
+                await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(id, 1), Target);
+                await RunTicks(32);
+                await Server.WaitAssertion(() =>
+                {
+                    var component = SComp<LatheComponent>(machine);
+                    var lathe = Server.System<LatheSystem>();
+                    var recipe = Server.ProtoMan.Index<LatheRecipePrototype>(id);
+                    Assert.That(Server.System<FishingResearchLifecycleSystem>().FirstFamilyAllowsRecipe(machine, recipe), Is.False);
+                    Assert.That(lathe.TryAddToQueue(machine, recipe, 1, queuedBy: SPlayer), Is.False);
+                    Assert.That(component.Queue, Is.Empty);
+                    Assert.That(component.CurrentRecipe, Is.Null);
+                    Assert.That(output.Count, Is.Zero);
+                    Assert.That(benchOutput.Count, Is.Zero);
+                    var storage = Server.System<SharedMaterialStorageSystem>();
+                    foreach (var material in new[] { "Steel", "Glass", "Plastic" })
+                        Assert.That(storage.GetMaterialAmount(machine, material), Is.EqualTo(100), id);
+                    Assert.That(SComp<ResearchServerComponent>(server).Points, Is.EqualTo(before - 5000));
+                    Assert.That(IsAvailable(), Is.True);
+                });
+            }
+            await CloseBui(LatheUiKey.Key, Target);
+        }
+
+        // Real ordinary FineSpin remains printable through the actual ServiceTechFab.
+        // Its cost is Steel+Plastic, preserving the denied family's unused Glass.
         Target = SEntMan.GetNetEntity(service);
         await Activate(Target);
         Assert.That(IsUiOpen(LatheUiKey.Key));
-        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(Recipe, 1), Target);
-        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(Recipe, 1), Target);
+        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(FineSpin, 1), Target);
+        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(FineSpin, 1), Target);
         await RunTicks(360);
+        EntityUid serviceFine = default;
         await Server.WaitAssertion(() =>
         {
             Assert.That(output.Count, Is.EqualTo(1));
-            Assert.That(SComp<MetaDataComponent>(output.Output).EntityPrototype?.ID, Is.EqualTo(Recipe));
-            foreach (var mat in new[] { "Steel", "Glass", "Plastic" })
-                Assert.That(Server.System<SharedMaterialStorageSystem>().GetMaterialAmount(service, mat), Is.Zero, mat);
+            serviceFine = output.Output;
+            Assert.That(SComp<MetaDataComponent>(serviceFine).EntityPrototype?.ID, Is.EqualTo(FineSpin));
+            var storage = Server.System<SharedMaterialStorageSystem>();
+            Assert.That(storage.GetMaterialAmount(service, "Steel"), Is.Zero);
+            Assert.That(storage.GetMaterialAmount(service, "Plastic"), Is.Zero);
+            Assert.That(storage.GetMaterialAmount(service, "Glass"), Is.EqualTo(100));
         });
-
         await CloseBui(LatheUiKey.Key, Target);
-        // Fabricate the whole usable layout, not just a body entity. No finished gear is spawned by the fixture.
+
+        // A complete real starter Float rig uses only paid ordinary parts. A
+        // Tele blank cannot be substituted here: the actual ten-receipt family
+        // native acceptance must own its paid physical positive route.
         var build = new (FishingRigSlot? Slot, string Id)[]
         {
-            (null, "ArcaneFishingRig"), (FishingRigSlot.Body, Recipe),
+            (null, "ArcaneFishingRig"), (FishingRigSlot.Body, Ash),
             (FishingRigSlot.Reel, "ArcaneFishingTackleReelOpenSpin"), (FishingRigSlot.Line, "ArcaneFishingTackleLineMono"),
-            (FishingRigSlot.Terminal, "ArcaneFishingTackleHookBarbed"), (FishingRigSlot.Float, "ArcaneFishingTackleFloatPear"),
+            (FishingRigSlot.Terminal, "ArcaneFishingTackleHookBarbed"), (FishingRigSlot.Float, Pear),
         };
         var parts = new Dictionary<FishingRigSlot, EntityUid>();
-        var produced = new HashSet<EntityUid>();
+        var produced = new HashSet<EntityUid> { serviceFine };
         EntityUid rig = default;
         await Server.WaitAssertion(() =>
         {
-            HandSys.DropAll(SPlayer); // Last scanned fish is not part of this outfit.
+            HandSys.DropAll(SPlayer);
             var storage = Server.System<SharedMaterialStorageSystem>();
-            foreach (var (item, count) in new[] { ("SheetSteel1", 4), ("SheetGlass1", 1), ("SheetPlastic1", 5) })
+            foreach (var (item, count) in new[] { ("SheetSteel1", 3), ("SheetPlastic1", 3), ("MaterialWoodPlank1", 2) })
                 for (var i = 0; i < count; i++)
                     Assert.That(storage.TryInsertMaterialEntity(SPlayer, SSpawnAtPosition(item, MapData.GridCoords), bench), Is.True);
+            Assert.That(storage.GetMaterialAmount(bench, "Steel"), Is.EqualTo(400));
+            Assert.That(storage.GetMaterialAmount(bench, "Plastic"), Is.EqualTo(400));
+            Assert.That(storage.GetMaterialAmount(bench, "Wood"), Is.EqualTo(200));
+            Assert.That(storage.GetMaterialAmount(bench, "Glass"), Is.EqualTo(100));
         });
         Target = SEntMan.GetNetEntity(bench);
         await Activate(Target);
@@ -260,14 +350,15 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
                     rig = part;
             });
         }
-        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(Recipe, 1), Target);
+        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(Ash, 1), Target);
         await RunTicks(360);
         await CloseBui(LatheUiKey.Key, Target);
         await Server.WaitAssertion(() =>
         {
             Assert.That(benchOutput.Count, Is.EqualTo(6), "Unfunded second blank must not print.");
-            foreach (var mat in new[] { "Steel", "Glass", "Plastic" })
+            foreach (var mat in new[] { "Steel", "Wood", "Plastic" })
                 Assert.That(Server.System<SharedMaterialStorageSystem>().GetMaterialAmount(bench, mat), Is.Zero, mat);
+            Assert.That(Server.System<SharedMaterialStorageSystem>().GetMaterialAmount(bench, "Glass"), Is.EqualTo(100));
 
             var depot = Server.System<FishingDepotSystem>();
             var view = depot.GetSnapshot(SPlayer, bench);
@@ -287,59 +378,54 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
             Assert.That(HandSys.TryGetActiveItem(SPlayer, out var held) && held == rig, Is.True);
             foreach (var (slot, part) in parts)
                 Assert.That(Server.System<FishingRigSystem>().GetInstalledPart(rig, slot), Is.EqualTo(part));
-
-            // Keep the paid original rig and every installed part; only the float will change.
             Assert.That(depot.TryDeposit(SPlayer, rack, rig), Is.EqualTo(FishingDepotResult.Success));
             var storage = Server.System<SharedMaterialStorageSystem>();
             Assert.That(storage.TryInsertMaterialEntity(SPlayer, SSpawnAtPosition("SheetPlastic1", MapData.GridCoords), bench), Is.True);
             Assert.That(storage.GetMaterialAmount(bench, "Plastic"), Is.EqualTo(100));
         });
 
+        // A second physically paid Pear, rather than a locked Pencil, proves a
+        // genuine same-prototype replacement and original displaced UID custody.
         await Activate(Target);
         Assert.That(IsUiOpen(LatheUiKey.Key));
-        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(Pencil, 1), Target);
-        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(Pencil, 1), Target);
+        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(Pear, 1), Target);
+        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(Pear, 1), Target);
         await RunTicks(360);
         await CloseBui(LatheUiKey.Key, Target);
+        EntityUid priorFloat = default;
         await Server.WaitAssertion(() =>
         {
-            // One paid print, no second output from the same sheet.
             Assert.That(benchOutput.Count, Is.EqualTo(7));
-            var pencil = benchOutput.Output;
-            Assert.That(SComp<MetaDataComponent>(pencil).EntityPrototype?.ID, Is.EqualTo(Pencil));
-            Assert.That(produced.Add(pencil), Is.True);
+            priorFloat = benchOutput.Output;
+            Assert.That(SComp<MetaDataComponent>(priorFloat).EntityPrototype?.ID, Is.EqualTo(Pear));
+            Assert.That(produced.Add(priorFloat), Is.True);
             Assert.That(Server.System<SharedMaterialStorageSystem>().GetMaterialAmount(bench, "Plastic"), Is.Zero);
-            Assert.That(HandSys.TryPickupAnyHand(SPlayer, pencil, animate: false), Is.True);
+            Assert.That(HandSys.TryPickupAnyHand(SPlayer, priorFloat, animate: false), Is.True);
             var depot = Server.System<FishingDepotSystem>();
-            Assert.That(depot.TryDeposit(SPlayer, rack, pencil), Is.EqualTo(FishingDepotResult.Success));
-            var view = depot.GetSnapshot(SPlayer, bench);
-            Assert.That(depot.Begin(SPlayer, bench, rig, view.InventoryGeneration), Is.EqualTo(FishingDepotResult.Success));
-            view = depot.GetSnapshot(SPlayer, bench);
-            Assert.That(depot.Stage(SPlayer, bench, view.DraftId, view.Revision,
-                FishingRigSlot.Float, pencil), Is.EqualTo(FishingDepotResult.Success));
-            view = depot.GetSnapshot(SPlayer, bench);
-            Assert.That(depot.Commit(SPlayer, bench, view.DraftId, view.Revision, requireOwnerReady: true), Is.EqualTo(FishingDepotResult.Success));
-            var ticket = depot.GetSnapshot(SPlayer, bench).ReadyTicket;
-            Assert.That(ticket, Is.Not.Zero);
-            Assert.That(depot.CollectReady(SPlayer, bench, rig, ticket), Is.EqualTo(FishingDepotResult.Success));
-            Assert.That(HandSys.IsHolding(SPlayer, rig, out _), Is.True);
+            Assert.That(depot.TryDeposit(SPlayer, rack, priorFloat), Is.EqualTo(FishingDepotResult.Success));
+            StageCollect(depot, FishingRigSlot.Float, priorFloat);
             foreach (var (slot, part) in parts)
                 Assert.That(Server.System<FishingRigSystem>().GetInstalledPart(rig, slot),
-                    Is.EqualTo(slot == FishingRigSlot.Float ? pencil : part));
-
-            // The real displaced Pear returns to the rack rather than duplicating or disappearing.
-            view = depot.GetSnapshot(SPlayer, bench);
-            var pearNet = SEntMan.GetNetEntity(parts[FishingRigSlot.Float]);
-            Assert.That(view.Inventory.Count(row => row.Item == pearNet), Is.EqualTo(1));
-            Assert.That(view.Inventory.Select(row => row.Item), Does.Not.Contain(SEntMan.GetNetEntity(pencil)));
+                    Is.EqualTo(slot == FishingRigSlot.Float ? priorFloat : part));
+            var view = depot.GetSnapshot(SPlayer, bench);
+            Assert.That(view.Inventory.Count(row => row.Item == SEntMan.GetNetEntity(parts[FishingRigSlot.Float])), Is.EqualTo(1));
+            Assert.That(view.Inventory.Select(row => row.Item), Does.Not.Contain(SEntMan.GetNetEntity(priorFloat)));
             Assert.That(view.ReadyTicket, Is.Zero);
         });
 
-        // The advanced reel is a physical replacement, not a reskin or a new research payment.
+        // The same actually researched FineSpin is printed at the dedicated bench.
+        // It must not bypass grade 1 ash compatibility; later it is mounted on the
+        // actually paid grade 2 Spin body in the same original rig.
+        EntityUid replacement = default;
+        FishingFloatRigSnapshot starterFloat = default;
         await Server.WaitAssertion(() =>
         {
             var storage = Server.System<SharedMaterialStorageSystem>();
             var depot = Server.System<FishingDepotSystem>();
+            Assert.That(Server.System<FishingRigSystem>().TryCaptureFloatRig(rig, out starterFloat), Is.True);
+            Assert.That(starterFloat.Balance, Is.EqualTo(FishingGearWikiRatings.Resolve(Ash, "ArcaneFishingTackleReelOpenSpin", "ArcaneFishingTackleLineMono")));
+            Assert.That(starterFloat.Balance.LoadedLineM, Is.EqualTo(65));
+            Assert.That(starterFloat.Balance.FailureLimitKgf, Is.EqualTo(0.90));
             Assert.That(depot.TryDeposit(SPlayer, rack, rig), Is.EqualTo(FishingDepotResult.Success));
             var costs = Server.ProtoMan.Index<LatheRecipePrototype>(FineSpin);
             Assert.That(costs.Result?.Id, Is.EqualTo(FineSpin));
@@ -349,12 +435,9 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
             foreach (var (material, sheet) in new[] { ("Steel", "SheetSteel1"), ("Plastic", "SheetPlastic1") })
             {
                 Assert.That(costs.Materials[material], Is.EqualTo(100));
-                foreach (var machine in new[] { bench, service })
-                {
-                    Assert.That(storage.GetMaterialAmount(machine, material), Is.Zero);
-                    Assert.That(storage.TryInsertMaterialEntity(SPlayer, SSpawnAtPosition(sheet, MapData.GridCoords), machine), Is.True);
-                    Assert.That(storage.GetMaterialAmount(machine, material), Is.EqualTo(100));
-                }
+                Assert.That(storage.GetMaterialAmount(bench, material), Is.Zero);
+                Assert.That(storage.TryInsertMaterialEntity(SPlayer, SSpawnAtPosition(sheet, MapData.GridCoords), bench), Is.True);
+                Assert.That(storage.GetMaterialAmount(bench, material), Is.EqualTo(100));
             }
         });
         await Activate(Target);
@@ -363,11 +446,11 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
         await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(FineSpin, 1), Target);
         await RunTicks(360);
         await CloseBui(LatheUiKey.Key, Target);
-        EntityUid replacement = default, priorFloat = default;
         await Server.WaitAssertion(() =>
         {
             Assert.That(benchOutput.Count, Is.EqualTo(8));
             replacement = benchOutput.Output;
+            Assert.That(replacement, Is.Not.EqualTo(serviceFine));
             Assert.That(SComp<MetaDataComponent>(replacement).EntityPrototype?.ID, Is.EqualTo(FineSpin));
             Assert.That(produced.Add(replacement), Is.True);
             var tackle = SComp<FishingTackleComponent>(replacement);
@@ -383,160 +466,12 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
             Assert.That(HandSys.TryPickupAnyHand(SPlayer, replacement, animate: false), Is.True);
             var depot = Server.System<FishingDepotSystem>();
             Assert.That(depot.TryDeposit(SPlayer, rack, replacement), Is.EqualTo(FishingDepotResult.Success));
-            var view = depot.GetSnapshot(SPlayer, bench);
-            Assert.That(depot.Begin(SPlayer, bench, rig, view.InventoryGeneration), Is.EqualTo(FishingDepotResult.Success));
-            view = depot.GetSnapshot(SPlayer, bench);
-            Assert.That(depot.Stage(SPlayer, bench, view.DraftId, view.Revision,
-                FishingRigSlot.Reel, replacement), Is.EqualTo(FishingDepotResult.Success));
-            view = depot.GetSnapshot(SPlayer, bench);
-            Assert.That(depot.Commit(SPlayer, bench, view.DraftId, view.Revision, requireOwnerReady: true), Is.EqualTo(FishingDepotResult.Success));
-            var ticket = depot.GetSnapshot(SPlayer, bench).ReadyTicket;
-            Assert.That(ticket, Is.Not.Zero);
-            Assert.That(depot.CollectReady(SPlayer, bench, rig, ticket), Is.EqualTo(FishingDepotResult.Success));
-            Assert.That(HandSys.IsHolding(SPlayer, rig, out _), Is.True);
-            var rigs = Server.System<FishingRigSystem>();
-            Assert.That(rigs.GetInstalledPart(rig, FishingRigSlot.Reel), Is.EqualTo(replacement));
-            Assert.That(rigs.TryCaptureFloatRig(rig, out var measured), Is.True);
-            Assert.That(measured.Reel, Is.EqualTo(replacement));
-            priorFloat = measured.Float;
-            Assert.That(SComp<MetaDataComponent>(priorFloat).EntityPrototype?.ID, Is.EqualTo(Pencil));
-            Assert.That(measured.Balance.Reel.MaxDragKgf, Is.EqualTo(2.20));
-            Assert.That(measured.Balance.Reel.PickupCm, Is.EqualTo(60));
-            Assert.That(measured.Balance.Reel.GearRatio, Is.EqualTo(5.3));
-            Assert.That(measured.Balance.LoadedLineM, Is.EqualTo(100));
-            Assert.That(measured.Balance.FailureLimitKgf, Is.EqualTo(0.90));
-            Assert.That(measured.Balance.LineOutsideRecommendation, Is.True);
-            Assert.That(FishingGearWikiRatings.Resolve(Recipe, FineSpin, "ArcaneFishingTackleLineMono"),
-                Is.EqualTo(measured.Balance), "Shared inspector must match the authoritative actual mounted reel.");
-            view = depot.GetSnapshot(SPlayer, bench);
-            Assert.That(view.Inventory.Count(row => row.Item == SEntMan.GetNetEntity(parts[FishingRigSlot.Reel])), Is.EqualTo(1));
-            Assert.That(view.Inventory.Select(row => row.Item), Does.Not.Contain(SEntMan.GetNetEntity(replacement)));
-            Assert.That(view.ReadyTicket, Is.Zero);
-        });
-        Target = SEntMan.GetNetEntity(service);
-        await Activate(Target);
-        Assert.That(IsUiOpen(LatheUiKey.Key));
-        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(FineSpin, 1), Target);
-        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(FineSpin, 1), Target);
-        await RunTicks(360);
-        await CloseBui(LatheUiKey.Key, Target);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(output.Count, Is.EqualTo(2));
-            Assert.That(output.Output, Is.Not.EqualTo(replacement));
-            Assert.That(SComp<MetaDataComponent>(output.Output).EntityPrototype?.ID, Is.EqualTo(FineSpin));
-            var storage = Server.System<SharedMaterialStorageSystem>();
-            Assert.That(storage.GetMaterialAmount(service, "Steel"), Is.Zero);
-            Assert.That(storage.GetMaterialAmount(service, "Plastic"), Is.Zero);
+            RejectAndCollect(depot, FishingRigSlot.Reel, replacement, starterFloat);
         });
 
-        // The paired advance is still the same paid research, not a second technology.
-        // Each physical result comes from a distinct powered machine; second queue without stock is denied.
-        EntityUid rear = default, strongerLine = default;
-        await Server.WaitAssertion(() =>
-        {
-            var storage = Server.System<SharedMaterialStorageSystem>();
-            var depot = Server.System<FishingDepotSystem>();
-            Assert.That(depot.TryDeposit(SPlayer, rack, rig), Is.EqualTo(FishingDepotResult.Success));
-            var rearCosts = Server.ProtoMan.Index<LatheRecipePrototype>(RearSpin);
-            var lineCosts = Server.ProtoMan.Index<LatheRecipePrototype>(Mono018);
-            Assert.That(rearCosts.Result?.Id, Is.EqualTo(RearSpin));
-            Assert.That(rearCosts.CompleteTime.TotalSeconds, Is.EqualTo(4));
-            Assert.That(rearCosts.ApplyMaterialDiscount, Is.False);
-            Assert.That(rearCosts.Materials.Count, Is.EqualTo(2));
-            Assert.That(rearCosts.Materials["Steel"], Is.EqualTo(100));
-            Assert.That(rearCosts.Materials["Plastic"], Is.EqualTo(100));
-            Assert.That(lineCosts.Result?.Id, Is.EqualTo(Mono018));
-            Assert.That(lineCosts.CompleteTime.TotalSeconds, Is.EqualTo(2));
-            Assert.That(lineCosts.ApplyMaterialDiscount, Is.False);
-            Assert.That(lineCosts.Materials.Count, Is.EqualTo(1));
-            Assert.That(lineCosts.Materials["Plastic"], Is.EqualTo(100));
-            Assert.That(storage.TryInsertMaterialEntity(SPlayer, SSpawnAtPosition("SheetSteel1", MapData.GridCoords), bench), Is.True);
-            Assert.That(storage.TryInsertMaterialEntity(SPlayer, SSpawnAtPosition("SheetPlastic1", MapData.GridCoords), bench), Is.True);
-            Assert.That(storage.TryInsertMaterialEntity(SPlayer, SSpawnAtPosition("SheetPlastic1", MapData.GridCoords), service), Is.True);
-            Assert.That(storage.GetMaterialAmount(bench, "Steel"), Is.EqualTo(100));
-            Assert.That(storage.GetMaterialAmount(bench, "Plastic"), Is.EqualTo(100));
-            Assert.That(storage.GetMaterialAmount(service, "Plastic"), Is.EqualTo(100));
-        });
-        Target = SEntMan.GetNetEntity(bench);
-        await Activate(Target);
-        Assert.That(IsUiOpen(LatheUiKey.Key));
-        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(RearSpin, 1), Target);
-        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(RearSpin, 1), Target);
-        await RunTicks(360);
-        await CloseBui(LatheUiKey.Key, Target);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(benchOutput.Count, Is.EqualTo(9));
-            rear = benchOutput.Output;
-            Assert.That(SComp<MetaDataComponent>(rear).EntityPrototype?.ID, Is.EqualTo(RearSpin));
-            Assert.That(produced.Add(rear), Is.True);
-            Assert.That(Server.System<SharedMaterialStorageSystem>().GetMaterialAmount(bench, "Steel"), Is.Zero);
-            Assert.That(Server.System<SharedMaterialStorageSystem>().GetMaterialAmount(bench, "Plastic"), Is.Zero);
-            var tackle = SComp<FishingTackleComponent>(rear);
-            Assert.That(tackle.WikiReelModel, Is.EqualTo(FishingWikiReelModel.CallistoXsr1400));
-            Assert.That(tackle.Slot, Is.EqualTo(FishingRigSlot.Reel));
-            Assert.That(tackle.MinimumBodyGrade, Is.EqualTo(2));
-            Assert.That(tackle.Techniques, Is.EquivalentTo(new[] { FishingTechnique.Float }));
-            Assert.That(tackle.MountedSprite, Is.EqualTo("_Arcane/Objects/Specific/Fishing/rearspin.rsi"));
-            Assert.That(tackle.MountedState, Is.EqualTo("attach_reel_rear_spin"));
-            Assert.That(HandSys.TryPickupAnyHand(SPlayer, rear, animate: false), Is.True);
-            var depot = Server.System<FishingDepotSystem>();
-            Assert.That(depot.TryDeposit(SPlayer, rack, rear), Is.EqualTo(FishingDepotResult.Success));
-            StageCollect(depot, FishingRigSlot.Reel, rear);
-            var rigs = Server.System<FishingRigSystem>();
-            Assert.That(rigs.GetInstalledPart(rig, FishingRigSlot.Reel), Is.EqualTo(rear));
-            Assert.That(rigs.GetInstalledPart(rig, FishingRigSlot.Line), Is.EqualTo(parts[FishingRigSlot.Line]));
-            Assert.That(rigs.TryCaptureFloatRig(rig, out _), Is.False,
-                "A physically fitting 0.12 mm line cannot inherit the new reel's unverified capacity.");
-            Assert.That(depot.TryDeposit(SPlayer, rack, rig), Is.EqualTo(FishingDepotResult.Success));
-        });
-        Target = SEntMan.GetNetEntity(service);
-        await Activate(Target);
-        Assert.That(IsUiOpen(LatheUiKey.Key));
-        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(Mono018, 1), Target);
-        await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(Mono018, 1), Target);
-        await RunTicks(360);
-        await CloseBui(LatheUiKey.Key, Target);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(output.Count, Is.EqualTo(3));
-            strongerLine = output.Output;
-            Assert.That(SComp<MetaDataComponent>(strongerLine).EntityPrototype?.ID, Is.EqualTo(Mono018));
-            Assert.That(produced.Add(strongerLine), Is.True);
-            Assert.That(Server.System<SharedMaterialStorageSystem>().GetMaterialAmount(service, "Plastic"), Is.Zero);
-            var tackle = SComp<FishingTackleComponent>(strongerLine);
-            Assert.That(tackle.Slot, Is.EqualTo(FishingRigSlot.Line));
-            Assert.That(tackle.MinimumBodyGrade, Is.EqualTo(2));
-            Assert.That(tackle.Techniques, Is.EquivalentTo(new[] { FishingTechnique.Float }));
-            Assert.That(tackle.MountedSprite, Is.EqualTo("_Arcane/Objects/Specific/Fishing/mono018.rsi"));
-            Assert.That(tackle.MountedState, Is.EqualTo("attach_line_mono018"));
-            Assert.That(HandSys.TryPickupAnyHand(SPlayer, strongerLine, animate: false), Is.True);
-            var depot = Server.System<FishingDepotSystem>();
-            Assert.That(depot.TryDeposit(SPlayer, rack, strongerLine), Is.EqualTo(FishingDepotResult.Success));
-            StageCollect(depot, FishingRigSlot.Line, strongerLine);
-            var rigs = Server.System<FishingRigSystem>();
-            Assert.That(rigs.TryCaptureFloatRig(rig, out var actual), Is.True);
-            Assert.That(actual.Body, Is.EqualTo(parts[FishingRigSlot.Body]));
-            Assert.That(actual.Reel, Is.EqualTo(rear));
-            Assert.That(actual.Line, Is.EqualTo(strongerLine));
-            Assert.That(actual.Terminal, Is.EqualTo(parts[FishingRigSlot.Terminal]));
-            Assert.That(actual.Float, Is.EqualTo(priorFloat));
-            Assert.That(actual.Balance, Is.EqualTo(FishingGearWikiRatings.Resolve(Recipe, RearSpin, Mono018)));
-            Assert.That(actual.Balance.LoadedLineM, Is.EqualTo(75));
-            Assert.That(actual.Balance.FailureLimitKgf, Is.EqualTo(1.40));
-            Assert.That(actual.Balance.LineOutsideRecommendation, Is.False);
-            Assert.That(actual.Balance.RetrieveTilesPerSecond, Is.EqualTo(2.38).Within(1e-8));
-            var view = depot.GetSnapshot(SPlayer, bench);
-            Assert.That(view.Inventory.Count(row => row.Item == SEntMan.GetNetEntity(replacement)), Is.EqualTo(1));
-            Assert.That(view.Inventory.Count(row => row.Item == SEntMan.GetNetEntity(parts[FishingRigSlot.Line])), Is.EqualTo(1));
-            Assert.That(view.Inventory.Select(row => row.Item), Does.Not.Contain(SEntMan.GetNetEntity(rear)));
-            Assert.That(view.Inventory.Select(row => row.Item), Does.Not.Contain(SEntMan.GetNetEntity(strongerLine)));
-            Assert.That(view.ReadyTicket, Is.Zero);
-        });
-
-        // The narrow float braid adaptation uses the same actually paid research,
-        // real station output and original rig. Missing cloth rejects the native queue.
+        // Preserve the actual ordinary Braid missing-Cloth refusal and exact debit.
+        // This grade 2 Bottom/Spin line may not be attached to a grade 1 Float.
+        EntityUid paidBraid = default;
         await Server.WaitAssertion(() =>
         {
             var depot = Server.System<FishingDepotSystem>();
@@ -560,7 +495,7 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
         await Server.WaitAssertion(() =>
         {
             var storage = Server.System<SharedMaterialStorageSystem>();
-            Assert.That(benchOutput.Count, Is.EqualTo(9));
+            Assert.That(benchOutput.Count, Is.EqualTo(8));
             Assert.That(storage.GetMaterialAmount(bench, "Plastic"), Is.EqualTo(100));
             Assert.That(storage.GetMaterialAmount(bench, "Cloth"), Is.Zero);
             Assert.That(storage.TryInsertMaterialEntity(SPlayer, SSpawnAtPosition("MaterialCloth1", MapData.GridCoords), bench), Is.True);
@@ -572,59 +507,20 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
         await CloseBui(LatheUiKey.Key, Target);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(benchOutput.Count, Is.EqualTo(10));
-            var braid = benchOutput.Output;
-            Assert.That(SComp<MetaDataComponent>(braid).EntityPrototype?.ID, Is.EqualTo(Braid));
-            Assert.That(produced.Add(braid), Is.True);
+            Assert.That(benchOutput.Count, Is.EqualTo(9));
+            paidBraid = benchOutput.Output;
+            Assert.That(SComp<MetaDataComponent>(paidBraid).EntityPrototype?.ID, Is.EqualTo(Braid));
+            Assert.That(produced.Add(paidBraid), Is.True);
             var storage = Server.System<SharedMaterialStorageSystem>();
             Assert.That(storage.GetMaterialAmount(bench, "Plastic"), Is.Zero);
             Assert.That(storage.GetMaterialAmount(bench, "Cloth"), Is.Zero);
-            var tackle = SComp<FishingTackleComponent>(braid);
+            var tackle = SComp<FishingTackleComponent>(paidBraid);
             Assert.That(tackle.Techniques, Is.EquivalentTo(new[] { FishingTechnique.Bottom, FishingTechnique.Spin }),
                 "No global Float technique grant.");
-            Assert.That(HandSys.TryPickupAnyHand(SPlayer, braid, animate: false), Is.True);
+            Assert.That(HandSys.TryPickupAnyHand(SPlayer, paidBraid, animate: false), Is.True);
             var depot = Server.System<FishingDepotSystem>();
-            Assert.That(depot.TryDeposit(SPlayer, rack, braid), Is.EqualTo(FishingDepotResult.Success));
-            var rigs = Server.System<FishingRigSystem>();
-            var view = depot.GetSnapshot(SPlayer, bench);
-            Assert.That(depot.Begin(SPlayer, bench, rig, view.InventoryGeneration), Is.EqualTo(FishingDepotResult.Success));
-            view = depot.GetSnapshot(SPlayer, bench);
-            var refusedRevision = view.Revision;
-            Assert.That(depot.Stage(SPlayer, bench, view.DraftId, view.Revision, FishingRigSlot.Line, braid),
-                Is.EqualTo(FishingDepotResult.Incompatible), "XSR has no supported Braid0.12 Float pair.");
-            view = depot.GetSnapshot(SPlayer, bench);
-            Assert.That(view.Revision, Is.EqualTo(refusedRevision));
-            Assert.That(rigs.GetInstalledPart(rig, FishingRigSlot.Reel), Is.EqualTo(rear));
-            Assert.That(rigs.GetInstalledPart(rig, FishingRigSlot.Line), Is.EqualTo(strongerLine));
-            Assert.That(view.Inventory.Count(row => row.Item == SEntMan.GetNetEntity(braid)), Is.EqualTo(1));
-            Assert.That(depot.Stage(SPlayer, bench, view.DraftId, view.Revision, FishingRigSlot.Reel, replacement),
-                Is.EqualTo(FishingDepotResult.Success));
-            view = depot.GetSnapshot(SPlayer, bench);
-            Assert.That(depot.Stage(SPlayer, bench, view.DraftId, view.Revision, FishingRigSlot.Line, braid),
-                Is.EqualTo(FishingDepotResult.Success));
-            view = depot.GetSnapshot(SPlayer, bench);
-            Assert.That(depot.Commit(SPlayer, bench, view.DraftId, view.Revision, requireOwnerReady: true), Is.EqualTo(FishingDepotResult.Success));
-            var ticket = depot.GetSnapshot(SPlayer, bench).ReadyTicket;
-            Assert.That(ticket, Is.Not.Zero);
-            Assert.That(depot.CollectReady(SPlayer, bench, rig, ticket), Is.EqualTo(FishingDepotResult.Success));
-            Assert.That(HandSys.IsHolding(SPlayer, rig, out _), Is.True);
-            Assert.That(rigs.TryCaptureFloatRig(rig, out var actual), Is.True);
-            Assert.That(actual.Body, Is.EqualTo(parts[FishingRigSlot.Body]));
-            Assert.That(actual.Reel, Is.EqualTo(replacement));
-            Assert.That(actual.Line, Is.EqualTo(braid));
-            Assert.That(actual.Terminal, Is.EqualTo(parts[FishingRigSlot.Terminal]));
-            Assert.That(actual.Float, Is.EqualTo(priorFloat));
-            Assert.That(actual.Balance, Is.EqualTo(FishingGearWikiRatings.Resolve(Recipe, FineSpin, Braid)));
-            Assert.That(actual.Balance.LoadedLineM, Is.EqualTo(100));
-            Assert.That(actual.Balance.Line.SpoolM, Is.EqualTo(137.16).Within(1e-8));
-            Assert.That(actual.Balance.FailureLimitKgf, Is.EqualTo(1.80));
-            Assert.That(actual.Balance.LineOutsideRecommendation, Is.False);
-            Assert.That(actual.Balance.RetrieveTilesPerSecond, Is.EqualTo(2.04).Within(1e-8));
-            view = depot.GetSnapshot(SPlayer, bench);
-            Assert.That(view.Inventory.Count(row => row.Item == SEntMan.GetNetEntity(rear)), Is.EqualTo(1));
-            Assert.That(view.Inventory.Count(row => row.Item == SEntMan.GetNetEntity(strongerLine)), Is.EqualTo(1));
-            Assert.That(view.Inventory.Select(row => row.Item), Does.Not.Contain(SEntMan.GetNetEntity(braid)));
-            Assert.That(view.ReadyTicket, Is.Zero);
+            Assert.That(depot.TryDeposit(SPlayer, rack, paidBraid), Is.EqualTo(FishingDepotResult.Success));
+            RejectAndCollect(depot, FishingRigSlot.Line, paidBraid, starterFloat);
         });
 
         // The measured feeder blank is physical new progression, not a bottom cast unlock.
@@ -648,8 +544,14 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
             var storage = Server.System<SharedMaterialStorageSystem>();
             foreach (var (material, sheet) in new[] { ("Steel", "SheetSteel1"), ("Glass", "SheetGlass1"), ("Plastic", "SheetPlastic1") })
             {
-                Assert.That(storage.GetMaterialAmount(bench, material), Is.Zero);
-                Assert.That(storage.TryInsertMaterialEntity(SPlayer, SSpawnAtPosition(sheet, MapData.GridCoords), bench), Is.True);
+                // The exact Glass from the earlier denied F1 request is still here.
+                if (material == "Glass")
+                    Assert.That(storage.GetMaterialAmount(bench, material), Is.EqualTo(100));
+                else
+                {
+                    Assert.That(storage.GetMaterialAmount(bench, material), Is.Zero);
+                    Assert.That(storage.TryInsertMaterialEntity(SPlayer, SSpawnAtPosition(sheet, MapData.GridCoords), bench), Is.True);
+                }
                 Assert.That(storage.GetMaterialAmount(bench, material), Is.EqualTo(100));
             }
         });
@@ -660,7 +562,7 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
         await RunTicks(32);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(benchOutput.Count, Is.EqualTo(10));
+            Assert.That(benchOutput.Count, Is.EqualTo(9));
             var storage = Server.System<SharedMaterialStorageSystem>();
             foreach (var material in new[] { "Steel", "Glass", "Plastic" })
                 Assert.That(storage.GetMaterialAmount(bench, material), Is.EqualTo(100), "Insufficient glass must not debit the other materials.");
@@ -673,7 +575,7 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
         await CloseBui(LatheUiKey.Key, Target);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(benchOutput.Count, Is.EqualTo(11));
+            Assert.That(benchOutput.Count, Is.EqualTo(10));
             var feeder = paidFeeder = benchOutput.Output;
             Assert.That(SComp<MetaDataComponent>(feeder).EntityPrototype?.ID, Is.EqualTo(Feeder));
             Assert.That(produced.Add(feeder), Is.True);
@@ -776,7 +678,7 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
         await Server.WaitAssertion(() =>
         {
             var storage = Server.System<SharedMaterialStorageSystem>();
-            Assert.That(benchOutput.Count, Is.EqualTo(11), "Missing plastic refuses the actual print.");
+            Assert.That(benchOutput.Count, Is.EqualTo(10), "Missing plastic refuses the actual print.");
             Assert.That(storage.GetMaterialAmount(bench, "Steel"), Is.EqualTo(100));
             Assert.That(storage.GetMaterialAmount(bench, "Glass"), Is.EqualTo(100));
             Assert.That(storage.GetMaterialAmount(bench, "Plastic"), Is.Zero);
@@ -788,7 +690,7 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
         EntityUid spinBody = default;
         await Server.WaitAssertion(() =>
         {
-            Assert.That(benchOutput.Count, Is.EqualTo(12));
+            Assert.That(benchOutput.Count, Is.EqualTo(11));
             spinBody = benchOutput.Output;
             Assert.That(SComp<MetaDataComponent>(spinBody).EntityPrototype?.ID, Is.EqualTo(Ultralight));
             Assert.That(produced.Add(spinBody), Is.True);
@@ -810,7 +712,7 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
         await CloseBui(LatheUiKey.Key, Target);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(benchOutput.Count, Is.EqualTo(13), "Exactly one original paid spoon.");
+            Assert.That(benchOutput.Count, Is.EqualTo(12), "Exactly one original paid spoon.");
             var spoon = benchOutput.Output;
             Assert.That(SComp<MetaDataComponent>(spoon).EntityPrototype?.ID, Is.EqualTo(CastingSpoon));
             Assert.That(produced.Add(spoon), Is.True);
@@ -841,12 +743,14 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
             Assert.That(view.Inventory.Count(row => row.Item == SEntMan.GetNetEntity(spinBody)), Is.EqualTo(1));
             Assert.That(view.Inventory.Count(row => row.Item == SEntMan.GetNetEntity(spoon)), Is.EqualTo(1));
 
-            // Real workbench transition from Float to physical Spin. Keep the same
-            // paid reel and line, remove the incompatible float and hook in the draft.
+            // Transition the same paid original rig from starter Float to physical Spin.
+            // Replace the actual starter reel and line with our paid advanced originals
+            // only after the draft has the compatible grade 2 body.
             foreach (var (slot, part) in new (FishingRigSlot, EntityUid?)[]
                      {
                          (FishingRigSlot.Float, null), (FishingRigSlot.Terminal, null),
-                         (FishingRigSlot.Body, spinBody), (FishingRigSlot.Terminal, spoon),
+                         (FishingRigSlot.Body, spinBody), (FishingRigSlot.Reel, replacement),
+                         (FishingRigSlot.Line, paidBraid), (FishingRigSlot.Terminal, spoon),
                      })
             {
                 view = depot.GetSnapshot(SPlayer, bench);
@@ -864,8 +768,8 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
             HandSys.TrySetActiveHand(SPlayer, hand);
             Assert.That(HandSys.TryGetActiveItem(SPlayer, out var held) && held == rig, Is.True);
             Assert.That(rigs.GetInstalledPart(rig, FishingRigSlot.Body), Is.EqualTo(spinBody));
-            Assert.That(rigs.GetInstalledPart(rig, FishingRigSlot.Reel), Is.EqualTo(beforeSpin.Reel));
-            Assert.That(rigs.GetInstalledPart(rig, FishingRigSlot.Line), Is.EqualTo(beforeSpin.Line));
+            Assert.That(rigs.GetInstalledPart(rig, FishingRigSlot.Reel), Is.EqualTo(replacement));
+            Assert.That(rigs.GetInstalledPart(rig, FishingRigSlot.Line), Is.EqualTo(paidBraid));
             Assert.That(rigs.GetInstalledPart(rig, FishingRigSlot.Terminal), Is.EqualTo(spoon));
             Assert.That(rigs.GetInstalledPart(rig, FishingRigSlot.Float), Is.Null);
             Assert.That(rigs.GetInstalledPart(rig, FishingRigSlot.Accessory), Is.Null);
@@ -877,10 +781,12 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
             view = depot.GetSnapshot(SPlayer, bench);
             var feederNet = view.Inventory.Single(row => row.Prototype == Feeder).Item;
             Assert.That(feederNet, Is.EqualTo(SEntMan.GetNetEntity(paidFeeder)), "Feeder remains the same physical rack item after the independent Spin transition.");
-            foreach (var displaced in new[] { beforeSpin.Body, beforeSpin.Terminal, beforeSpin.Float })
+            foreach (var displaced in new[] { beforeSpin.Body, beforeSpin.Terminal, beforeSpin.Float, beforeSpin.Reel, beforeSpin.Line })
                 Assert.That(view.Inventory.Count(row => row.Item == SEntMan.GetNetEntity(displaced)), Is.EqualTo(1));
             Assert.That(view.Inventory.Select(row => row.Item), Does.Not.Contain(SEntMan.GetNetEntity(spinBody)));
             Assert.That(view.Inventory.Select(row => row.Item), Does.Not.Contain(SEntMan.GetNetEntity(spoon)));
+            Assert.That(view.Inventory.Select(row => row.Item), Does.Not.Contain(SEntMan.GetNetEntity(replacement)));
+            Assert.That(view.Inventory.Select(row => row.Item), Does.Not.Contain(SEntMan.GetNetEntity(paidBraid)));
 
             // Source recipe does not activate Spin. The same genuine water and actor
             // used by the positive Float control must reject the complete Spin rig.
@@ -920,9 +826,9 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
         // The real paid advanced research and all prior physical results are
         // already proven above. Extend that same route once with an actual
         // long Russian queued recipe, not a detached/mock layout or fake grant.
-        await CheckCompactRearSpinQueue();
+        await CheckCompactFineSpinQueue();
 
-        async Task CheckCompactRearSpinQueue()
+        async Task CheckCompactFineSpinQueue()
         {
             var cfg = Client.CfgMan;
             var gui = Client.ResolveDependency<IUserInterfaceManager>();
@@ -979,6 +885,11 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
                 {
                     Assert.That(menu.Width, Is.EqualTo(350f).Within(2f));
                     Assert.That(menu.Height, Is.LessThanOrEqualTo(332f));
+                    var familyStatus = All(menu).OfType<RichTextLabel>().Single(label => label.Name == "FishingMudwaterCatalogue");
+                    Assert.That(familyStatus.VisibleInTree, Is.True);
+                    Assert.That(familyStatus.GetMessage(), Is.EqualTo(Loc.GetString("fishing-research-catalogue",
+                        ("available", 0), ("total", 4))));
+                    Assert.That(familyStatus.Width, Is.GreaterThan(0f).And.LessThanOrEqualTo(menu.Width));
                     queueTab = All(menu).OfType<Button>().Single(button => button.VisibleInTree &&
                         button.Text == Loc.GetString("fishing-workbench-native-tab-queue"));
                 });
@@ -992,7 +903,7 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
 
                 // Real funded batch (10); ordinary current first item is removed
                 // from the pending count by the server, not a fake queue fixture.
-                await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(RearSpin, 10), benchNet);
+                await SendBui(LatheUiKey.Key, new LatheQueueRecipeMessage(FineSpin, 10), benchNet);
                 var queued = false;
                 for (var i = 0; i < 20 && !queued; i++)
                 {
@@ -1004,9 +915,9 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
                 await Server.WaitAssertion(() =>
                 {
                     var lathe = SComp<LatheComponent>(bench);
-                    Assert.That(lathe.CurrentRecipe?.Id, Is.EqualTo(RearSpin));
+                    Assert.That(lathe.CurrentRecipe?.Id, Is.EqualTo(FineSpin));
                     var batch = lathe.Queue.Single();
-                    Assert.That(batch.Recipe.Id, Is.EqualTo(RearSpin));
+                    Assert.That(batch.Recipe.Id, Is.EqualTo(FineSpin));
                     Assert.That(batch.ItemsRequested, Is.EqualTo(10));
                     Assert.That(batch.ItemsPrinted, Is.EqualTo(1));
                     var storage = Server.System<SharedMaterialStorageSystem>();
@@ -1021,8 +932,8 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
                 {
                     row = menu.FindControl<BoxContainer>("QueueList").Children.OfType<QueuedRecipeControl>().Single();
                     caption = All(row).OfType<RichTextLabel>().Single(label => label.Name == "FishingQueueWrappedName");
-                    var name = Client.EntMan.System<Content.Client.Lathe.LatheSystem>().GetRecipeName(RearSpin);
-                    Assert.That(name, Is.EqualTo("безынерционная катушка с задним фрикционом"));
+                    var name = Client.EntMan.System<Content.Client.Lathe.LatheSystem>().GetRecipeName(FineSpin);
+                    Assert.That(name, Is.EqualTo("точная безынерционная катушка"));
                     Assert.That(caption.GetMessage(), Is.EqualTo(Loc.GetString("lathe-menu-item-batch",
                         ("index", 1), ("name", name), ("printed", 1), ("total", 10))));
                     Assert.That(caption.VisibleInTree, Is.True);
@@ -1066,7 +977,7 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
                 {
                     var lathe = SComp<LatheComponent>(bench);
                     Assert.That(lathe.Queue, Is.Empty);
-                    Assert.That(lathe.CurrentRecipe?.Id, Is.EqualTo(RearSpin));
+                    Assert.That(lathe.CurrentRecipe?.Id, Is.EqualTo(FineSpin));
                     var storage = Server.System<SharedMaterialStorageSystem>();
                     // One current piece remains paid; nine genuinely queued
                     // pieces are refunded by the existing native delete path.
@@ -1078,7 +989,7 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
                 await Server.WaitAssertion(() =>
                 {
                     Assert.That(benchOutput.Count, Is.EqualTo(outputBefore + 1));
-                    Assert.That(SComp<MetaDataComponent>(benchOutput.Output).EntityPrototype?.ID, Is.EqualTo(RearSpin));
+                    Assert.That(SComp<MetaDataComponent>(benchOutput.Output).EntityPrototype?.ID, Is.EqualTo(FineSpin));
                     Assert.That(produced.Add(benchOutput.Output), Is.True);
                     Assert.That(SComp<LatheComponent>(bench).Queue, Is.Empty);
                     Assert.That(SComp<LatheComponent>(bench).CurrentRecipe, Is.Null);
@@ -1149,6 +1060,30 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
             }
         }
 
+        void RejectAndCollect(FishingDepotSystem depot, FishingRigSlot slot, EntityUid part, FishingFloatRigSnapshot expected)
+        {
+            var rigs = Server.System<FishingRigSystem>();
+            var view = depot.GetSnapshot(SPlayer, bench);
+            Assert.That(depot.Begin(SPlayer, bench, rig, view.InventoryGeneration), Is.EqualTo(FishingDepotResult.Success));
+            view = depot.GetSnapshot(SPlayer, bench);
+            var revision = view.Revision;
+            Assert.That(depot.Stage(SPlayer, bench, view.DraftId, view.Revision, slot, part), Is.EqualTo(FishingDepotResult.Incompatible));
+            view = depot.GetSnapshot(SPlayer, bench);
+            Assert.That(view.Revision, Is.EqualTo(revision));
+            Assert.That(rigs.CanFit(rig, slot, part), Is.False);
+            Assert.That(rigs.MatchesFloatRig(rig, expected), Is.True);
+            Assert.That(view.Inventory.Count(row => row.Item == SEntMan.GetNetEntity(part)), Is.EqualTo(1));
+            Assert.That(depot.Commit(SPlayer, bench, view.DraftId, view.Revision, requireOwnerReady: true), Is.EqualTo(FishingDepotResult.Success));
+            var ticket = depot.GetSnapshot(SPlayer, bench).ReadyTicket;
+            Assert.That(ticket, Is.Not.Zero);
+            Assert.That(depot.CollectReady(SPlayer, bench, rig, ticket), Is.EqualTo(FishingDepotResult.Success));
+            Assert.That(HandSys.IsHolding(SPlayer, rig, out _), Is.True);
+            Assert.That(rigs.MatchesFloatRig(rig, expected), Is.True);
+            view = depot.GetSnapshot(SPlayer, bench);
+            Assert.That(view.ReadyTicket, Is.Zero);
+            Assert.That(view.Inventory.Count(row => row.Item == SEntMan.GetNetEntity(part)), Is.EqualTo(1));
+        }
+
         void StageCollect(FishingDepotSystem depot, FishingRigSlot slot, EntityUid part)
         {
             var view = depot.GetSnapshot(SPlayer, bench);
@@ -1168,25 +1103,18 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
             var lathe = Server.System<LatheSystem>();
             var serviceRecipes = lathe.GetAvailableRecipes(service, SComp<LatheComponent>(service));
             var stationRecipes = lathe.GetAvailableRecipes(bench, SComp<LatheComponent>(bench));
-            var onService = serviceRecipes.Any(x => x.Id == Recipe);
-            Assert.That(stationRecipes.Any(x => x.Id == Recipe), Is.EqualTo(onService),
-                "Both real research clients must honor the same TeleFloat gate.");
-            Assert.That(serviceRecipes.Any(x => x.Id == Pencil), Is.EqualTo(onService),
-                "Pencil must share the same research, not a second payment.");
-            Assert.That(stationRecipes.Any(x => x.Id == Pencil), Is.EqualTo(onService),
-                "Pencil must be available at the same linked workbench.");
-            Assert.That(serviceRecipes.Any(x => x.Id == FineSpin), Is.EqualTo(onService));
+            var onService = serviceRecipes.Any(x => x.Id == FineSpin);
             Assert.That(stationRecipes.Any(x => x.Id == FineSpin), Is.EqualTo(onService));
-            foreach (var paired in new[] { RearSpin, Mono018 })
+            foreach (var managed in Managed)
             {
-                Assert.That(serviceRecipes.Any(x => x.Id == paired), Is.EqualTo(onService));
-                Assert.That(stationRecipes.Any(x => x.Id == paired), Is.EqualTo(onService));
+                Assert.That(serviceRecipes.Any(x => x.Id == managed), Is.False);
+                Assert.That(stationRecipes.Any(x => x.Id == managed), Is.False);
             }
-            foreach (var dedicated in new[] { Braid, Feeder, Ultralight, CastingSpoon, "ArcaneFishingBodyReinforced", "ArcaneFishingTackleReelLowCast", "ArcaneFishingTackleLineFluorocarbon" })
+            foreach (var dedicated in OrdinaryAdvanced.Except(new[] { FineSpin }))
             {
                 Assert.That(serviceRecipes.Any(x => x.Id == dedicated), Is.False);
                 Assert.That(stationRecipes.Any(x => x.Id == dedicated), Is.EqualTo(onService),
-                    "Dedicated workbench designs must honor the same paid advanced research.");
+                    "Dedicated ordinary workbench designs must honor the same paid advanced research.");
             }
             return onService;
         }

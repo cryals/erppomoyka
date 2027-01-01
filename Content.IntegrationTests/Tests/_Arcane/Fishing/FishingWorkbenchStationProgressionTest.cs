@@ -77,8 +77,29 @@ public sealed class FishingWorkbenchStationProgressionTest : GameTest
             {
                 var lathe = Server.System<LatheSystem>();
                 Assert.That(lathe.GetAvailableRecipes(bench, SComp<LatheComponent>(bench)), Is.Empty);
-                Assert.That(lathe.GetAvailableRecipes(bench, SComp<LatheComponent>(bench), getUnavailable: true)
-                    .Select(x => x.Id), Is.EquivalentTo(Starter.Append("ArcaneFishingBodyFloatTele").Append("ArcaneFishingTackleFloatPencil").Append("ArcaneFishingTackleReelFineSpin").Append("ArcaneFishingTackleReelRearSpin").Append("ArcaneFishingTackleLineMono018").Append("ArcaneFishingTackleLineBraid").Append("ArcaneFishingBodyFeeder").Append("ArcaneFishingBodyUltralight").Append("ArcaneFishingTackleCastingSpoonSilver7g").Append("ArcaneFishingBodyReinforced").Append("ArcaneFishingTackleReelLowCast").Append("ArcaneFishingTackleLineFluorocarbon")));
+                string[] ordinary = ["ArcaneFishingTackleReelFineSpin", "ArcaneFishingTackleLineBraid",
+                    "ArcaneFishingBodyFeeder", "ArcaneFishingBodyUltralight", "ArcaneFishingTackleCastingSpoonSilver7g",
+                    "ArcaneFishingBodyReinforced", "ArcaneFishingTackleReelLowCast", "ArcaneFishingTackleLineFluorocarbon"];
+                string[] managed = ["ArcaneFishingBodyFloatTele", "ArcaneFishingTackleReelRearSpin",
+                    "ArcaneFishingTackleLineMono018", "ArcaneFishingTackleFloatPencil"];
+                var visible = lathe.GetAvailableRecipes(bench, SComp<LatheComponent>(bench), getUnavailable: true).Select(x => x.Id).ToArray();
+                Assert.That(visible, Has.Length.EqualTo(14));
+                Assert.That(visible, Is.EquivalentTo(Starter.Concat(ordinary)));
+                var capability = lathe.GetAllPossibleRecipes(SComp<LatheComponent>(bench)).Select(x => x.Id).ToArray();
+                Assert.That(capability, Has.Length.EqualTo(18));
+                Assert.That(capability, Is.EquivalentTo(Starter.Concat(ordinary).Concat(managed)));
+                var family = Server.System<FishingResearchLifecycleSystem>();
+                Assert.That(family.TryGetConfiguredFirstFamily(out var configured), Is.True);
+                Assert.That(configured.RequiredDistinctReceipts, Is.EqualTo(10));
+                foreach (var id in managed)
+                foreach (var machine in new[] { bench, service })
+                {
+                    Assert.That(lathe.GetAvailableRecipes(machine, SComp<LatheComponent>(machine)).Select(x => x.Id), Does.Not.Contain(id));
+                    Assert.That(lathe.GetAvailableRecipes(machine, SComp<LatheComponent>(machine), getUnavailable: true).Select(x => x.Id), Does.Not.Contain(id));
+                    Assert.That(family.FirstFamilyAllowsRecipe(machine, Recipe(id)), Is.False);
+                }
+                Assert.That(ManagedInServiceCapability(), Is.False);
+                bool ManagedInServiceCapability() => lathe.GetAllPossibleRecipes(SComp<LatheComponent>(service)).Any(recipe => managed.Contains(recipe.Id));
                 Assert.That(Server.System<ResearchSystem>().TryGetClientServer(bench, out _, out _), Is.False);
                 Assert.That(Server.System<FishingWorkbenchSystem>().GetInstalledTier(bench), Is.GreaterThanOrEqualTo(1));
                 server = SSpawnAtPosition("ResearchAndDevelopmentServer", At(3, 0));

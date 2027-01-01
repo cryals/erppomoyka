@@ -1,0 +1,11 @@
+- type: fishingStationResearchFamily
+  id: ArcaneFishingStationTechnologyF1
+  domain: MudwaterRiver
+  requiredDistinctReceipts: 10
+  fragment: ArcaneFishingResearchFragmentF1
+  blueprint: ArcaneFishingResearchBlueprintF1
+  recipes:
+  - ArcaneFishingBodyFloatTele
+  - ArcaneFishingTackleReelRearSpin
+  - ArcaneFishingTackleLineMono018
+  - ArcaneFishingTackleFloatPencil

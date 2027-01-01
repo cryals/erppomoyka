@@ -41,8 +41,11 @@ public sealed partial class QuantumServerComponent : Component
     [DataField, AutoNetworkedField]
     public EntProtoId RewardCachePrototype = "CrateBitrunSecureReward";
 
+    // Canonical stock duration; station research pacing observes this existing baseline.
+    public static readonly TimeSpan DefaultCooldown = TimeSpan.FromMinutes(2);
+
     [DataField, AutoNetworkedField]
-    public TimeSpan Cooldown = TimeSpan.FromMinutes(2);
+    public TimeSpan Cooldown = DefaultCooldown;
 
     [DataField, AutoNetworkedField]
     public TimeSpan CooldownEndTime;

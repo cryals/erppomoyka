@@ -12,6 +12,7 @@ using Content.Arcane.Server.Bitrunning.Components;
 using Content.Arcane.Server.Bitrunning.Systems;
 using Content.Arcane.Server.Fishing;
 using Content.Arcane.Server.Fishing.Workbench;
+using Content.Arcane.Server.Research;
 using Content.Arcane.Shared.Bitrunning;
 using Content.Arcane.Shared.Bitrunning.Components;
 using Content.Arcane.Shared.Bitrunning.Prototypes;
@@ -62,12 +63,30 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Dynamics.Joints;
 using Robust.Shared.Physics.Events;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
 using Robust.UnitTesting.Pool;
+using Content.Server.Lathe;
+using Content.Shared.Lathe;
+using Content.Shared.Materials;
+using Content.Shared.Materials.OreSilo;
+using Content.Shared.Research.Components;
+using Content.Shared.Research.Prototypes;
+using Robust.Client.Timing;
+using Robust.Server.Player;
+using Robust.Shared.Enums;
+using Robust.Shared.Network;
+using Robust.UnitTesting;
+using Content.Arcane.Server.Fishing.Logistics;
+using Content.Arcane.Shared.Fishing.Logistics;
+using Content.Server.Research.Systems;
+using Content.Client.Lathe.UI;
+using Robust.Client.UserInterface.Controls;
 
 namespace Content.IntegrationTests.Tests._Arcane.Fishing;
 
@@ -77,7 +96,9 @@ namespace Content.IntegrationTests.Tests._Arcane.Fishing;
 /// mapped return, ordinary cooldown, same-server paid Missouri boot, genuine bounded original cabin bait
 /// mounting/debit, five new native MO catches and original physical cache/sensor delivery, same body/card
 /// return and Stop retaining both station rewards. New MO stock is a finite local pilot, not Wiki catch odds.
-/// No seeded balance, authored WonderBox, fitted bait, license/export, F1 grant or ordinary-shift pacing claim.</summary>
+/// Optional F1 branch repeats the same genuine route ten times, then uses exact physical fragments/
+/// blueprint and tests a distinct late player paying four original station recipes. No seeded research, balance,
+/// authored WonderBox, fitted bait, license/export, or ordinary-shift pacing claim.</summary>
 [NonParallelizable]
 public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
 {
@@ -92,7 +113,14 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
     };
 
     [Test]
-    public async Task EarnedTexasAndNativeMudwaterStationReceiptOnlyAfterMappedReturn()
+    public Task EarnedTexasAndNativeMudwaterStationReceiptOnlyAfterMappedReturn()
+        => RunEarnedFishingResearch(1, claimFragments: false);
+
+    [Test]
+    public Task TenEarnedPaidMudwaterRunsApplyOriginalBlueprintAndLatePlayerCollectsPaidFloatRig()
+        => RunEarnedFishingResearch(10, claimFragments: true);
+
+    private async Task RunEarnedFishingResearch(int requiredRuns, bool claimFragments)
     {
         var tracePath = Path.Combine(TestContext.CurrentContext.WorkDirectory,
             $"fishing-station-run-receipt-{Environment.ProcessId}-{Guid.NewGuid():N}.trace.log");
@@ -138,6 +166,8 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
         HashSet<EntityUid> fishIds = [];
         HashSet<uint> nonces = [];
         HashSet<EntityUid> stationCrates = [], rewardContents = [], initialFish = [];
+        // Controlled long-run station storage only; each entry is the exact naturally delivered, unopened original.
+        Dictionary<EntityUid,(Vector2i Bay,HashSet<EntityUid> Contents)> parkedRewards=[];
         QuantumServerComponent run = null!;
         StationDataComponent registeredData = null!;
         FishingResearchStationLedgerComponent registeredMarker = null!;
@@ -169,6 +199,18 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
         uint moEarnedAccount=0;
         Guid moReceiptRunId=Guid.Empty;
         FishingStationRunReceipt? acceptedReceipt=null;
+        // Each entry in this list comes only from the actual immutable station receipt
+        // after an ordinary mapped return, never from a staged receipt or test seed.
+        List<FishingStationRunReceipt> priorMo = [];
+        HashSet<EntityUid> allMoMaps = [], allMoGrids = [], allMoBait = [], allMoRods = [], allMoAvatars = [];
+        HashSet<EntityUid> allMoFish = [], allMoCrates = [], allMoContents = [];
+        HashSet<Guid> allMoCatchIds = [];
+        HashSet<uint> allMoNonces = [];
+        HashSet<EntityUid> familyFragments = [];
+        EntityUid familyBench = default, familySilo = default, familyRack = default, familyResearch = default, familyBlueprint = default;
+        var familyUnlocked=false;
+        var moBeforePoints = 0;
+        uint moBeforeAccount = 0;
         var moStopRequest = TimeSpan.Zero;
         var cooldownEnd = TimeSpan.Zero;
         var chargeBeforeCooldown = 0f;
@@ -214,8 +256,18 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                 for(var y=-3;y<=3;y++)
                     tiles.Add((new Vector2i(x,y),plating));
                 maps.SetTiles(grid,TestMap.Grid.Comp,tiles);
+                if(claimFragments)
+                {
+                    // A dry storage annexe, built as part of the original controlled fixture. The
+                    // public Byteforge emits at one point; eleven unopened dynamic crates need real bays.
+                    List<(Vector2i,Tile)> parkingFloor=[];
+                    for(var x=-3;x<=3;x++)
+                    for(var y=-15;y<=-4;y++)
+                        parkingFloor.Add((new Vector2i(x,y),plating));
+                    maps.SetTiles(grid,TestMap.Grid.Comp,parkingFloor);
+                }
                 maps.SetTiles(grid,TestMap.Grid.Comp,
-                    Enumerable.Range(-25,21).Select(x=>(new Vector2i(x,0),plating)).ToList());
+                    Enumerable.Range(claimFragments ? -145 : -25, claimFragments ? 141 : 21).Select(x=>(new Vector2i(x,0),plating)).ToList());
                 // Actual late station initialization after round start, matching the native F1 lifecycle test.
                 // No manually attached StationData or synthetic StationPostInit event.
                 station=stations.InitializeNewStation(new StationConfig
@@ -232,13 +284,46 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                 CheckStationAuthority();
                 Assert.That(lifecycle.TryGetStationRunReceipts(station,out var initialReceipts),Is.True);
                 Assert.That(initialReceipts,Is.Empty);
-                for(var x=-25;x<=3;x++) cables.Add(SSpawnAtPosition("CableApcExtension",AtStation(x,0)));
-                for(var x=-25;x<=-2;x++) apcs.Add(SSpawnAtPosition("APCHyperCapacity",AtStation(x,0)));
+                for(var x=claimFragments ? -145 : -25;x<=3;x++) cables.Add(SSpawnAtPosition("CableApcExtension",AtStation(x,0)));
+                for(var x=claimFragments ? -145 : -25;x<=-2;x++) apcs.Add(SSpawnAtPosition("APCHyperCapacity",AtStation(x,0)));
                 server=SSpawnAtPosition("QuantumServer",AtStation(2,0));
                 console=SSpawnAtPosition("QuantumConsole",AtStation(1,0));
                 pod=SSpawnAtPosition("Netpod",AtStation(3,0));
                 byteforge=SSpawnAtPosition("Byteforge",AtStation(0,0));
                 gravityGenerator=SSpawnAtPosition("GravityGeneratorMini",AtStation(-1,1));
+                if (claimFragments)
+                {
+                    cables.Add(SSpawnAtPosition("CableApcExtension",AtStation(0,1)));
+                    cables.Add(SSpawnAtPosition("CableApcExtension",AtStation(0,2)));
+                    cables.Add(SSpawnAtPosition("CableApcExtension",AtStation(2,1)));
+                    cables.Add(SSpawnAtPosition("CableApcExtension",AtStation(2,2)));
+                    cables.Add(SSpawnAtPosition("CableApcExtension",AtStation(0,3)));
+                    familyBench=SSpawnAtPosition("ArcaneFishingWorkbench",AtStation(0,2));
+                    familySilo=SSpawnAtPosition("MachineMaterialSilo",AtStation(2,2));
+                    familyRack=SSpawnAtPosition("ArcaneFishingTackleLoadingRack",AtStation(1,3));
+                    var researchSpawnTick=SGameTiming.CurTick;
+                    familyResearch=SSpawnAtPosition("ResearchAndDevelopmentServer",AtStation(0,3));
+                    // The single controlled long-test R&D fixture must not randomly spawn an
+                    // unrelated anomaly that can destroy its station/APCs during ten paid runs.
+                    // Keep the genuine normal research server, receiver and all economy/power
+                    // checks. This case does not claim ordinary station anomaly survival.
+                    var originalResearch=SComp<ResearchServerComponent>(familyResearch);
+                    var originalReceiver=SComp<ApcPowerReceiverComponent>(familyResearch);
+                    Assert.That(originalReceiver.NeedsPower&&!originalReceiver.PowerDisabled,Is.True);
+                    Assert.That(SEntMan.HasComponent<PeriodicAnomalySpawnerComponent>(familyResearch),Is.True);
+                    SEntMan.RemoveComponent<PeriodicAnomalySpawnerComponent>(familyResearch);
+                    Assert.That(SEntMan.HasComponent<PeriodicAnomalySpawnerComponent>(familyResearch),Is.False);
+                    Assert.That(SGameTiming.CurTick,Is.EqualTo(researchSpawnTick));
+                    Assert.That(SComp<ResearchServerComponent>(familyResearch),Is.SameAs(originalResearch));
+                    Assert.That(SComp<ApcPowerReceiverComponent>(familyResearch),Is.SameAs(originalReceiver));
+                    Assert.That(Id(familyResearch),Is.EqualTo("ResearchAndDevelopmentServer"));
+                    Assert.That(stations.GetOwningStation(familyResearch),Is.EqualTo(station));
+                    Assert.That(SComp<TransformComponent>(familyResearch).GridUid,Is.EqualTo(grid));
+                    Assert.That(SComp<TransformComponent>(familyResearch).MapUid,Is.EqualTo(map));
+                    Mark($"controlled long fishing fixture only: disabled unrelated periodic anomaly spawner on original R&D UID={familyResearch} at same spawn tick; genuine research and power component retained; ordinary anomaly survival outside this case");
+                    Assert.That(lifecycle.TryGetWorkbenchRegistration(familyBench,out var site),Is.True);
+                    Assert.That(site.Station,Is.EqualTo(station));
+                }
                 links.SaveLinks(null,server,console,[("BitrunningServerSource","BitrunningConsoleSink")]);
                 links.SaveLinks(null,server,pod,[("BitrunningServerSource","BitrunningNetpodSink")]);
                 links.SaveLinks(null,server,byteforge,[("BitrunningServerSource","BitrunningByteforgeSink")]);
@@ -261,7 +346,7 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
             });
             // Same finite-power/actual native atmosphere comparator as the previously measured small C fixture.
             // No living runner exists while the fixture's air and stock gravity stabilize.
-            Vector2i[] stationAirTiles=[new(1,1),new(2,1),new(3,1),new(3,0),new(3,2)];
+            Vector2i[] stationAirTiles=claimFragments ? [new(1,1),new(2,1),new(3,1),new(3,0),new(3,2),new(1,2)] : [new(1,1),new(2,1),new(3,1),new(3,0),new(3,2)];
             Vector3[]? priorAir=null;
             var stableAir=0;
             await Pair.RunTicksSync(Pair.SecondsToTicks(3));
@@ -297,7 +382,7 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
             await Server.WaitAssertion(()=>
             {
                 startingCharge=CheckHubPower();
-                Assert.That(startingCharge,Is.GreaterThan(4_600_000f));
+                Assert.That(startingCharge,Is.GreaterThan(claimFragments ? 27_600_000f : 4_600_000f));
                 Assert.That(owner.AttachedEntity,Is.Null);
                 body=SSpawnAtPosition("MobHuman",AtStation(1,1));
                 card=SSpawnAtPosition("PassengerIDCard",AtStation(1,1));
@@ -318,7 +403,7 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                 Assert.That(FishOnMap(map),Is.Empty);
                 StationOwner();
                 Assert.That(run.State,Is.EqualTo(BitrunningServerState.Ready));
-                Mark($"actual controlled stock power ready; nameplate 4.8MJ, charge={startingCharge:F0}J, body={body} mind={mind} card={card}, original default server/NP zero");
+                Mark($"actual controlled stock power ready; nameplate {(claimFragments ? "28.8" : "4.8")}MJ, charge={startingCharge:F0}J, body={body} mind={mind} card={card}, original default server/NP zero");
             });
             await Client.WaitPost(()=>Client.ResolveDependency<IStateManager>().RequestStateChange<GameplayState>());
             await Pair.ReallyBeIdle(5);
@@ -593,6 +678,7 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                 CheckStationReward();
             });
             await ReturnToConsole();
+            if(claimFragments)await ParkOriginalStationReward(reward,rewardContents,0);
             await OpenConsole();
             await Server.WaitAssertion(()=>
             {
@@ -733,6 +819,42 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                 Assert.That(listing.IsFishing,Is.True);
                 Assert.That(listing.Difficulty,Is.EqualTo(BitrunningDifficulty.Peaceful));
             });
+            await Server.WaitAssertion(()=>
+            {
+                texasOriginalMap=domainMap;
+                texasOriginalGrid=domainGrid;
+                texasOriginalAvatar=currentAvatar;
+                texasOriginalRod=rod;
+                texasWitnessHistory=published.Observed.ToArray();
+                Assert.That(texasWitnessHistory,Has.Length.EqualTo(5));
+                Assert.That(texasWitnessHistory.All(x=>x.QueryMatches),Is.True);
+                Assert.That(texasWitnessHistory.Select(x=>x.Witness.Fish),Is.EquivalentTo(fishIds));
+                Assert.That(texasWitnessHistory.Select(x=>x.Witness.ReceiptId),Is.EquivalentTo(receiptIds));
+                Assert.That(SEntMan.Deleted(texasOriginalMap),Is.True);
+                Assert.That(issuedRods.Keys.Concat(fishIds).All(SEntMan.Deleted),Is.True);
+            });
+
+            moBeforePoints=texasPoints;
+            moBeforeAccount=texasAccount;
+            for(var runIndex=0;runIndex<requiredRuns;runIndex++)
+            {
+                // Prior successful run's entities have actually been deleted by Stop.
+                // Reset only local observations. No game state, point or cooldown is modified.
+                moOriginals.Clear();moIssues.Clear();moOriginalSlots.Clear();moBaitOriginals.Clear();moSpentBait.Clear();
+                moReceiptIds.Clear();moFishIds.Clear();moNonces.Clear();
+                moCache=moSensor=moOtherSensor=moReward=default;
+                moRewardContents=[];acceptedReceipt=null;
+                moBaitIssueGeneration=Guid.Empty;
+                moFirstReadyCastAction=default;moFirstReadyCastCooldown=default;moLastLoadPriority=0;
+                moEarnedPoints=0;moEarnedAccount=0;moReceiptRunId=Guid.Empty;
+                await Server.WaitAssertion(()=>
+                {
+                    CheckBeforeMudwater();
+                    Assert.That(run.State,Is.EqualTo(BitrunningServerState.Ready));
+                    Assert.That(lifecycle.TryGetFirstEligibility(station,out var next),Is.True);
+                    Assert.That(next.Phase,Is.EqualTo(FishingFirstEligibilityPhase.Available));
+                    Assert.That(moBeforePoints,Is.GreaterThanOrEqualTo(1));
+                });
             // Same native BUI actor and actual server, only the newly earned server point pays for this boot.
             await Client.WaitPost(()=>CEntMan.System<SharedUserInterfaceSystem>().ClientSendUiMessage(
                 CEntMan.GetEntity(netConsole),QuantumConsoleUiKey.Key,new QuantumConsoleLoadDomainMessage(MudwaterLoanerRuntimeComponent.Domain)));
@@ -745,9 +867,9 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                 Assert.That(run.State,Is.EqualTo(BitrunningServerState.Running));
                 Assert.That(run.CurrentDomain,Is.EqualTo(MudwaterLoanerRuntimeComponent.Domain));
                 Assert.That(run.DomainStartTime,Is.GreaterThanOrEqualTo(cooldownEnd));
-                Assert.That(run.Points,Is.EqualTo(texasPoints-1));
-                Assert.That(run.Points,Is.Zero);
-                Assert.That(AccountPoints(),Is.EqualTo(texasAccount),"Personal NP must not be a deployment payment.");
+                Assert.That(run.Points,Is.EqualTo(moBeforePoints-1));
+                if(priorMo.Count==0)Assert.That(run.Points,Is.Zero);
+                Assert.That(AccountPoints(),Is.EqualTo(moBeforeAccount),"Personal NP must not be a deployment payment.");
                 Assert.That(run.ObjectiveType,Is.EqualTo(BitrunningObjectiveType.CatchFish));
                 Assert.That(run.ObjectiveGoal,Is.EqualTo(5));
                 Assert.That(run.ObjectivePoints,Is.Zero);
@@ -756,6 +878,8 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                 Assert.That(run.WasRandomizedRun,Is.False);
                 moMap=run.DomainMapUid!.Value;
                 moGrid=run.DomainGridUid!.Value;
+                Assert.That(allMoMaps.Add(moMap),Is.True);
+                Assert.That(allMoGrids.Add(moGrid),Is.True);
                 Assert.That(moMap,Is.Not.EqualTo(domainMap).And.Not.EqualTo(map));
                 Assert.That(moGrid,Is.Not.EqualTo(domainGrid).And.Not.EqualTo(grid));
                 Assert.That(DomainMaps(),Is.EquivalentTo(new[]{moMap}));
@@ -773,6 +897,7 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                 CheckMoPositions("BitrunningObjectiveCacheDeliveryPointMarker",[new(4.5f,23.5f),new(5.5f,23.5f)]);
                 CheckMoPositions("Rack",[new(3.5f,25.5f),new(4.5f,25.5f)]);
                 moOriginals=MoEntities(MudwaterLoanerRuntimeComponent.Prototype);
+                Assert.That(moOriginals.All(uid=>allMoRods.Add(uid)),Is.True);
                 Assert.That(moOriginals,Has.Count.EqualTo(2));
                 CheckMoPositions(MudwaterLoanerRuntimeComponent.Prototype,[new(3.6f,25.55f),new(4.52f,25.53f)]);
                 foreach(var uid in moOriginals)
@@ -813,6 +938,7 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                     Assert.That(original.Revision,Is.Positive);
                     Assert.That(containers.TryGetContainingContainer(uid,out var actual)&&ReferenceEquals(actual,moBaitStorage.Contents),Is.True);
                     Assert.That(moBaitOriginals.TryAdd(uid,original),Is.True);
+                    Assert.That(allMoBait.Add(uid),Is.True);
                 }
                 Assert.That(moBaitOriginals.Keys.Count(uid=>Id(uid)=="ArcaneFishingBaitBread"),Is.EqualTo(12));
                 Assert.That(moBaitOriginals.Keys.Count(uid=>Id(uid)=="ArcaneFishingBaitDough"),Is.EqualTo(12));
@@ -828,7 +954,7 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                 Assert.That(MoEntities(LoneStarLoanerRuntimeComponent.FittedPrototype),Is.Empty);
                 CheckStationReward();
                 Assert.That(lifecycle.TryGetStationRunReceipts(station,out var history),Is.True);
-                Assert.That(history,Is.Empty);
+                Assert.That(history,Is.EqualTo(priorMo));
                 Assert.That(lifecycle.TryGetRunReceiptProgress(server,out var pending),Is.True);
                 Assert.That(pending.RunId,Is.Not.EqualTo(Guid.Empty));
                 Assert.That(pending.Catches,Is.Zero);
@@ -836,7 +962,13 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                 Assert.That(pending.Reward,Is.Null);
                 Assert.That(pending.Denial,Is.EqualTo(FishingRunReceiptDenial.None));
                 moReceiptRunId=pending.RunId;
-                Mark($"actual earned paid MO boot: same server={server}, station={station}, body={body}, card={card}, server {texasPoints}->0, NP retained={texasAccount}; exact original map={moMap} grid={moGrid} two native rods={string.Join(",",moOriginals)}, no avatar/catch/payout; actual pending run={moReceiptRunId}, station history empty");
+                Assert.That(priorMo.Any(x=>x.RunId==moReceiptRunId),Is.False);
+                Assert.That(lifecycle.TryGetFirstEligibility(station,out var eligibleBoot),Is.True);
+                Assert.That(eligibleBoot.Phase,Is.EqualTo(FishingFirstEligibilityPhase.Reserved));
+                Assert.That(eligibleBoot.RunId,Is.EqualTo(moReceiptRunId));
+                Assert.That(lifecycle.TryGetFirstEligibleReceipts(station,out var previouslyEligible),Is.True);
+                Assert.That(previouslyEligible,Is.EqualTo(priorMo));
+                Mark($"actual earned paid MO boot: same server={server}, station={station}, body={body}, card={card}, server {moBeforePoints}->{moBeforePoints-1}, NP retained={moBeforeAccount}; exact original map={moMap} grid={moGrid} two native rods={string.Join(",",moOriginals)}, no avatar/catch/payout; actual pending run={moReceiptRunId}, prior immutable station history retained");
             });
 
             // The exact earned-boot gate above remains intact. Preserve its Texas history
@@ -845,21 +977,13 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
             await Server.WaitAssertion(()=>
             {
                 StationOwner();
-                texasOriginalMap=domainMap;
-                texasOriginalGrid=domainGrid;
-                texasOriginalAvatar=currentAvatar;
-                texasOriginalRod=rod;
-                texasWitnessHistory=published.Observed.ToArray();
-                Assert.That(texasWitnessHistory,Has.Length.EqualTo(5));
-                Assert.That(texasWitnessHistory.All(x=>x.QueryMatches),Is.True);
-                Assert.That(texasWitnessHistory.Select(x=>x.Witness.Fish),Is.EquivalentTo(fishIds));
-                Assert.That(texasWitnessHistory.Select(x=>x.Witness.ReceiptId),Is.EquivalentTo(receiptIds));
-                Assert.That(SEntMan.Deleted(texasOriginalMap),Is.True);
-                Assert.That(issuedRods.Keys.Concat(fishIds).All(SEntMan.Deleted),Is.True);
                 // Only change the fixture's observation target, never the domain, avatar or station state.
                 domainMap=moMap;
                 domainGrid=moGrid;
                 moStartedAt=run.DomainStartTime;
+                moSensor=DomainAt("BitrunningObjectiveCacheDeliveryPointMarker",4.5f,23.5f);
+                moOtherSensor=DomainAt("BitrunningObjectiveCacheDeliveryPointMarker",5.5f,23.5f);
+                moDeliveryProbe.Arm(moSensor,moOtherSensor);
                 foreach(var uid in moOriginals) moIssues.Add(uid,SComp<MudwaterLoanerRuntimeComponent>(uid));
                 Assert.That(moIssues,Has.Count.EqualTo(2));
                 rod=DomainAt(MudwaterLoanerRuntimeComponent.Prototype,4.52f,25.53f);
@@ -880,6 +1004,7 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
             await Server.WaitAssertion(()=>
             {
                 moAvatar=currentAvatar;
+                Assert.That(allMoAvatars.Add(moAvatar),Is.True);
                 ActiveOwner();
                 Assert.That(moAvatar,Is.Not.EqualTo(texasOriginalAvatar).And.Not.EqualTo(body));
                 Assert.That(published.Observed,Is.Empty);
@@ -908,7 +1033,8 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
             await WalkCells([(5,24),(6,24),(7,24),(7,23)]);
             await Door(moNorthDoor,true);
             await WalkCells([(8,23),(9,23)]);
-            await Door(moNorthDoor,false);
+            if(claimFragments)await CloseMoNorthOutboundDoor(0);
+            else await Door(moNorthDoor,false);
             await WalkCells([(10,23),(11,23),(12,23),(12,22),(12,21)]);
             await ProveEmptyMoNativeCastDenied();
             // Same exact dry bank/cabin route for initial and subsequent real
@@ -1046,8 +1172,8 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                 // cargo-side probe sees the exact original UID and sensor fixture without
                 // duplicating the production delivery-side subscription or mutating state.
                 CheckMoDeliveryContact();
-                Assert.That(SComp<ByteforgeComponent>(byteforge).VisualPulseSerial,Is.EqualTo(pulseBefore+2));
-                moReward=StationRewardCrates().Except(stationCrates.Append(reward)).Single();
+                Assert.That(SComp<ByteforgeComponent>(byteforge).VisualPulseSerial,Is.EqualTo(pulseBefore+2+priorMo.Count));
+                moReward=StationRewardCrates().Except(stationCrates.Append(reward).Concat(priorMo.Select(x=>x.Reward))).Single();
                 Assert.That(Vector2.Distance(transform.GetWorldPosition(moReward),transform.GetWorldPosition(byteforge)),Is.LessThanOrEqualTo(1f));
                 moRewardContents=SComp<EntityStorageComponent>(moReward).Contents.ContainedEntities.ToHashSet();
                 CheckMoCompleted(rodOnGrid:false,delivered:true);
@@ -1073,7 +1199,7 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                 Assert.That(pending.RunId,Is.EqualTo(moReceiptRunId));
                 Assert.That(pending.PendingMappedExit,Is.True);
                 Assert.That(lifecycle.TryGetStationRunReceipts(station,out var history),Is.True);
-                Assert.That(history,Is.Empty);
+                Assert.That(history,Is.EqualTo(priorMo));
                 Mark("actual cardinal MO reached original mapped exit, stored native DoAfter pending; no station receipt before native return");
             });
             await ObserveVoluntaryExit();
@@ -1087,6 +1213,7 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                 Mark("native MO mapped voluntary exit returned same original body/card and left exactly five fish, both original loaners and all unspent original domain bait in MO; both physical station crates retained, no export");
             });
             await ReturnToConsole();
+            if(claimFragments)await ParkOriginalStationReward(moReward,moRewardContents,runIndex+1);
             await OpenConsole();
             await Server.WaitAssertion(()=>
             {
@@ -1094,6 +1221,7 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                 CheckMoCompleted(rodOnGrid:true,delivered:true,avatarConnected:false);
                 Assert.That(run.Cooldown.TotalSeconds,Is.EqualTo(120d));
                 Assert.That(run.CooldownEfficiency,Is.EqualTo(1f));
+                moStopRequest=SGameTiming.CurTime;
             });
             // Normal Stop retains only the actually earned fifth-catch points and
             // both already delivered physical station crates; no paid entry refund.
@@ -1131,10 +1259,181 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                 Mark($"actual MO Stop deleted original runtime map={moMap}, grid={moGrid}, disconnected shell={moAvatar}; typed runtime maps and all runtime marker owners empty");
                 Assert.That(acceptedReceipt,Is.Not.Null);
                 Assert.That(lifecycle.TryGetStationRunReceipts(station,out var history),Is.True);
-                Assert.That(history,Is.EqualTo(new[]{acceptedReceipt!.Value}));
+                Assert.That(history,Is.EqualTo(priorMo.Append(acceptedReceipt!.Value)));
                 Assert.That(lifecycle.TryGetRunReceiptProgress(server,out _),Is.False);
                 Mark($"normal completed paid MO Stop retired five actual fish, both original rods and all24 original domain bait UIDs ({moSpentBait.Count} spent exactly at actual nibble before Stop), server={moEarnedPoints}, cumulative personal NP={moEarnedAccount}, original Texas and new MO physical station crates retained without refund; exact single shared station receipt retained={acceptedReceipt.Value.RunId}; no export or entitlement");
             });
+                await Server.WaitAssertion(()=>
+                {
+                    var original=acceptedReceipt!.Value;
+                    Assert.That(allMoCrates.Add(original.Reward),Is.True);
+                    Assert.That(original.RewardContents.All(uid=>allMoContents.Add(uid)),Is.True);
+                    Assert.That(original.Catches.All(w=>allMoFish.Add(w.Fish)&&allMoCatchIds.Add(w.ReceiptId)&&allMoNonces.Add(w.Nonce)),Is.True);
+                    priorMo.Add(original);
+                    Assert.That(lifecycle.TryGetFirstEligibleReceipts(station,out var earned),Is.True);
+                    Assert.That(earned,Is.EqualTo(priorMo));
+                    Assert.That(lifecycle.TryGetFirstEligibility(station,out var cooling),Is.True);
+                    Assert.That(cooling.Phase,Is.EqualTo(FishingFirstEligibilityPhase.CoolingDown));
+                    Assert.That(cooling.RunId,Is.EqualTo(original.RunId));
+                    cooldownEnd=run.CooldownEndTime;
+                    Assert.That(cooldownEnd,Is.GreaterThanOrEqualTo(moStopRequest+TimeSpan.FromSeconds(120)));
+                    Assert.That(cooling.NextEligibleAt,Is.EqualTo(cooldownEnd));
+                    chargeBeforeCooldown=CheckHubPower();
+                    moBeforePoints=moEarnedPoints;moBeforeAccount=moEarnedAccount;
+                });
+                if(claimFragments)
+                {
+                    await CloseConsole();
+                    await WalkCells([(1,2)]);
+                    var claimed=await ExecuteFamilyVerb("fishing-research-claim-verb",expected:true);
+                    Assert.That(claimed,Is.True);
+                    await Server.WaitAssertion(()=>
+                    {
+                        var created=FamilyArtifacts(FishingResearchLifecycleSystem.FirstFragmentId).Except(familyFragments).Single();
+                        Assert.That(familyFragments.Add(created),Is.True);
+                        Assert.That(familyFragments.Count,Is.EqualTo(priorMo.Count));
+                        Assert.That(SComp<TransformComponent>(created).ParentUid,Is.EqualTo(grid));
+                        Assert.That(containers.TryGetContainingContainer(created,out _),Is.False);
+                    });
+                    // A replayed index or a second verb request cannot mint the same receipt.
+                    Assert.That(await ExecuteFamilyVerb("fishing-research-claim-verb",expected:false),Is.False);
+                    if (runIndex==0)
+                    {
+                        var firstOriginal=familyFragments.Single();
+                        await PressTarget(EngineKeyFunctions.Use,firstOriginal);
+                        await Pair.RunTicksSync(5);await Pair.RunUntilSynced();
+                        await Server.WaitAssertion(()=>Assert.That(hands.GetActiveItem(body),Is.EqualTo(firstOriginal)));
+                        await TapBinding(ContentKeyFunctions.Drop);
+                        await Pair.RunTicksSync(5);await Pair.RunUntilSynced();
+                        await Server.WaitAssertion(()=>
+                        {
+                            Assert.That(containers.TryGetContainingContainer(firstOriginal,out _),Is.False);
+                            Assert.That(SComp<TransformComponent>(firstOriginal).GridUid,Is.EqualTo(grid));
+                            Assert.That(FamilyArtifacts(FishingResearchLifecycleSystem.FirstFragmentId),Is.EquivalentTo(familyFragments));
+                        });
+                    }
+                    if (priorMo.Count<10)
+                        Assert.That(await ExecuteFamilyVerb("fishing-research-assemble-verb",expected:false),Is.False);
+                    await Server.WaitAssertion(AssertFamilyDefinedButNotGranted);
+                    await WalkCells([(1,1)]);
+                    await OpenConsole();
+                }
+                if(claimFragments||runIndex+1<requiredRuns)await WaitOrdinaryMoCooldown();
+            }
+            await Server.WaitAssertion(()=>
+            {
+                Assert.That(priorMo.Count,Is.EqualTo(requiredRuns));
+                Assert.That(priorMo.Select(x=>x.RunId).Distinct().Count(),Is.EqualTo(requiredRuns));
+                Assert.That(priorMo.All(x=>x.Body==body&&x.Card==card&&x.Mind==mind&&x.User==owner.UserId&&x.Station==station),Is.True);
+                Assert.That(allMoMaps.Count,Is.EqualTo(requiredRuns));Assert.That(allMoGrids.Count,Is.EqualTo(requiredRuns));
+                Assert.That(allMoAvatars.Count,Is.EqualTo(requiredRuns));Assert.That(allMoRods.Count,Is.EqualTo(2*requiredRuns));
+                Assert.That(allMoBait.Count,Is.EqualTo(24*requiredRuns));Assert.That(allMoFish.Count,Is.EqualTo(5*requiredRuns));
+                Assert.That(allMoCatchIds.Count,Is.EqualTo(5*requiredRuns));Assert.That(allMoNonces.Count,Is.EqualTo(5*requiredRuns));
+                Assert.That(allMoMaps.Concat(allMoGrids).Concat(allMoAvatars).Concat(allMoRods).Concat(allMoBait).Concat(allMoFish).All(SEntMan.Deleted),Is.True);
+                Assert.That(allMoCrates.Count,Is.EqualTo(requiredRuns));
+                CheckStationReward();
+                if(claimFragments)
+                    Assert.That(parkedRewards.Keys,Is.EquivalentTo(allMoCrates.Append(reward)));
+                Assert.That(lifecycle.TryGetFirstEligibleReceipts(station,out var allEarned),Is.True);
+                Assert.That(allEarned,Is.EqualTo(priorMo));
+            });
+            if(claimFragments)
+            {
+                await CloseConsole();await WalkCells([(1,2)]);
+                Assert.That(await ExecuteFamilyVerb("fishing-research-assemble-verb",expected:true),Is.True);
+                await Pair.RunTicksSync(5);await Pair.RunUntilSynced();
+                await Server.WaitAssertion(()=>
+                {
+                    Assert.That(familyFragments.Count,Is.EqualTo(10));
+                    Assert.That(familyFragments.All(SEntMan.Deleted),Is.True);
+                    Assert.That(FamilyArtifacts(FishingResearchLifecycleSystem.FirstFragmentId),Is.Empty);
+                    familyBlueprint=FamilyArtifacts(FishingResearchLifecycleSystem.FirstBlueprintId).Single();
+                    Assert.That(SComp<TransformComponent>(familyBlueprint).ParentUid,Is.EqualTo(grid));
+                    Assert.That(containers.TryGetContainingContainer(familyBlueprint,out _),Is.False);
+                    AssertFamilyDefinedButNotGranted();
+                });
+                // The exact full original blueprint exists, but is not yet registered. Observe the
+                // actual native recipe catalogue before applying it, not a local preview or registry flag.
+                await PressTarget(ContentKeyFunctions.ActivateItemInWorld,familyBench);
+                await Pair.RunTicksSync(20);await Pair.RunUntilSynced();
+                NetEntity netLockedBench=default;
+                await Server.WaitAssertion(()=>
+                {
+                    netLockedBench=SEntMan.GetNetEntity(familyBench);
+                    Assert.That(ui.IsUiOpen(familyBench,LatheUiKey.Key,body),Is.True);
+                    AssertFamilyDefinedButNotGranted();
+                });
+                await Client.WaitAssertion(()=>
+                {
+                    var clientUi=CEntMan.System<SharedUserInterfaceSystem>();
+                    Assert.That(clientUi.TryGetUiState<LatheUpdateState>(CEntMan.GetEntity(netLockedBench),LatheUiKey.Key,out var state),Is.True);
+                    Assert.That(state!.Recipes.Any(recipe=>FishingResearchLifecycleSystem.FirstFamilyRecipes.Contains(recipe.Id)),Is.False);
+                    var menu=Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<LatheMenu>().Single(w=>w.IsOpen);
+                    var status=CatalogueControls(menu).OfType<RichTextLabel>().Single(label=>label.Name=="FishingMudwaterCatalogue");
+                    Assert.That(status.VisibleInTree,Is.True);
+                    Assert.That(status.GetMessage(),Is.EqualTo(Loc.GetString("fishing-research-catalogue",("available",0),("total",4))));
+                });
+                await Client.WaitPost(()=>
+                {
+                    Assert.That(CEntMan.System<SharedUserInterfaceSystem>().TryGetOpenUi(CEntMan.GetEntity(netLockedBench),LatheUiKey.Key,out var panel),Is.True);
+                    panel!.Close();
+                });
+                await Pair.RunTicksSync(10);await Pair.RunUntilSynced();
+                await Server.WaitAssertion(()=>Assert.That(ui.IsUiOpen(familyBench,LatheUiKey.Key,body),Is.False));
+                Assert.That(await ExecuteFamilyVerb("fishing-research-assemble-verb",expected:false),Is.False);
+                // A raw counterfeit is a negative fixture only. The same prototype and native
+                // held-item use must not substitute for the registered original ten-fragment UID.
+                EntityUid counterfeit=default;
+                await Server.WaitAssertion(()=>counterfeit=SSpawnAtPosition(FishingResearchLifecycleSystem.FirstBlueprintId,AtStation(1,2)));
+                await Pair.RunTicksSync(3);await Pair.RunUntilSynced();
+                Assert.That(counterfeit,Is.Not.EqualTo(familyBlueprint));
+                await PressTarget(EngineKeyFunctions.Use,counterfeit);
+                await Pair.RunTicksSync(5);await Pair.RunUntilSynced();
+                await Server.WaitAssertion(()=>Assert.That(hands.GetActiveItem(body),Is.EqualTo(counterfeit)));
+                await PressTarget(EngineKeyFunctions.Use,familyBench);
+                await Pair.RunTicksSync(8);await Pair.RunUntilSynced();
+                await Server.WaitAssertion(()=>
+                {
+                    Assert.That(hands.GetActiveItem(body),Is.EqualTo(counterfeit));
+                    Assert.That(SEntMan.Deleted(counterfeit)||SEntMan.Deleted(familyBlueprint),Is.False);
+                    Assert.That(containers.TryGetContainingContainer(familyBlueprint,out _),Is.False);
+                    foreach(var id in FishingResearchLifecycleSystem.FirstFamilyRecipes)
+                        Assert.That(lifecycle.FirstFamilyAllowsRecipe(familyBench,SProtoMan.Index<LatheRecipePrototype>(id)),Is.False,id);
+                });
+                await TapBinding(ContentKeyFunctions.Drop);
+                await Pair.RunTicksSync(5);await Pair.RunUntilSynced();
+                await Server.WaitAssertion(()=>
+                {
+                    Assert.That(containers.TryGetContainingContainer(counterfeit,out _),Is.False);
+                    SEntMan.DeleteEntity(counterfeit); // test-created negative fixture only
+                    Assert.That(SEntMan.Deleted(counterfeit),Is.True);
+                    AssertFamilyDefinedButNotGranted();
+                });
+                await PressTarget(EngineKeyFunctions.Use,familyBlueprint);
+                await Pair.RunTicksSync(5);await Pair.RunUntilSynced();
+                await Server.WaitAssertion(()=>Assert.That(hands.GetActiveItem(body),Is.EqualTo(familyBlueprint)));
+                // The exact earned original is used via native held-item interaction, not a
+                // research API, spoofed disk, fixture registration, or direct station flag.
+                await Pair.RunTicksSync(Pair.SecondsToTicks(2));await Pair.RunUntilSynced();
+                await PressTarget(EngineKeyFunctions.Use,familyBench);
+                await Pair.RunTicksSync(10);await Pair.RunUntilSynced();
+                await Server.WaitAssertion(()=>
+                {
+                    Assert.That(SEntMan.Deleted(familyBlueprint),Is.True);
+                    Assert.That(FamilyArtifacts(FishingResearchLifecycleSystem.FirstBlueprintId),Is.Empty);
+                    var benchLathe=SEntMan.System<LatheSystem>();
+                    foreach(var id in FishingResearchLifecycleSystem.FirstFamilyRecipes)
+                    {
+                        Assert.That(benchLathe.GetAvailableRecipes(familyBench,SComp<LatheComponent>(familyBench)).Any(x=>x.Id==id),Is.True,id);
+                        Assert.That(lifecycle.FirstFamilyAllowsRecipe(familyBench,SProtoMan.Index<LatheRecipePrototype>(id)),Is.True,id);
+                    }
+                    Assert.That(lifecycle.TryGetFirstEligibleReceipts(station,out var unchanged),Is.True);
+                    Assert.That(unchanged,Is.EqualTo(priorMo));
+                    familyUnlocked=true;
+                });
+                await WalkCells([(1,1)]);
+                await LateStationPlayerPaysNativeFour();
+            }
             // Native RoundRestartCleanup, not clearing a dictionary in the fixture.
             var completedRound=ticker.RoundId;
             await Server.WaitPost(()=>ticker.RestartRound());
@@ -1145,8 +1444,8 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                 Assert.That(lifecycle.TryGetStationRunReceipts(station,out var reset),Is.False);
                 Assert.That(reset,Is.Empty);
                 Assert.That(lifecycle.TryGetRunReceiptProgress(server,out _),Is.False);
-                Assert.That(lifecycle.TryGetConfiguredFirstFamily(out _),Is.False);
-                Stage("actual native round cleanup retired old station registration and sole receipt; no artifact or recipe grant");
+                AssertFamilyDefinedButNotGranted();
+                Stage("actual native round cleanup retired old station registration and all receipts; no retained artifact or recipe grant");
             });
         }
         finally
@@ -1159,7 +1458,36 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
             TestContext.AddTestAttachment(tracePath,"Flushed controlled Texas basic payout stage observations");
         }
         EntityCoordinates AtStation(int x,int y)=>new(grid,new Vector2(x+.5f,y+.5f));
-        EntityUid[] HubDevices()=>[server,console,pod,byteforge,gravityGenerator];
+        EntityUid[] HubDevices()=>claimFragments ? [server,console,pod,byteforge,gravityGenerator,familyBench,familySilo,familyResearch] : [server,console,pod,byteforge,gravityGenerator];
+        void AssertFamilyDefinedButNotGranted()
+        {
+            Assert.That(lifecycle.TryGetConfiguredFirstFamily(out var family), Is.True);
+            Assert.That(family.RequiredDistinctReceipts, Is.EqualTo(10));
+            Assert.That(family.Recipes.Select(x => x.Id), Is.EqualTo(FishingResearchLifecycleSystem.FirstFamilyRecipes));
+            Assert.That(SProtoMan.TryIndex<FishingStationResearchFamilyPrototype>(FishingResearchLifecycleSystem.FirstFamilyId, out var authored), Is.True);
+            Assert.That(authored, Is.SameAs(family));
+            Assert.That(SProtoMan.TryIndex<EntityPrototype>(FishingResearchLifecycleSystem.FirstFragmentId, out _), Is.True);
+            Assert.That(SProtoMan.TryIndex<EntityPrototype>(FishingResearchLifecycleSystem.FirstBlueprintId, out _), Is.True);
+
+            // Authored prototypes are not issued originals. No player in these lifecycle/
+            // account phases has claimed a fragment or applied an earned blueprint.
+            var artifacts = SEntMan.AllEntityQueryEnumerator<MetaDataComponent>();
+            HashSet<EntityUid> liveArtifacts = [];
+            while (artifacts.MoveNext(out var artifact, out var metadata))
+                if ((metadata.EntityPrototype?.ID is FishingResearchLifecycleSystem.FirstFragmentId or FishingResearchLifecycleSystem.FirstBlueprintId) && !SEntMan.IsQueuedForDeletion(artifact))
+                    liveArtifacts.Add(artifact);
+            var expectedArtifacts=familyFragments.Where(uid=>!SEntMan.Deleted(uid)).ToHashSet();
+            if (familyBlueprint.IsValid()&&!SEntMan.Deleted(familyBlueprint)) expectedArtifacts.Add(familyBlueprint);
+            Assert.That(liveArtifacts,Is.EquivalentTo(expectedArtifacts),"Only the exact earned original physical UIDs may exist.");
+
+            var lathes = SEntMan.AllEntityQueryEnumerator<LatheComponent>();
+            var latheSystem = SEntMan.System<LatheSystem>();
+            while (lathes.MoveNext(out var lathe, out var component))
+                if (!SEntMan.IsQueuedForDeletion(lathe))
+                    Assert.That(latheSystem.GetAvailableRecipes(lathe, component).Any(x => FishingResearchLifecycleSystem.FirstFamilyRecipes.Contains(x.Id)),
+                        Is.False, $"F1 recipe available without the original blueprint: {lathe}");
+        }
+
         void CheckStationAuthority()
         {
             Assert.That(ticker.RunLevel,Is.EqualTo(GameRunLevel.InRound));
@@ -1173,10 +1501,7 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
             Assert.That(SComp<StationMemberComponent>(grid).Station,Is.EqualTo(station));
             Assert.That(stations.GetOwningStation(grid),Is.EqualTo(station));
             Assert.That(SComp<TransformComponent>(grid).MapUid,Is.EqualTo(map));
-            Assert.That(lifecycle.TryGetConfiguredFirstFamily(out _),Is.False);
-            Assert.That(SProtoMan.TryIndex<FishingStationResearchFamilyPrototype>(FishingResearchLifecycleSystem.FirstFamilyId,out _),Is.False);
-            Assert.That(SProtoMan.TryIndex<EntityPrototype>(FishingResearchLifecycleSystem.FirstFragmentId,out _),Is.False);
-            Assert.That(SProtoMan.TryIndex<EntityPrototype>(FishingResearchLifecycleSystem.FirstBlueprintId,out _),Is.False);
+            if(!familyUnlocked) AssertFamilyDefinedButNotGranted();
         }
         void CheckNoStationReceipt()
         {
@@ -1187,17 +1512,624 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
         void CheckBeforeMudwater()
         {
             StationOwner();
-            CheckNoStationReceipt();
+            Assert.That(lifecycle.TryGetStationRunReceipts(station,out var receipts),Is.True);
+            Assert.That(receipts,Is.EqualTo(priorMo));
+            Assert.That(lifecycle.TryGetRunReceiptProgress(server,out _),Is.False);
             Assert.That(SGameTiming.TimeScale,Is.EqualTo(1f));
-            Assert.That(run.Points,Is.EqualTo(texasPoints));
+            Assert.That(run.Points,Is.EqualTo(priorMo.Count==0 ? texasPoints : moBeforePoints));
             Assert.That(texasPoints,Is.EqualTo(1));
-            Assert.That(AccountPoints(),Is.EqualTo(texasAccount));
+            Assert.That(AccountPoints(),Is.EqualTo(priorMo.Count==0 ? texasAccount : moBeforeAccount));
             Assert.That(run.DomainMapUid,Is.Null);
             Assert.That(run.CurrentDomain,Is.Null);
             Assert.That(DomainMaps(),Is.Empty);
             Assert.That(SEntMan.Deleted(domainMap),Is.True);
             CheckStationReward();
         }
+        HashSet<EntityUid> FamilyArtifacts(string proto)
+        {
+            HashSet<EntityUid> found=[];
+            var query=SEntMan.AllEntityQueryEnumerator<MetaDataComponent,TransformComponent>();
+            while(query.MoveNext(out var uid,out var meta,out var xform))
+                if(meta.EntityPrototype?.ID==proto && xform.MapUid==map && xform.GridUid==grid && !SEntMan.IsQueuedForDeletion(uid))
+                    found.Add(uid);
+            return found;
+        }
+
+        async Task<bool> ExecuteFamilyVerb(string key,bool expected)
+        {
+            NetEntity netBench=default;string text=string.Empty;
+            await Server.WaitAssertion(()=>
+            {
+                Assert.That(interactions.InRangeUnobstructed(body,familyBench),Is.True);
+                Assert.That(lifecycle.TryGetWorkbenchRegistration(familyBench,out var site),Is.True);
+                Assert.That(site.Station,Is.EqualTo(station));
+                netBench=SEntMan.GetNetEntity(familyBench);text=Loc.GetString(key);
+            });
+            Verb? offer=null;bool responseSeen=false;
+            var requestId=++moVerbRequestId;
+            Action<VerbsResponseEvent> handler=message=>
+            {
+                if(message.Entity!=netBench||message.RequestId!=requestId)return;
+                responseSeen=true;
+                offer=message.Verbs?.Where(v=>v is AlternativeVerb&&!v.Disabled&&!v.ClientExclusive&&v.Text==text).SingleOrDefault();
+            };
+            await Client.WaitPost(()=>
+            {
+                var system=CEntMan.System<Content.Client.Verbs.VerbSystem>();
+                system.OnVerbsResponse+=handler;
+                system.GetVerbs(netBench,Client.AttachedEntity!.Value,[typeof(AlternativeVerb)],out _,requestId:requestId);
+            });
+            try
+            {
+                for(var i=0;i<30;i++)
+                {
+                    await Pair.RunTicksSync(1);var received=false;
+                    await Client.WaitPost(()=>received=responseSeen);
+                    if(received)break;
+                }
+                await Client.WaitAssertion(()=>
+                {
+                    Assert.That(responseSeen,Is.True,"Actual correlated family verb response absent.");
+                    Assert.That(offer!=null,Is.EqualTo(expected));
+                });
+                if(offer==null)return false;
+                await Client.WaitPost(()=>CEntMan.System<Content.Client.Verbs.VerbSystem>().ExecuteVerb(netBench,offer!));
+                await Pair.RunTicksSync(10);await Pair.RunUntilSynced();
+                return true;
+            }
+            finally { await Client.WaitPost(()=>CEntMan.System<Content.Client.Verbs.VerbSystem>().OnVerbsResponse-=handler); }
+        }
+
+        async Task WaitOrdinaryMoCooldown()
+        {
+            var ready=false;var beforeBoundary=false;
+            for(var batch=0;batch<24&&!ready;batch++)
+            {
+                var ticks=1;
+                await Server.WaitAssertion(()=>
+                {
+                    CheckBeforeMudwater();
+                    var remain=cooldownEnd-SGameTiming.CurTime;
+                    if(remain>TimeSpan.Zero)
+                    {
+                        Assert.That(run.State,Is.EqualTo(BitrunningServerState.CoolingDown));
+                        Assert.That(run.CooldownEndTime,Is.EqualTo(cooldownEnd));
+                        var remainingTicks=(int)Math.Ceiling(remain.TotalSeconds/SGameTiming.TickPeriod.TotalSeconds);
+                        if(remainingTicks>3)ticks=Math.Min(Pair.SecondsToTicks(10),remainingTicks-2);
+                        else { beforeBoundary=true;ticks=3; }
+                    }
+                    else if(run.State==BitrunningServerState.Ready)
+                    {
+                        Assert.That(run.CooldownEndTime,Is.EqualTo(TimeSpan.Zero));ready=true;
+                        Assert.That(lifecycle.TryGetFirstEligibility(station,out var released),Is.True);
+                        Assert.That(released.Phase,Is.EqualTo(FishingFirstEligibilityPhase.Available));
+                        Assert.That(released.LastNativeReadyAt,Is.GreaterThanOrEqualTo(cooldownEnd));
+                    }
+                    else
+                    {
+                        Assert.That(run.State,Is.EqualTo(BitrunningServerState.CoolingDown));
+                        Assert.That(SGameTiming.CurTime-cooldownEnd,Is.LessThanOrEqualTo(TimeSpan.FromSeconds(1)));
+                    }
+                });
+                if(!ready)await Pair.RunTicksSync(ticks);
+            }
+            Assert.That(beforeBoundary,Is.True);Assert.That(ready,Is.True);
+            await Pair.RunUntilSynced();
+            var uiReady=false;
+            for(var sample=0;sample<=8&&!uiReady;sample++)
+            {
+                await Client.WaitAssertion(()=>
+                {
+                    var cUi=CEntMan.System<SharedUserInterfaceSystem>();
+                    Assert.That(cUi.TryGetUiState<QuantumConsoleBoundUiState>(CEntMan.GetEntity(netConsole),QuantumConsoleUiKey.Key,out var state),Is.True);
+                    Assert.That(state!.Server,Is.EqualTo(netServer));Assert.That(state.ServerPoints,Is.EqualTo(moBeforePoints));
+                    uiReady=state.State==BitrunningServerState.Ready;
+                });
+                if(!uiReady){await Pair.RunTicksSync(Pair.SecondsToTicks(.25f));await Pair.RunUntilSynced();}
+            }
+            Assert.That(uiReady,Is.True);
+        }
+
+        async Task LateStationPlayerPaysNativeFour()
+        {
+            var connected=false;ICommonSession? lateSession=null;
+            EntityUid lateBody=default,lateMind=default,lateCard=default;
+            NetEntity netLateBody=default,netBench=default,netSilo=default;
+            FishingWorkbenchBoardPrintProbeComponent output=null!;
+            HashSet<EntityUid> produced=[];
+            Dictionary<string,EntityUid> paidParts=[];
+            HashSet<EntityUid> splitSheetInputs=[];
+            await using var other=await PoolManager.GetServerClient(new PoolSettings
+            {
+                Connected=false,Fresh=true,Destructive=true,Map=PoolManager.TestMap,
+            });
+            IEntityManager LateEntities()=>other.Client.ResolveDependency<IEntityManager>();
+            async Task Pump(int count)
+            {
+                for(var i=0;i<count;i++)
+                {
+                    await Pair.RunTicksSync(1);
+                    if(connected){await other.Client.WaitRunTicks(1);await other.Client.WaitIdleAsync();}
+                }
+            }
+            async Task Sync()
+            {
+                var start=Server.Timing.CurTick;
+                var timing=(IClientGameTiming)other.Client.Timing;
+                for(var i=0;i<240&&timing.LastRealTick<start;i++)await Pump(1);
+                Assert.That(timing.LastRealTick,Is.GreaterThanOrEqualTo(start));
+            }
+            async Task WaitServer(Func<bool> predicate,string reason)
+            {
+                for(var i=0;i<240;i++)
+                {
+                    await Pump(2);var done=false;await Server.WaitPost(()=>done=predicate());if(done)return;
+                }
+                Assert.Fail(reason);
+            }
+            async Task LateTarget(BoundKeyFunction key,NetEntity target)
+            {
+                async Task Send(BoundKeyState state)
+                {
+                    await other.Client.WaitPost(()=>
+                    {
+                        var cEnt=LateEntities();
+                        var cursor=cEnt.GetEntity(target);
+                        var actor=cEnt.GetEntity(netLateBody);
+                        Assert.That(other.Client.AttachedEntity,Is.EqualTo(actor));
+                        var input= cEnt.System<Robust.Client.GameObjects.InputSystem>();
+                        var manager=other.Client.ResolveDependency<IInputManager>();
+                        var timing=(IClientGameTiming)other.Client.Timing;
+                        var message=new ClientFullInputCmdMessage(timing.CurTick,timing.TickFraction,manager.NetworkBindMap.KeyFunctionID(key))
+                        {State=state,Coordinates=cEnt.GetComponent<TransformComponent>(cursor).Coordinates,Uid=cursor};
+                        input.HandleInputCommand(other.Client.Session,key,message);
+                    });
+                }
+                await Pump(3);await Send(BoundKeyState.Down);
+                try{await Pump(3);}finally{await Send(BoundKeyState.Up);}
+                await Pump(15);await Sync();
+            }
+            void LateAuthority()
+            {
+                Assert.That(lateSession!.UserId,Is.Not.EqualTo(owner.UserId));
+                Assert.That(lateSession.AttachedEntity,Is.EqualTo(lateBody));
+                Assert.That(mobState.IsAlive(lateBody),Is.True);
+                Assert.That(minds.TryGetMind(lateBody,out var actual,out var m),Is.True);
+                Assert.That(actual,Is.EqualTo(lateMind));Assert.That(m!.OwnedEntity,Is.EqualTo(lateBody));
+                Assert.That(m.CurrentEntity,Is.EqualTo(lateBody));Assert.That(m.IsVisitingEntity,Is.False);
+                Assert.That(stations.GetOwningStation(lateBody),Is.EqualTo(station));
+                Assert.That(accounts.GetPointComp(lateBody)?.Owner,Is.EqualTo(lateCard));
+                Assert.That(accounts.GetPointComp(lateBody)!.Value.Comp?.Points??0u,Is.Zero);
+                Assert.That(lifecycle.TryGetFirstEligibleReceipts(station,out var unchanged),Is.True);
+                Assert.That(unchanged,Is.EqualTo(priorMo));
+                Assert.That(unchanged.All(x=>x.User!=lateSession.UserId),Is.True);
+            }
+            int Amount(EntityUid machine,string id)=>SEntMan.System<SharedMaterialStorageSystem>().GetMaterialAmount(machine,id,localOnly:true);
+            void Stock(int ls,int lg,int lp,int ss,int sg,int sp)
+            {
+                Assert.That(Amount(familyBench,"Steel"),Is.EqualTo(ls));Assert.That(Amount(familyBench,"Glass"),Is.EqualTo(lg));Assert.That(Amount(familyBench,"Plastic"),Is.EqualTo(lp));
+                Assert.That(Amount(familySilo,"Steel"),Is.EqualTo(ss));Assert.That(Amount(familySilo,"Glass"),Is.EqualTo(sg));Assert.That(Amount(familySilo,"Plastic"),Is.EqualTo(sp));
+            }
+            // This is the existing controlled physical-sheet fixture, not a claim that the late
+            // player's normal job obtained these resources or toggled a player-facing silo switch.
+            void InsertSplitFixtureSheets(params (EntityUid Machine,string Name,int Count)[] lots)
+            {
+                var storage=SEntMan.System<SharedMaterialStorageSystem>();
+                foreach(var (machine,name,count) in lots)
+                    for(var i=0;i<count;i++)
+                    {
+                        var sheet=SSpawnAtPosition(name,AtStation(1,2));
+                        Assert.That(splitSheetInputs.Add(sheet),Is.True);
+                        Assert.That(SComp<ApcPowerReceiverComponent>(machine).Powered,Is.True);
+                        Assert.That(storage.TryInsertMaterialEntity(lateBody,sheet,machine),Is.True);
+                        Assert.That(SEntMan.IsQueuedForDeletion(sheet),Is.True);
+                    }
+            }
+            void CheckNativeSplitLink(bool powered)
+            {
+                var siloPower=SComp<ApcPowerReceiverComponent>(familySilo);
+                var benchPower=SComp<ApcPowerReceiverComponent>(familyBench);
+                Assert.That(siloPower.NeedsPower&&benchPower.NeedsPower,Is.True);
+                Assert.That(siloPower.PowerDisabled,Is.EqualTo(!powered));
+                Assert.That(siloPower.Powered,Is.EqualTo(powered));
+                Assert.That(benchPower.Powered&&!benchPower.PowerDisabled,Is.True);
+                Assert.That(SComp<OreSiloClientComponent>(familyBench).Silo,Is.EqualTo(familySilo));
+                Assert.That(SComp<OreSiloComponent>(familySilo).Clients,Does.Contain(familyBench));
+                Assert.That(SEntMan.System<SharedOreSiloSystem>().CanTransmitMaterials(familySilo,familyBench),Is.EqualTo(powered));
+            }
+            async Task LateAssemblyWithObservedWire(EntityUid rig,NetEntity netRig,Dictionary<FishingRigSlot,EntityUid> mounts)
+            {
+                var depot=SEntMan.System<FishingDepotSystem>();
+                var rigs=SEntMan.System<FishingRigSystem>();
+                F1NativeDepotViewProbeComponent probe=null!;
+                Verb? offer=null;var response=false;var requestId=++moVerbRequestId;
+                string expectedVerb=string.Empty;
+                await Server.WaitAssertion(()=>expectedVerb=Loc.GetString("fishing-depot-assembly-verb"));
+                Action<VerbsResponseEvent> handler=message=>
+                {
+                    if(message.Entity!=netBench||message.RequestId!=requestId)return;
+                    response=true;
+                    offer=message.Verbs?.Where(v=>v is AlternativeVerb&&!v.Disabled&&!v.ClientExclusive&&v.Text==expectedVerb).SingleOrDefault();
+                };
+                await other.Client.WaitPost(()=>
+                {
+                    probe=LateEntities().AddComponent<F1NativeDepotViewProbeComponent>(LateEntities().GetEntity(netBench));
+                    var verbs=LateEntities().System<Content.Client.Verbs.VerbSystem>();
+                    verbs.OnVerbsResponse+=handler;
+                    verbs.GetVerbs(netBench,other.Client.AttachedEntity!.Value,[typeof(AlternativeVerb)],out _,requestId:requestId);
+                });
+                try
+                {
+                    for(var i=0;i<30;i++)
+                    {
+                        await Pump(1);var seen=false;await other.Client.WaitPost(()=>seen=response);if(seen)break;
+                    }
+                    await other.Client.WaitAssertion(()=>{Assert.That(response,Is.True);Assert.That(offer,Is.Not.Null);});
+                    await other.Client.WaitPost(()=>LateEntities().System<Content.Client.Verbs.VerbSystem>().ExecuteVerb(netBench,offer!));
+                    await Pump(10);await Sync();
+                }
+                finally{await other.Client.WaitPost(()=>LateEntities().System<Content.Client.Verbs.VerbSystem>().OnVerbsResponse-=handler);}
+                await Server.WaitAssertion(()=>Assert.That(ui.IsUiOpen(familyBench,FishingDepotUiKey.Workbench,lateBody),Is.True));
+
+                async Task<FishingDepotViewMessage> AwaitView(ulong binding,uint ack,bool operation)
+                {
+                    FishingDepotViewMessage? confirmed=null;
+                    for(var i=0;i<60&&confirmed==null;i++)
+                    {
+                        await Pump(2);
+                        await other.Client.WaitPost(()=>
+                        {
+                            var actual=operation?probe.LastOperation:probe.Last;
+                            if(actual is {Binding:>0}&&(binding==0||actual.Binding==binding)&&actual.Acknowledged==ack)
+                                confirmed=actual;
+                        });
+                    }
+                    Assert.That(confirmed,Is.Not.Null,"Actual owner-specific native depot view/ack did not arrive.");
+                    if(operation)Assert.That(confirmed!.OperationResult,Is.EqualTo(FishingDepotResult.Success));
+                    return confirmed!;
+                }
+                var view=await AwaitView(0,0,false);
+                Assert.That(view.Snapshot.Status,Is.EqualTo(FishingDepotResult.Success));
+                async Task Send(FishingDepotCommand kind,NetEntity? item=null,FishingRigSlot? slot=null)
+                {
+                    var before=view;var sequence=before.Acknowledged+1;
+                    await other.Client.WaitPost(()=>LateEntities().System<SharedUserInterfaceSystem>().ClientSendUiMessage(
+                        LateEntities().GetEntity(netBench),FishingDepotUiKey.Workbench,
+                        new FishingDepotCommandMessage(before.Binding,sequence,kind,item,slot,
+                            before.Snapshot.InventoryGeneration,before.Snapshot.DraftId,before.Snapshot.Revision,before.Snapshot.ReadyTicket)));
+                    view=await AwaitView(before.Binding,sequence,true);
+                    await Server.WaitAssertion(()=>
+                    {
+                        var read=depot.GetSnapshot(lateBody,familyBench);
+                        Assert.That(view.Snapshot.DraftId,Is.EqualTo(read.DraftId));Assert.That(view.Snapshot.Revision,Is.EqualTo(read.Revision));
+                        Assert.That(view.Snapshot.ReadyTicket,Is.EqualTo(read.ReadyTicket));Assert.That(view.Snapshot.SelectedRig,Is.EqualTo(read.SelectedRig));
+                        Assert.That(view.Snapshot.Status,Is.EqualTo(read.Status));
+                    });
+                }
+                void AssertDraftUnmoved()
+                {
+                    Assert.That(containers.GetContainer(familyRack,FishingDepotSystem.RodsContainer).ContainedEntities,Is.EquivalentTo(new[]{rig}));
+                    Assert.That(containers.GetContainer(familyRack,FishingDepotSystem.StockContainer).ContainedEntities,Is.EquivalentTo(mounts.Values));
+                    Assert.That(containers.GetContainer(familyRack,FishingDepotSystem.ReadyContainer).ContainedEntities,Is.Empty);
+                    foreach(var slot in mounts.Keys)Assert.That(rigs.GetInstalledPart(rig,slot),Is.Null);
+                }
+                await Send(FishingDepotCommand.Begin,netRig);
+                await Server.WaitAssertion(AssertDraftUnmoved);
+                Assert.That(view.Snapshot.DraftId,Is.Not.Zero);Assert.That(view.Snapshot.SelectedRig,Is.EqualTo(netRig));
+                var stage=0u;
+                foreach(var slot in new[]{FishingRigSlot.Body,FishingRigSlot.Reel,FishingRigSlot.Line,FishingRigSlot.Terminal,FishingRigSlot.Float})
+                {
+                    NetEntity part=default;await Server.WaitAssertion(()=>part=SEntMan.GetNetEntity(mounts[slot]));
+                    await Send(FishingDepotCommand.Stage,part,slot);
+                    Assert.That(view.Snapshot.Revision,Is.EqualTo(++stage));
+                    Assert.That(view.Snapshot.DraftComplete,Is.EqualTo(stage==5));
+                    await Server.WaitAssertion(AssertDraftUnmoved);
+                }
+                await Send(FishingDepotCommand.Commit);
+                Assert.That(view.Snapshot.ReadyOutput,Is.EqualTo(netRig));Assert.That(view.Snapshot.ReadyTicket,Is.Not.Zero);
+                await Server.WaitAssertion(()=>
+                {
+                    Assert.That(containers.GetContainer(familyRack,FishingDepotSystem.RodsContainer).ContainedEntities,Is.Empty);
+                    Assert.That(containers.GetContainer(familyRack,FishingDepotSystem.StockContainer).ContainedEntities,Is.Empty);
+                    Assert.That(containers.GetContainer(familyRack,FishingDepotSystem.ReadyContainer).ContainedEntities,Is.EquivalentTo(new[]{rig}));
+                    foreach(var (slot,item) in mounts)Assert.That(rigs.GetInstalledPart(rig,slot),Is.EqualTo(item));
+                });
+                await Send(FishingDepotCommand.Collect,netRig);
+                Assert.That(view.Snapshot.ReadyTicket,Is.Zero);Assert.That(view.Snapshot.ReadyOutput,Is.Null);
+                await Server.WaitAssertion(()=>
+                {
+                    Assert.That(hands.IsHolding(lateBody,rig),Is.True);
+                    foreach(var (slot,item) in mounts)Assert.That(rigs.GetInstalledPart(rig,slot),Is.EqualTo(item));
+                    Assert.That(containers.GetContainer(familyRack,FishingDepotSystem.ReadyContainer).ContainedEntities,Is.Empty);
+                });
+                await other.Client.WaitPost(()=>
+                {
+                    Assert.That(LateEntities().System<SharedUserInterfaceSystem>().TryGetOpenUi(LateEntities().GetEntity(netBench),FishingDepotUiKey.Workbench,out var panel),Is.True);
+                    panel!.Close();
+                });
+                await Pump(8);await Sync();
+            }
+            try
+            {
+                // Connect after the real original blueprint has already unlocked shared knowledge.
+                await other.Client.Connect(Server);connected=true;
+                await WaitServer(()=>
+                {
+                    lateSession=Server.ResolveDependency<IPlayerManager>().Sessions.SingleOrDefault(p=>p.UserId!=owner.UserId&&p.Status==SessionStatus.InGame);
+                    return lateSession!=null;
+                },"Distinct real late network client did not connect.");
+                await Server.WaitAssertion(()=>
+                {
+                    Assert.That(lateSession!.AttachedEntity,Is.Null);
+                    ticker.PlayerJoinGame(lateSession,silent:true);
+                });
+                await Pump(4);
+                await Server.WaitAssertion(()=>
+                {
+                    Assert.That(lateSession!.AttachedEntity,Is.Null);
+                    lateBody=SSpawnAtPosition("MobHuman",AtStation(1,2));
+                    lateCard=SSpawnAtPosition("PassengerIDCard",AtStation(1,2));
+                    var uniform=SSpawnAtPosition("ClothingUniformJumpsuitColorGrey",AtStation(1,2));
+                    Assert.That(inventory.TryEquip(lateBody,uniform,"jumpsuit"),Is.True);
+                    Assert.That(inventory.TryEquip(lateBody,lateCard,"id"),Is.True);
+                    var created=minds.CreateMind(lateSession.UserId,"Late F1 payer");lateMind=created.Owner;
+                    minds.TransferTo(lateMind,lateBody,mind:created.Comp);
+                    netLateBody=SEntMan.GetNetEntity(lateBody);netBench=SEntMan.GetNetEntity(familyBench);netSilo=SEntMan.GetNetEntity(familySilo);
+                    LateAuthority();
+                    Stock(0,0,0,0,0,0);
+                    // The native link migrates all existing local material balances into the silo.
+                    // Begin with only remote original inputs, then actually link via the late BUI.
+                    Assert.That(SComp<OreSiloClientComponent>(familyBench).Silo,Is.Null);
+                    InsertSplitFixtureSheets((familySilo,"SheetSteel1",1),(familySilo,"SheetPlastic1",2));
+                    Stock(0,0,0,100,0,200);
+                    Assert.That(splitSheetInputs.Count,Is.EqualTo(3));
+                    output=SEntMan.AddComponent<FishingWorkbenchBoardPrintProbeComponent>(familyBench);
+                    Assert.That(output.Count,Is.Zero);
+                });
+                await other.Client.WaitPost(()=>other.Client.ResolveDependency<IStateManager>().RequestStateChange<GameplayState>());
+                await Pump(12);await Sync();
+                await other.Client.WaitAssertion(()=>Assert.That(other.Client.AttachedEntity,Is.EqualTo(LateEntities().GetEntity(netLateBody))));
+                await LateTarget(ContentKeyFunctions.ActivateItemInWorld,netSilo);
+                await Server.WaitAssertion(()=>Assert.That(ui.IsUiOpen(familySilo,OreSiloUiKey.Key,lateBody),Is.True));
+                await other.Client.WaitPost(()=>LateEntities().System<SharedUserInterfaceSystem>().ClientSendUiMessage(
+                    LateEntities().GetEntity(netSilo),OreSiloUiKey.Key,new ToggleOreSiloClientMessage(netBench)));
+                await Pump(10);await Sync();
+                await Server.WaitAssertion(()=>
+                {
+                    LateAuthority();CheckNativeSplitLink(powered:true);
+                    Stock(0,0,0,100,0,200);
+                    Assert.That(splitSheetInputs.All(SEntMan.Deleted),Is.True);
+                    var storage=SEntMan.System<SharedMaterialStorageSystem>();
+                    Assert.That(storage.GetMaterialAmount(familyBench,"Steel"),Is.EqualTo(100));
+                    Assert.That(storage.GetMaterialAmount(familyBench,"Glass"),Is.Zero);
+                    Assert.That(storage.GetMaterialAmount(familyBench,"Plastic"),Is.EqualTo(200));
+                    Mark($"distinct late body={lateBody} actual silo BUI link accepted; zero local stock, three original physical silo sheets retired; remote steel100/glass0/plastic200");
+                });
+                await other.Client.WaitPost(()=>
+                {
+                    Assert.That(LateEntities().System<SharedUserInterfaceSystem>().TryGetOpenUi(LateEntities().GetEntity(netSilo),OreSiloUiKey.Key,out var panel),Is.True);panel!.Close();
+                });
+                await Pump(10);await Sync();
+                // Same actual receiver-off comparator as FishingWorkbenchStationProgressionTest.
+                // A material silo has no ordinary PowerSwitch verb. This controlled power seam is
+                // not a player action or a material seed. Keep the actual link, powered bench and
+                // original finite net; let normal simulation report the receiver state.
+                await Server.WaitAssertion(()=>
+                {
+                    Assert.That(ui.IsUiOpen(familySilo,OreSiloUiKey.Key,lateBody),Is.False);
+                    CheckNativeSplitLink(powered:true);
+                    SEntMan.System<PowerReceiverSystem>().SetPowerDisabled(familySilo,true);
+                });
+                await WaitServer(()=>!SComp<ApcPowerReceiverComponent>(familySilo).Powered,
+                    "Actual linked silo receiver did not go offline for the controlled physical local insertion.");
+                await Server.WaitAssertion(()=>
+                {
+                    LateAuthority();CheckNativeSplitLink(powered:false);
+                    Stock(0,0,0,100,0,200);
+                    InsertSplitFixtureSheets((familyBench,"SheetSteel1",1),(familyBench,"SheetGlass1",1),(familyBench,"SheetPlastic1",2));
+                    Stock(100,100,200,100,0,200);
+                    Assert.That(splitSheetInputs.Count,Is.EqualTo(7));
+                    var storage=SEntMan.System<SharedMaterialStorageSystem>();
+                    Assert.That(storage.GetMaterialAmount(familyBench,"Steel"),Is.EqualTo(100));
+                    Assert.That(storage.GetMaterialAmount(familyBench,"Glass"),Is.EqualTo(100));
+                    Assert.That(storage.GetMaterialAmount(familyBench,"Plastic"),Is.EqualTo(200));
+                    Mark($"actual linked silo offline, bench powered; four original physical local sheets accepted; local S100/G100/P200, remote S100/G0/P200; restoring actual receiver");
+                    SEntMan.System<PowerReceiverSystem>().SetPowerDisabled(familySilo,false);
+                });
+                await WaitServer(()=>SComp<ApcPowerReceiverComponent>(familySilo).Powered,
+                    "Actual linked silo receiver did not restore power after physical local insertion.");
+                await Sync();
+                await Server.WaitAssertion(()=>
+                {
+                    LateAuthority();Stock(100,100,200,100,0,200);
+                    CheckNativeSplitLink(powered:true);
+                    Assert.That(splitSheetInputs.All(SEntMan.Deleted),Is.True);
+                    Assert.That(splitSheetInputs.Count,Is.EqualTo(7));
+                    var storage=SEntMan.System<SharedMaterialStorageSystem>();
+                    Assert.That(storage.GetMaterialAmount(familyBench,"Steel"),Is.EqualTo(200));
+                    Assert.That(storage.GetMaterialAmount(familyBench,"Glass"),Is.EqualTo(100));
+                    Assert.That(storage.GetMaterialAmount(familyBench,"Plastic"),Is.EqualTo(400));
+                    Assert.That(CheckHubPower(),Is.GreaterThan(0f));
+                    Assert.That(output.Count,Is.Zero);
+                    Mark("actual powered original silo restored, same native link; seven original physical sheets consumed, exact split S100/G100/P200 + S100/G0/P200, no output, no extra grant; proceed actual late paid queue");
+                });
+                await LateTarget(ContentKeyFunctions.ActivateItemInWorld,netBench);
+                await Server.WaitAssertion(()=>Assert.That(ui.IsUiOpen(familyBench,LatheUiKey.Key,lateBody),Is.True));
+                await other.Client.WaitAssertion(()=>
+                {
+                    var cUi=LateEntities().System<SharedUserInterfaceSystem>();
+                    Assert.That(cUi.TryGetUiState<LatheUpdateState>(LateEntities().GetEntity(netBench),LatheUiKey.Key,out var state),Is.True);
+                    foreach(var id in FishingResearchLifecycleSystem.FirstFamilyRecipes)
+                        Assert.That(state!.Recipes.Any(x=>x.Id==id),Is.True,id);
+                    var menu=other.Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<LatheMenu>().Single(w=>w.IsOpen);
+                    var status=CatalogueControls(menu).OfType<RichTextLabel>().Single(label=>label.Name=="FishingMudwaterCatalogue");
+                    Assert.That(status.VisibleInTree,Is.True);
+                    Assert.That(status.GetMessage(),Is.EqualTo(Loc.GetString("fishing-research-catalogue",("available",4),("total",4))));
+                });
+                // Actual paid native queue, remote first: Tele consumes remote steel/plastic + local glass;
+                // Rear consumes local steel + remote plastic; line/pencil consume the remaining local plastics.
+                var expected=new[]{(100,0,200,0,0,100),(0,0,200,0,0,0),(0,0,100,0,0,0),(0,0,0,0,0,0)};
+                var index=0;
+                foreach(var id in FishingResearchLifecycleSystem.FirstFamilyRecipes)
+                {
+                    await other.Client.WaitPost(()=>LateEntities().System<SharedUserInterfaceSystem>().ClientSendUiMessage(
+                        LateEntities().GetEntity(netBench),LatheUiKey.Key,new LatheQueueRecipeMessage(id,1)));
+                    await WaitServer(()=>SComp<LatheComponent>(familyBench).CurrentRecipe?.Id==id&&SComp<LatheComponent>(familyBench).CurrentRecipeActor==lateBody,
+                        "Native queue never admitted the distinct late player's paid recipe: "+id);
+                    var target=++index;
+                    await Server.WaitAssertion(()=>
+                    {
+                        var (ls,lg,lp,ss,sg,sp)=expected[target-1];Stock(ls,lg,lp,ss,sg,sp);
+                        LateAuthority();
+                    });
+                    await WaitServer(()=>output.Count==target,"Actual paid physical output never appeared: "+id);
+                    await Server.WaitAssertion(()=>
+                    {
+                        Assert.That(output.Count,Is.EqualTo(target));Assert.That(produced.Add(output.Output),Is.True);
+                        Assert.That(Id(output.Output),Is.EqualTo(id));Assert.That(SComp<TransformComponent>(output.Output).GridUid,Is.EqualTo(grid));
+                        Assert.That(paidParts.TryAdd(id,output.Output),Is.True);
+                    });
+                }
+                await other.Client.WaitPost(()=>LateEntities().System<SharedUserInterfaceSystem>().ClientSendUiMessage(
+                    LateEntities().GetEntity(netBench),LatheUiKey.Key,new LatheQueueRecipeMessage(FishingResearchLifecycleSystem.FirstFamilyRecipes[0],1)));
+                await Pump(Pair.SecondsToTicks(5));await Sync();
+                await Server.WaitAssertion(()=>
+                {
+                    Stock(0,0,0,0,0,0);LateAuthority();Assert.That(output.Count,Is.EqualTo(4));
+                    Assert.That(produced.Count,Is.EqualTo(4));Assert.That(produced.Any(SEntMan.Deleted),Is.False);
+                    Assert.That(SComp<LatheComponent>(familyBench).Queue,Is.Empty);Assert.That(SComp<LatheComponent>(familyBench).CurrentRecipe,Is.Null);
+                    Assert.That(familyFragments.All(SEntMan.Deleted),Is.True);Assert.That(SEntMan.Deleted(familyBlueprint),Is.True);
+                    Assert.That(lifecycle.TryGetFirstEligibleReceipts(station,out var retained),Is.True);Assert.That(retained,Is.EqualTo(priorMo));
+                });
+
+                // Starter chassis and Barbed hook are ordinary station starting research, not a
+                // new F1 grant. Same distinct late actor pays their real existing costs as well.
+                await Server.WaitAssertion(()=>
+                {
+                    var research=SEntMan.System<ResearchSystem>();
+                    Assert.That(research.TryGetClientServer(familyBench,out var linked,out _),Is.True);
+                    Assert.That(linked,Is.EqualTo(familyResearch));
+                    var lathe=SEntMan.System<LatheSystem>();
+                    foreach(var id in new[]{"ArcaneFishingRig","ArcaneFishingTackleHookBarbed"})
+                        Assert.That(lathe.GetAvailableRecipes(familyBench,SComp<LatheComponent>(familyBench)).Any(x=>x.Id==id),Is.True,id);
+                    var storage=SEntMan.System<SharedMaterialStorageSystem>();
+                    foreach(var material in new[]{"SheetSteel1","SheetSteel1","SheetPlastic1"})
+                    {
+                        var physical=SSpawnAtPosition(material,AtStation(1,2));
+                        Assert.That(storage.TryInsertMaterialEntity(lateBody,physical,familySilo),Is.True);
+                    }
+                    Stock(0,0,0,200,0,100);
+                });
+                foreach(var recipe in new[]{"ArcaneFishingRig","ArcaneFishingTackleHookBarbed"})
+                {
+                    await other.Client.WaitPost(()=>LateEntities().System<SharedUserInterfaceSystem>().ClientSendUiMessage(
+                        LateEntities().GetEntity(netBench),LatheUiKey.Key,new LatheQueueRecipeMessage(recipe,1)));
+                    await WaitServer(()=>SComp<LatheComponent>(familyBench).CurrentRecipe?.Id==recipe&&SComp<LatheComponent>(familyBench).CurrentRecipeActor==lateBody,
+                        "Starter recipe did not admit genuine late actor payment: "+recipe);
+                    await Server.WaitAssertion(()=>
+                    {
+                        if(recipe=="ArcaneFishingRig")Stock(0,0,0,100,0,0);else Stock(0,0,0,0,0,0);
+                        LateAuthority();
+                    });
+                    var target=++index;
+                    await WaitServer(()=>output.Count==target,"Actual paid starter item not produced: "+recipe);
+                    await Server.WaitAssertion(()=>
+                    {
+                        Assert.That(Id(output.Output),Is.EqualTo(recipe));Assert.That(produced.Add(output.Output),Is.True);
+                        Assert.That(paidParts.TryAdd(recipe,output.Output),Is.True);
+                        Assert.That(SComp<TransformComponent>(output.Output).GridUid,Is.EqualTo(grid));
+                    });
+                }
+                await other.Client.WaitPost(()=>
+                {
+                    Assert.That(LateEntities().System<SharedUserInterfaceSystem>().TryGetOpenUi(LateEntities().GetEntity(netBench),LatheUiKey.Key,out var panel),Is.True);
+                    panel!.Close();
+                });
+                await Pump(10);await Sync();
+                await Server.WaitAssertion(()=>
+                {
+                    Assert.That(output.Count,Is.EqualTo(6));Assert.That(produced.Count,Is.EqualTo(6));
+                    Assert.That(produced.Any(SEntMan.Deleted),Is.False);Stock(0,0,0,0,0,0);
+                    Assert.That(links.ToggleLink(lateBody,familyBench,familyRack,FishingDepotSystem.SourcePort,FishingDepotSystem.SinkPort),Is.True);
+                    Assert.That(links.GetLinkedSinks((familyBench,SComp<DeviceLinkSourceComponent>(familyBench)),FishingDepotSystem.SourcePort),Does.Contain(familyRack));
+                });
+                var rig=paidParts["ArcaneFishingRig"];
+                var mounts=new Dictionary<FishingRigSlot,EntityUid>
+                {
+                    [FishingRigSlot.Body]=paidParts["ArcaneFishingBodyFloatTele"],
+                    [FishingRigSlot.Reel]=paidParts["ArcaneFishingTackleReelRearSpin"],
+                    [FishingRigSlot.Line]=paidParts["ArcaneFishingTackleLineMono018"],
+                    [FishingRigSlot.Terminal]=paidParts["ArcaneFishingTackleHookBarbed"],
+                    [FishingRigSlot.Float]=paidParts["ArcaneFishingTackleFloatPencil"],
+                };
+                NetEntity netRack=default,netRig=default;
+                await Server.WaitAssertion(()=>{netRack=SEntMan.GetNetEntity(familyRack);netRig=SEntMan.GetNetEntity(rig);});
+                // Actual late client pickup and held-item use on the linked physical rack; never
+                // spawn, clone, insert a test part, or alter the production containers directly.
+                foreach(var item in mounts.Values.Prepend(rig))
+                {
+                    NetEntity netItem=default;
+                    await Server.WaitAssertion(()=>
+                    {
+                        Assert.That(hands.GetActiveItem(lateBody),Is.Null);
+                        Assert.That(interactions.InRangeUnobstructed(lateBody,item),Is.True);
+                        netItem=SEntMan.GetNetEntity(item);
+                    });
+                    await LateTarget(EngineKeyFunctions.Use,netItem);
+                    await Server.WaitAssertion(()=>Assert.That(hands.GetActiveItem(lateBody),Is.EqualTo(item)));
+                    await LateTarget(EngineKeyFunctions.Use,netRack);
+                    await Server.WaitAssertion(()=>
+                    {
+                        Assert.That(hands.IsHolding(lateBody,item),Is.False);
+                        var bin=containers.GetContainer(familyRack,item==rig?FishingDepotSystem.RodsContainer:FishingDepotSystem.StockContainer);
+                        Assert.That(bin.ContainedEntities,Does.Contain(item));
+                        Assert.That(containers.TryGetContainingContainer(item,out var actual)&&ReferenceEquals(bin,actual),Is.True);
+                    });
+                }
+                await LateAssemblyWithObservedWire(rig,netRig,mounts);
+                await Server.WaitAssertion(()=>
+                {
+                    LateAuthority();Stock(0,0,0,0,0,0);
+                    Assert.That(output.Count,Is.EqualTo(6));Assert.That(produced.Count,Is.EqualTo(6));
+                    Assert.That(produced.Any(SEntMan.Deleted),Is.False);
+                    Assert.That(hands.IsHolding(lateBody,rig),Is.True);
+                    var rigs=SEntMan.System<FishingRigSystem>();
+                    Assert.That(rigs.TryCaptureFloatRig(rig,out var actual),Is.True);
+                    Assert.That(actual.Body,Is.EqualTo(mounts[FishingRigSlot.Body]));
+                    Assert.That(actual.Reel,Is.EqualTo(mounts[FishingRigSlot.Reel]));
+                    Assert.That(actual.Line,Is.EqualTo(mounts[FishingRigSlot.Line]));
+                    Assert.That(actual.Terminal,Is.EqualTo(mounts[FishingRigSlot.Terminal]));
+                    Assert.That(actual.Float,Is.EqualTo(mounts[FishingRigSlot.Float]));
+                    Assert.That(rigs.GetInstalledPart(rig,FishingRigSlot.Accessory),Is.Null);
+                    Assert.That(actual.Balance,Is.EqualTo(FishingGearWikiRatings.Resolve("ArcaneFishingBodyFloatTele","ArcaneFishingTackleReelRearSpin","ArcaneFishingTackleLineMono018")));
+                    Assert.That(actual.Balance.LoadedLineM,Is.EqualTo(75));
+                    Assert.That(actual.Balance.FailureLimitKgf,Is.EqualTo(1.40));
+                    Assert.That(actual.Balance.LineOutsideRecommendation,Is.False);
+                    Assert.That(actual.Balance.RetrieveTilesPerSecond,Is.EqualTo(2.38).Within(1e-8));
+                    Assert.That(SEntMan.System<FishingDepotSystem>().GetSnapshot(lateBody,familyBench).ReadyTicket,Is.Zero);
+                });
+                // This captures a physically supported Float rig and its exact mounted parts. A
+                // subsequent personal Bitrun entry/cast, and RU175 large-batch refund, are independent gates.
+            }
+            finally
+            {
+                if(connected)
+                {
+                    await other.Client.WaitPost(()=>
+                    {
+                        other.Client.ResolveDependency<IInputManager>().ReleaseAllKeys();
+                        var net=other.Client.ResolveDependency<IClientNetManager>();
+                        if(net.ServerChannel is {IsConnected:true})net.ClientDisconnect("F1 late native payer cleanup");
+                    });
+                    if(lateSession!=null)await WaitServer(()=>lateSession.Status==SessionStatus.Disconnected,"Late client did not disconnect.");
+                    await other.Client.WaitAssertion(()=>Assert.That(other.Client.Session,Is.Null));
+                    await other.Server.WaitAssertion(()=>Assert.That(other.Server.ResolveDependency<IPlayerManager>().Sessions,Is.Empty));
+                    other.Client.SetConnectTarget(other.Server);connected=false;
+                }
+                await other.CleanReturnAsync();
+            }
+        }
+
         HashSet<EntityUid> MoEntities(string proto)
         {
             HashSet<EntityUid> found=[];
@@ -1225,8 +2157,8 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
         {
             CheckStationAuthority();
             Assert.That(SComp<QuantumServerComponent>(server),Is.SameAs(run));
-            Assert.That(apcs,Has.Count.EqualTo(24));
-            Assert.That(cables,Has.Count.EqualTo(29));
+            Assert.That(apcs,Has.Count.EqualTo(claimFragments ? 144 : 24));
+            Assert.That(cables,Has.Count.EqualTo(claimFragments ? 154 : 29));
             var net=SComp<ApcPowerProviderComponent>(apcs[0]).Net;
             Assert.That(net,Is.Not.Null);
             foreach(var uid in apcs.Concat(cables))
@@ -1248,7 +2180,7 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
             Assert.That(SComp<ApcPowerReceiverComponent>(gravityGenerator).Load,Is.EqualTo(500f));
             Assert.That(SEntMan.System<ByteforgeSystem>().HasLinkedByteforge(server,run),Is.True);
             var charges=apcs.Select(uid=>batteries.GetCharge(uid)).ToArray();
-            Assert.That(charges.Sum(c=>c.MaxCharge),Is.EqualTo(4_800_000f));
+            Assert.That(charges.Sum(c=>c.MaxCharge),Is.EqualTo(claimFragments ? 28_800_000f : 4_800_000f));
             var total=charges.Sum(c=>c.Charge);
             Assert.That(total,Is.GreaterThan(0f));
             return total;
@@ -1301,12 +2233,367 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
             return found;
         }
 
+        // Observe an inconsistent expected set before the unchanged exact assertion, not after it.
+        // The old failure had no transform/queued readback. Do not forgive missing, displaced or deleted UIDs.
+        void ObserveStationRewardSet(IEnumerable<EntityUid> expected)
+        {
+            var wanted=expected.ToHashSet();var current=StationRewardCrates();
+            if(wanted.SetEquals(current))return;
+            foreach(var uid in wanted.Union(current).OrderBy(x=>x.Id))
+            {
+                if(SEntMan.Deleted(uid))
+                {
+                    Mark($"station reward set mismatch: uid={uid} expected={wanted.Contains(uid)} deleted=true queued={SEntMan.IsQueuedForDeletion(uid)}");
+                    continue;
+                }
+                var tx=SComp<TransformComponent>(uid);
+                var p=SComp<PhysicsComponent>(uid);
+                Mark($"station reward set mismatch: uid={uid} expected={wanted.Contains(uid)} proto={Id(uid)} pos={tx.Coordinates} parent={tx.ParentUid} grid={tx.GridUid} map={tx.MapUid} queued={SEntMan.IsQueuedForDeletion(uid)} velocity={p.LinearVelocity} angular={p.AngularVelocity}");
+            }
+        }
+
+        void CheckLiveStationReward(EntityUid crate,HashSet<EntityUid> originals)
+        {
+            Assert.That(SEntMan.Deleted(crate)||SEntMan.IsQueuedForDeletion(crate),Is.False);
+            Assert.That(Id(crate),Is.EqualTo("CrateBitrunSecureReward"));
+            var tx=SComp<TransformComponent>(crate);
+            Assert.That(tx.ParentUid,Is.EqualTo(grid));
+            Assert.That(tx.GridUid,Is.EqualTo(grid));
+            Assert.That(tx.MapUid,Is.EqualTo(map));
+            Assert.That(tx.Anchored,Is.False);
+            Assert.That(containers.TryGetContainingContainer(crate,out _),Is.False);
+            Assert.That(maps.TryGetTileRef(grid,SComp<MapGridComponent>(grid),tx.Coordinates,out var floor)&&!floor.Tile.IsEmpty,Is.True);
+            var storage=SComp<EntityStorageComponent>(crate).Contents;
+            Assert.That(originals,Is.Not.Empty);
+            Assert.That(storage.ContainedEntities,Is.EquivalentTo(originals));
+            Assert.That(originals.All(uid=>!SEntMan.Deleted(uid)&&!SEntMan.IsQueuedForDeletion(uid)&&
+                containers.TryGetContainingContainer(uid,out var actual)&&ReferenceEquals(actual,storage)),Is.True);
+        }
+
+        void CheckParkedStationRewards()
+        {
+            foreach(var (crate,parked) in parkedRewards)
+            {
+                CheckLiveStationReward(crate,parked.Contents);
+                var tx=SComp<TransformComponent>(crate);
+                Assert.That(maps.TileIndicesFor(grid,SComp<MapGridComponent>(grid),tx.Coordinates),Is.EqualTo(parked.Bay));
+                Assert.That(Vector2.Distance(tx.Coordinates.Position,AtStation(parked.Bay.X,parked.Bay.Y).Position),Is.LessThanOrEqualTo(.25f));
+                Assert.That(SComp<PullableComponent>(crate).Puller,Is.Null);
+                Assert.That(SComp<PullableComponent>(crate).PullJointId,Is.Null);
+                Assert.That(SEntMan.HasComponent<PullMovingComponent>(crate),Is.False);
+                Assert.That(SComp<PhysicsComponent>(crate).LinearVelocity.Length(),Is.LessThan(.05f));
+                Assert.That(MathF.Abs(SComp<PhysicsComponent>(crate).AngularVelocity),Is.LessThan(.05f));
+            }
+        }
+
+        async Task ParkOriginalStationReward(EntityUid crate,HashSet<EntityUid> originals,int index)
+        {
+            Assert.That(claimFragments,Is.True);
+            Assert.That(index,Is.InRange(0,10));
+            // Eleven bays, each with a separate approach cell; a clear central drag aisle and
+            // 2-tile row spacing avoid collision with prior rewards. No item/transform placement.
+            var side=index%2==0?-1:1;
+            var bay=new Vector2i(side*2,-4-2*(index/2));
+            var stand=new Vector2i(side,bay.Y);
+            NetEntity netGrid=default;
+            string? dragJoint=null;
+            var powerAndHistoryBefore=0;
+            uint accountBefore=0;
+            int pulseBeforeParking=0;
+            FishingStationRunReceipt[] historyBefore=[];
+            await Server.WaitAssertion(()=>
+            {
+                StationOwner();
+                Assert.That(parkedRewards.Count,Is.EqualTo(index));
+                Assert.That(parkedRewards.ContainsKey(crate),Is.False);
+                Assert.That(parkedRewards.Values.Select(x=>x.Bay),Does.Not.Contain(bay));
+                CheckParkedStationRewards();
+                CheckLiveStationReward(crate,originals);
+                Assert.That(Vector2.Distance(transform.GetWorldPosition(crate),transform.GetWorldPosition(byteforge)),Is.LessThanOrEqualTo(1f));
+                Assert.That(SComp<PullerComponent>(body).Pulling,Is.Null);
+                Assert.That(SComp<PullableComponent>(crate).Puller,Is.Null);
+                Assert.That(SComp<InputMoverComponent>(body).CanMove,Is.True);
+                Assert.That(SEntMan.System<SharedGravitySystem>().IsWeightless(body),Is.False);
+                Assert.That(maps.TryGetTileRef(grid,SComp<MapGridComponent>(grid),bay,out var tile)&&!tile.Tile.IsEmpty,Is.True);
+                Assert.That(lifecycle.TryGetStationRunReceipts(station,out var received),Is.True);
+                historyBefore=received.ToArray();
+                if(index>0)
+                {
+                    Assert.That(acceptedReceipt,Is.Not.Null);
+                    Assert.That(historyBefore.Last(),Is.EqualTo(acceptedReceipt!.Value));
+                    Assert.That(acceptedReceipt.Value.Reward,Is.EqualTo(crate));
+                    Assert.That(acceptedReceipt.Value.RewardContents,Is.EquivalentTo(originals));
+                }
+                else Assert.That(historyBefore,Is.Empty);
+                powerAndHistoryBefore=run.Points;accountBefore=AccountPoints();pulseBeforeParking=SComp<ByteforgeComponent>(byteforge).VisualPulseSerial;
+                netGrid=SEntMan.GetNetEntity(grid);
+                Mark($"same original body={body} prepares ordinary station parking crate={crate} at {SComp<TransformComponent>(crate).Coordinates}; exact unopened originals={string.Join(",",originals)} destination={bay}");
+            });
+            await WalkCells([(0,1)]);
+            await PressTarget(ContentKeyFunctions.TryPullObject,crate);
+            await Server.WaitAssertion(()=>
+            {
+                CheckLiveStationReward(crate,originals);
+                Assert.That(SComp<PullerComponent>(body).Pulling,Is.EqualTo(crate));
+                Assert.That(SComp<PullableComponent>(crate).Puller,Is.EqualTo(body));
+                dragJoint=SComp<PullableComponent>(crate).PullJointId;
+                Assert.That(dragJoint,Is.Not.Null);
+            });
+            var south=Enumerable.Range(bay.Y,-bay.Y+1).Reverse().Select(y=>(0,y)).Append((stand.X,stand.Y)).ToArray();
+            await WalkParkingCells(south,pulling:true);
+            // Move a small distance inside the adjacent approach cell so the actual pointer is
+            // within the original pull joint's max length. Normal held movement only, no coordinate write.
+            await Key(EngineKeyFunctions.Walk,BoundKeyState.Down);
+            try{await WalkAxis(AtStation(stand.X,stand.Y).Position.X+side*.25f,true);}
+            finally{await Key(EngineKeyFunctions.Walk,BoundKeyState.Up);}
+            await Pair.RunTicksSync(15);await Pair.RunUntilSynced();
+            await Server.WaitAssertion(()=>
+            {
+                CheckDrag();
+                var tx=SComp<TransformComponent>(body);
+                Assert.That(maps.TileIndicesFor(grid,SComp<MapGridComponent>(grid),tx.Coordinates),Is.EqualTo(stand));
+                Assert.That(SComp<PhysicsComponent>(body).LinearVelocity.Length(),Is.LessThan(.05f));
+                var target=AtStation(bay.X,bay.Y);
+                var targetDistance=Vector2.Distance(tx.Coordinates.Position,target.Position);
+                Assert.That(targetDistance,Is.LessThan(1f));
+                var joints=SComp<JointComponent>(body).GetJoints;
+                Assert.That(joints.TryGetValue(dragJoint!,out var actualJoint),Is.True);
+                Assert.That(actualJoint,Is.TypeOf<DistanceJoint>());
+                Assert.That(((DistanceJoint)actualJoint!).MaxLength,Is.GreaterThan(targetDistance));
+                Assert.That(Vector2.Distance(SComp<TransformComponent>(crate).Coordinates.Position,target.Position),Is.GreaterThan(.3f));
+            });
+            // One ordinary client pointer input on the actual replicated dry grid position. The
+            // native PullController chooses the physical motion; no direct event or server teleport.
+            await Pair.RunTicksSync(3);
+            await SendParkingPointer(BoundKeyState.Down);
+            try
+            {
+                await Pair.RunTicksSync(3);
+                await Server.WaitAssertion(()=>
+                {
+                    CheckDrag();
+                    var motion=SComp<PullMovingComponent>(crate);
+                    Assert.That(Vector2.DistanceSquared(transform.ToMapCoordinates(motion.MovingTo).Position,
+                        transform.ToMapCoordinates(AtStation(bay.X,bay.Y)).Position),Is.LessThan(.000001f));
+                    Mark($"native station crate pointer accepted original={crate} same joint={dragJoint} destination={motion.MovingTo}");
+                });
+            }
+            finally{await SendParkingPointer(BoundKeyState.Up);}
+            var settled=false;
+            for(var window=0;!settled&&window<20;window++)
+            {
+                await Pair.RunTicksSync(15);await Pair.RunUntilSynced();
+                await Server.WaitAssertion(()=>
+                {
+                    CheckDrag();
+                    var tx=SComp<TransformComponent>(crate);
+                    settled=!SEntMan.HasComponent<PullMovingComponent>(crate)&&
+                        Vector2.Distance(tx.Coordinates.Position,AtStation(bay.X,bay.Y).Position)<=.25f&&
+                        maps.TileIndicesFor(grid,SComp<MapGridComponent>(grid),tx.Coordinates)==bay&&
+                        SComp<PhysicsComponent>(crate).LinearVelocity.Length()<.05f&&
+                        MathF.Abs(SComp<PhysicsComponent>(crate).AngularVelocity)<.05f;
+                });
+            }
+            Assert.That(settled,Is.True,"Original station reward failed to settle within its distinct dry bay through one native pointer input.");
+            await PressTarget(ContentKeyFunctions.TryPullObject,crate);
+            await Pair.RunTicksSync(15);await Pair.RunUntilSynced();
+            await Server.WaitAssertion(()=>
+            {
+                StationOwner();
+                Assert.That(SComp<PullerComponent>(body).Pulling,Is.Null);
+                Assert.That(parkedRewards.TryAdd(crate,(bay,originals.ToHashSet())),Is.True);
+                CheckParkedStationRewards();
+                Mark($"ordinary native station reward parked original={crate} at {SComp<TransformComponent>(crate).Coordinates}; bay={bay} released, same unopened contents and stable physical grid");
+            });
+            // Return to the same console approach, through the clear aisle, not through any bay.
+            await WalkParkingCells(new[]{(0,bay.Y)}.Concat(Enumerable.Range(bay.Y+1,1-bay.Y).Select(y=>(0,y))).Append((1,1)).ToArray(),pulling:false);
+            await Server.WaitAssertion(()=>
+            {
+                StationOwner();CheckParkedStationRewards();
+                CheckAt(SComp<TransformComponent>(body).Coordinates.Position,1,1);
+                Assert.That(SComp<PullerComponent>(body).Pulling,Is.Null);
+                Assert.That(interactions.InRangeUnobstructed(body,console),Is.True);
+                Assert.That(SComp<PhysicsComponent>(body).LinearVelocity.Length(),Is.LessThan(.05f));
+                Assert.That(lifecycle.TryGetStationRunReceipts(station,out var after),Is.True);
+                Assert.That(after,Is.EqualTo(historyBefore));
+                Assert.That(run.Points,Is.EqualTo(powerAndHistoryBefore));
+                Assert.That(AccountPoints(),Is.EqualTo(accountBefore));
+                Assert.That(SComp<ByteforgeComponent>(byteforge).VisualPulseSerial,Is.EqualTo(pulseBeforeParking));
+                if(index==0)CheckStationReward();else CheckMoStationRewards();
+            });
+
+            // The original generic and two-cell Texas cache walkers are deliberately unchanged.
+            // Both native parking paths use one same-cell settle/perpendicular correction at most per
+            // exact intended station aisle cell. The loaded branch keeps its original joint gates.
+            // The unladen branch begins in the proved adjacent approach tile (intentional .25 offset)
+            // and requires the same original actor with no pull and every physical crate parked.
+            async Task WalkParkingCells((int X,int Y)[] cells,bool pulling)
+            {
+                if(pulling)
+                {
+                    Assert.That(cells,Is.EqualTo(Enumerable.Range(bay.Y,-bay.Y+1).Reverse()
+                        .Select(y=>(0,y)).Append((stand.X,stand.Y)).ToArray()));
+                    Assert.That(cells.Length,Is.InRange(6,16));
+                }
+                else
+                {
+                    Assert.That(cells,Is.EqualTo(new[]{(0,bay.Y)}.Concat(Enumerable.Range(bay.Y+1,1-bay.Y).Select(y=>(0,y))).Append((1,1)).ToArray()));
+                    Assert.That(cells.Length,Is.InRange(7,17));
+                }
+                var previous=pulling?(X:0,Y:1):(X:stand.X,Y:stand.Y);
+                var first=true;
+                await Server.WaitAssertion(()=>
+                {
+                    CheckRouteCustody();
+                    if(pulling)
+                        CheckAt(SComp<TransformComponent>(body).Coordinates.Position,previous.X,previous.Y);
+                    else CheckUnladenStart();
+                });
+                await Key(EngineKeyFunctions.Walk,BoundKeyState.Down);
+                try
+                {
+                    foreach(var c in cells)
+                    {
+                        Assert.That(Math.Abs(c.X-previous.X)+Math.Abs(c.Y-previous.Y),Is.EqualTo(1));
+                        await Server.WaitAssertion(()=>
+                        {
+                            CheckRouteCustody();
+                            var actual=SComp<TransformComponent>(body).Coordinates.Position;
+                            if(pulling||!first)CheckAt(actual,previous.X,previous.Y);
+                            else CheckUnladenStart();
+                            Assert.That(maps.TryGetTileRef(grid,SComp<MapGridComponent>(grid),new Vector2i(c.X,c.Y),out var floor)&&!floor.Tile.IsEmpty,Is.True);
+                        });
+                        var goal=new Vector2(c.X+.5f,c.Y+.5f);
+                        var horizontal=c.X!=previous.X;
+                        await WalkAxis(horizontal?goal.X:goal.Y,horizontal);
+                        var observed=await Position();
+                        var lateralOffset=horizontal?observed.Y-goal.Y:observed.X-goal.X;
+                        if(MathF.Abs(lateralOffset)>.13f)
+                        {
+                            await Server.WaitAssertion(()=>
+                            {
+                                CheckRouteCustody();
+                                CheckCorrectionBounds(observed);
+                                if(pulling)
+                                    Mark($"native station crate={crate} same joint={dragJoint} lateral drift at intended cell {c}: actual={observed}; natural settle before one normal correction");
+                                else
+                                    Mark($"native station unladen body={body} parked original={crate} lateral drift at intended cell {c}: actual={observed}; natural settle before one normal correction");
+                            });
+                            await Pair.RunTicksSync(15);await Pair.RunUntilSynced();
+                            Vector2 settled=default;
+                            await Server.WaitAssertion(()=>
+                            {
+                                CheckRouteCustody();
+                                settled=SComp<TransformComponent>(body).Coordinates.Position;
+                                CheckCorrectionBounds(settled);
+                                Assert.That(SComp<PhysicsComponent>(body).LinearVelocity.Length(),Is.LessThan(.05f));
+                            });
+                            if(MathF.Abs(horizontal?settled.Y-goal.Y:settled.X-goal.X)>.13f)
+                            {
+                                await WalkAxis(horizontal?goal.Y:goal.X,!horizontal);
+                                await Pair.RunTicksSync(15);await Pair.RunUntilSynced();
+                            }
+                            await Server.WaitAssertion(()=>
+                            {
+                                CheckRouteCustody();
+                                var final=SComp<TransformComponent>(body).Coordinates.Position;
+                                CheckAt(final,c.X,c.Y);
+                                Assert.That(SComp<PhysicsComponent>(body).LinearVelocity.Length(),Is.LessThan(.05f));
+                                if(pulling)
+                                    Mark($"native station crate={crate} same joint={dragJoint} strict stationary same-cell correction at {c}: actual={final}");
+                                else
+                                    Mark($"native station unladen body={body} parked original={crate} strict stationary same-cell correction at {c}: actual={final}");
+                            });
+                        }
+                        await Server.WaitAssertion(()=>
+                        {
+                            CheckRouteCustody();
+                            CheckAt(SComp<TransformComponent>(body).Coordinates.Position,c.X,c.Y);
+                        });
+                        previous=c;first=false;
+
+                        void CheckCorrectionBounds(Vector2 actual)
+                        {
+                            // .20 is an eligibility boundary for a normal correction, not a
+                            // wider accepted position. The traveled axis and final both use .13.
+                            Assert.That(((int)MathF.Floor(actual.X),(int)MathF.Floor(actual.Y)),Is.EqualTo(c));
+                            Assert.That(horizontal?actual.X:actual.Y,Is.EqualTo(horizontal?goal.X:goal.Y).Within(.13f));
+                            Assert.That(horizontal?actual.Y:actual.X,Is.EqualTo(horizontal?goal.Y:goal.X).Within(.20f));
+                        }
+                    }
+                }
+                finally{await Key(EngineKeyFunctions.Walk,BoundKeyState.Up);}
+                if(!pulling)
+                {
+                    await Pair.RunTicksSync(15);await Pair.RunUntilSynced();
+                    await Server.WaitAssertion(()=>
+                    {
+                        CheckRouteCustody();
+                        CheckAt(SComp<TransformComponent>(body).Coordinates.Position,1,1);
+                        Assert.That(SComp<PhysicsComponent>(body).LinearVelocity.Length(),Is.LessThan(.05f));
+                        Assert.That(interactions.InRangeUnobstructed(body,console),Is.True);
+                        Mark($"native original unladen body={body} returned to strict console stand; parked original={crate} and all prior contents stable");
+                    });
+                }
+
+                void CheckRouteCustody()
+                {
+                    if(pulling){CheckDrag();return;}
+                    StationOwner();CheckLiveStationReward(crate,originals);CheckParkedStationRewards();
+                    Assert.That(SComp<PullerComponent>(body).Pulling,Is.Null);
+                    Assert.That(parkedRewards.Count,Is.EqualTo(index+1));
+                    Assert.That(parkedRewards.TryGetValue(crate,out var parking),Is.True);
+                    Assert.That(parking.Bay,Is.EqualTo(bay));
+                    Assert.That(parking.Contents,Is.EquivalentTo(originals));
+                }
+                void CheckUnladenStart()
+                {
+                    var tx=SComp<TransformComponent>(body);
+                    Assert.That(tx.ParentUid,Is.EqualTo(grid));
+                    Assert.That(maps.TileIndicesFor(grid,SComp<MapGridComponent>(grid),tx.Coordinates),Is.EqualTo(stand));
+                    Assert.That(maps.TryGetTileRef(grid,SComp<MapGridComponent>(grid),stand,out var floor)&&!floor.Tile.IsEmpty,Is.True);
+                    Assert.That(SComp<PhysicsComponent>(body).LinearVelocity.Length(),Is.LessThan(.05f));
+                }
+            }
+
+            void CheckDrag()
+            {
+                StationOwner();CheckLiveStationReward(crate,originals);CheckParkedStationRewards();
+                Assert.That(SComp<PullerComponent>(body).Pulling,Is.EqualTo(crate));
+                Assert.That(SComp<PullableComponent>(crate).Puller,Is.EqualTo(body));
+                Assert.That(SComp<PullableComponent>(crate).PullJointId,Is.EqualTo(dragJoint));
+            }
+            async Task SendParkingPointer(BoundKeyState state)
+            {
+                await Client.WaitPost(()=>
+                {
+                    Assert.That(Client.AttachedEntity,Is.EqualTo(CEntMan.GetEntity(netBody)));
+                    var manager=Client.ResolveDependency<IInputManager>();
+                    var input=CEntMan.System<Robust.Client.GameObjects.InputSystem>();
+                    var key=ContentKeyFunctions.MovePulledObject;
+                    var message=new ClientFullInputCmdMessage(CGameTiming.CurTick,CGameTiming.TickFraction,manager.NetworkBindMap.KeyFunctionID(key))
+                    {State=state,Coordinates=new EntityCoordinates(CEntMan.GetEntity(netGrid),AtStation(bay.X,bay.Y).Position),Uid=EntityUid.Invalid};
+                    input.HandleInputCommand(Client.Session,key,message);
+                });
+            }
+        }
+
         void CheckStationReward()
         {
             Assert.That(reward.IsValid(),Is.True);
-            Assert.That(SComp<ByteforgeComponent>(byteforge).VisualPulseSerial,Is.EqualTo(pulseBefore+1));
+            Assert.That(SComp<ByteforgeComponent>(byteforge).VisualPulseSerial,Is.EqualTo(pulseBefore+1+priorMo.Count));
+            ObserveStationRewardSet(stationCrates.Append(reward).Concat(priorMo.Select(x=>x.Reward)));
             Assert.That(SEntMan.Deleted(reward),Is.False);
-            Assert.That(StationRewardCrates(),Is.EquivalentTo(stationCrates.Append(reward)));
+            Assert.That(StationRewardCrates(),Is.EquivalentTo(stationCrates.Append(reward).Concat(priorMo.Select(x=>x.Reward))));
+            CheckParkedStationRewards();
+            foreach(var completed in priorMo)
+            {
+                Assert.That(SEntMan.Deleted(completed.Reward),Is.False);
+                Assert.That(SComp<TransformComponent>(completed.Reward).MapUid,Is.EqualTo(map));
+                Assert.That(SComp<TransformComponent>(completed.Reward).GridUid,Is.EqualTo(grid));
+                Assert.That(SComp<EntityStorageComponent>(completed.Reward).Contents.ContainedEntities,Is.EquivalentTo(completed.RewardContents));
+                Assert.That(completed.RewardContents.Any(SEntMan.Deleted),Is.False);
+            }
             Assert.That(SComp<TransformComponent>(reward).MapUid,Is.EqualTo(map));
             Assert.That(SComp<EntityStorageComponent>(reward).Contents.ContainedEntities,Is.EquivalentTo(rewardContents));
         }
@@ -1398,6 +2685,15 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
             Assert.That(minds.TryGetMind(currentAvatar,out var actualMind,out _) && actualMind==mind,Is.True);
             CheckHubPower();
             _=AccountPoints();
+        }
+
+        static IEnumerable<Control> CatalogueControls(Control root)
+        {
+            foreach(var child in root.Children)
+            {
+                yield return child;
+                foreach(var nested in CatalogueControls(child))yield return nested;
+            }
         }
 
         async Task CloseConsole()
@@ -1945,6 +3241,9 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
             Assert.That(moFishIds.Overlaps(fishIds),Is.False);
             Assert.That(moReceiptIds.Overlaps(receiptIds),Is.False);
             Assert.That(moNonces.Overlaps(nonces),Is.False);
+            Assert.That(moFishIds.Overlaps(allMoFish),Is.False);
+            Assert.That(moReceiptIds.Overlaps(allMoCatchIds),Is.False);
+            Assert.That(moNonces.Overlaps(allMoNonces),Is.False);
         }
 
         // The preexisting DomainMaps helper actually returns all runtime markers.
@@ -2036,8 +3335,8 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
             if(expected<5)
             {
                 Assert.That(delivered,Is.False);
-                Assert.That(run.Points,Is.Zero);
-                Assert.That(AccountPoints(),Is.EqualTo(texasAccount));
+                Assert.That(run.Points,Is.EqualTo(moBeforePoints-1));
+                Assert.That(AccountPoints(),Is.EqualTo(moBeforeAccount));
                 Assert.That(MoEntities("BitrunningObjectiveCacheStructure"),Is.Empty);
                 Assert.That(moCache.IsValid(),Is.False);
                 Assert.That(moDeliveryProbe.Observed,Is.Empty);
@@ -2045,7 +3344,7 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
             else
             {
                 Assert.That(moEarnedPoints,Is.Positive);
-                Assert.That(moEarnedAccount,Is.GreaterThan(texasAccount));
+                Assert.That(moEarnedAccount,Is.GreaterThan(moBeforeAccount));
                 Assert.That(run.Points,Is.EqualTo(moEarnedPoints));
                 Assert.That(AccountPoints(),Is.EqualTo(moEarnedAccount));
                 Assert.That(moCache.IsValid(),Is.True);
@@ -2118,7 +3417,7 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
             Assert.That(lifecycle.TryGetStationRunReceipts(station,out var history),Is.True);
             if(avatarConnected)
             {
-                Assert.That(history,Is.Empty);
+                Assert.That(history,Is.EqualTo(priorMo));
                 Assert.That(lifecycle.TryGetRunReceiptProgress(server,out var pending),Is.True);
                 Assert.That(pending.RunId,Is.EqualTo(moReceiptRunId));
                 Assert.That(pending.Denial,Is.EqualTo(FishingRunReceiptDenial.None));
@@ -2130,9 +3429,10 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
 
             Assert.That(expected,Is.EqualTo(5));
             Assert.That(delivered,Is.True);
-            Assert.That(history,Has.Length.EqualTo(1));
+            Assert.That(history,Has.Length.EqualTo(priorMo.Count+1));
             Assert.That(lifecycle.TryGetRunReceiptProgress(server,out _),Is.False);
-            var receipt=history.Single();
+            var receipt=history.Single(x=>x.RunId==moReceiptRunId);
+            Assert.That(history.Where(x=>x.RunId!=moReceiptRunId),Is.EqualTo(priorMo));
             Assert.That(receipt.RunId,Is.EqualTo(moReceiptRunId));
             Assert.That(receipt.Station,Is.EqualTo(station));
             Assert.That(receipt.Round,Is.EqualTo(ticker.RoundId));
@@ -2151,8 +3451,8 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
             Assert.That(receipt.Sensor,Is.EqualTo(moSensor));
             Assert.That(receipt.Byteforge,Is.EqualTo(byteforge));
             Assert.That(receipt.Reward,Is.EqualTo(moReward));
-            Assert.That(receipt.PulseBefore,Is.EqualTo(pulseBefore+1));
-            Assert.That(receipt.PulseAfter,Is.EqualTo(pulseBefore+2));
+            Assert.That(receipt.PulseBefore,Is.EqualTo(pulseBefore+1+priorMo.Count));
+            Assert.That(receipt.PulseAfter,Is.EqualTo(pulseBefore+2+priorMo.Count));
             Assert.That(receipt.RewardContents,Is.EquivalentTo(moRewardContents));
             Assert.That(receipt.TokenAt,Is.GreaterThan(moStartedAt));
             Assert.That(receipt.DeliveredAt,Is.GreaterThan(receipt.TokenAt));
@@ -2160,6 +3460,8 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
             Assert.That(receipt.ReturnedAt,Is.GreaterThan(receipt.MappedExitStartedAt));
             Assert.That(receipt.Exit,Is.EqualTo(DomainAt("BitrunningExitMarker",3.5f,18.5f)));
             Assert.That(receipt.ReturnedAt,Is.GreaterThan(moStartedAt).And.LessThanOrEqualTo(SGameTiming.CurTime));
+            Assert.That(lifecycle.TryGetFirstEligibleReceipts(station,out var eligible),Is.True);
+            Assert.That(eligible,Is.EqualTo(priorMo.Append(receipt)));
             if(acceptedReceipt is {} prior)
                 Assert.That(receipt,Is.EqualTo(prior));
             else
@@ -2214,12 +3516,21 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
         {
             Assert.That(reward.IsValid() && moReward.IsValid(),Is.True);
             Assert.That(moReward,Is.Not.EqualTo(reward));
-            Assert.That(SComp<ByteforgeComponent>(byteforge).VisualPulseSerial,Is.EqualTo(pulseBefore+2));
+            Assert.That(SComp<ByteforgeComponent>(byteforge).VisualPulseSerial,Is.EqualTo(pulseBefore+2+priorMo.Count));
+            ObserveStationRewardSet(stationCrates.Append(reward).Concat(priorMo.Select(x=>x.Reward)).Append(moReward));
             Assert.That(SEntMan.Deleted(reward) || SEntMan.Deleted(moReward),Is.False);
-            Assert.That(StationRewardCrates(),Is.EquivalentTo(stationCrates.Append(reward).Append(moReward)));
+            Assert.That(StationRewardCrates(),Is.EquivalentTo(stationCrates.Append(reward).Concat(priorMo.Select(x=>x.Reward)).Append(moReward)));
+            CheckParkedStationRewards();
             Assert.That(rewardContents,Is.Not.Empty);
             Assert.That(moRewardContents,Is.Not.Empty);
             Assert.That(moRewardContents.Overlaps(rewardContents),Is.False);
+            foreach(var completed in priorMo)
+            {
+                Assert.That(completed.Reward,Is.Not.EqualTo(moReward));
+                Assert.That(SComp<EntityStorageComponent>(completed.Reward).Contents.ContainedEntities,Is.EquivalentTo(completed.RewardContents));
+                Assert.That(moRewardContents.Overlaps(completed.RewardContents),Is.False);
+                Assert.That(completed.RewardContents.Any(SEntMan.Deleted),Is.False);
+            }
             Assert.That(rewardContents.Concat(moRewardContents).Any(SEntMan.Deleted),Is.False);
             foreach(var crate in new[]{reward,moReward})
             {
@@ -2332,7 +3643,7 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                 Assert.That(SComp<FishingRodComponent>(rod).FishingLure,Is.Null);
                 Assert.That(SComp<FishingRodComponent>(rod).ThrowLureActionEntity,Is.Not.Null);
                 Assert.That(moBaitSlots.TryReadSlotState(rod,out var actual),Is.True);Assert.That(actual,Is.EqualTo(empty));
-                Assert.That(published.Observed,Is.Empty);Assert.That(run.Points,Is.Zero);Assert.That(AccountPoints(),Is.EqualTo(texasAccount));
+                Assert.That(published.Observed,Is.Empty);Assert.That(run.Points,Is.EqualTo(moBeforePoints-1));Assert.That(AccountPoints(),Is.EqualTo(moBeforeAccount));
                 CheckMoIncomplete(0,rodOnGrid:false);CheckMoBaitStock(requireClosed:true);
                 Mark("actual native empty original MO basic rod cast on original active water denied; no lure/cycle, objective, debit or free fallback; all24 originals intact");
             });
@@ -2364,7 +3675,8 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
             await WalkCells([(6,24),(7,24),(7,23)]);
             await Door(moNorthDoor,true);
             await WalkCells([(8,23),(9,23)]);
-            await Door(moNorthDoor,false);
+            if(claimFragments)await CloseMoNorthOutboundDoor(currentCatches);
+            else await Door(moNorthDoor,false);
             await WalkCells([(10,23),(11,23),(12,23),(12,22),(12,21)]);
             await Server.WaitAssertion(()=>
             {
@@ -2677,8 +3989,8 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
                 Assert.That(run.ObjectiveCompleted,Is.False);
                 Assert.That(run.WasRandomizedRun,Is.False);
                 Assert.That(run.ActiveConnections,Is.EquivalentTo(new[]{currentAvatar}));
-                Assert.That(pointsBefore,Is.Zero);
-                Assert.That(accountBefore,Is.EqualTo(texasAccount));
+                Assert.That(pointsBefore,Is.EqualTo(moBeforePoints-1));
+                Assert.That(accountBefore,Is.EqualTo(moBeforeAccount));
                 CheckMoIncomplete(before,rodOnGrid:false);
                 CheckMoOriginal(rod,onGrid:false);
                 Assert.That(hands.TryGetActiveItem(currentAvatar,out var held) && held==rod,Is.True);
@@ -3196,6 +4508,100 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
             }
         }
 
+        async Task CloseMoNorthOutboundDoor(int expectedCatches)
+        {
+            // Mirror the existing west return clearance, only for the two original east
+            // outbound cells in this controlled long test. The prior failure did not capture
+            // blocker identities. Read the actual native collision set before any door input;
+            // only the sole original avatar may receive one ordinary same-cell east movement.
+            Assert.That(claimFragments,Is.True);
+            Assert.That(expectedCatches,Is.InRange(0,4));
+            var clearanceUsed=false;
+            const float eastGoal=9.63f; // Inside the original (9,23) cell's strict .13 oracle.
+            Vector2 start=default;
+            MudwaterBaitSlotState originalSlot=default;
+            await Pair.RunTicksSync(15);await Pair.RunUntilSynced();
+            await Server.WaitAssertion(()=>
+            {
+                Assert.That(moBaitSlots.TryReadSlotState(rod,out originalSlot),Is.True);
+                CheckOwnedOutboundDoor(DoorState.Open);
+                start=SComp<TransformComponent>(moAvatar).Coordinates.Position;
+                Assert.That(SComp<PhysicsComponent>(moAvatar).LinearVelocity.Length(),Is.LessThan(.05f));
+                var blockers=CurrentBlockers();
+                if(blockers.Length==0)
+                {
+                    Mark($"MO north outbound door clearance not used; exact actor={moAvatar} at {start}, native blockers empty, current catches={expectedCatches}");
+                    return;
+                }
+                Assert.That(blockers,Is.EquivalentTo(new[]{moAvatar}),"Non-actor, additional, or wrong native east blocker; no clearance attempt.");
+                // The old strict center check already bounds X >= 9.37. The one east target at
+                // 9.63 cannot authorize a different cell; reject a no-op/smaller ambiguous move.
+                Assert.That(start.X,Is.LessThan(9.5f));
+                Assert.That(eastGoal-start.X,Is.GreaterThan(.13f));
+                clearanceUsed=true;
+                Mark($"MO north outbound door sole native actor blocker: original door={moNorthDoor}, actor={moAvatar} at {start}; one bounded east key-walk toward {eastGoal:F2}, current catches={expectedCatches}");
+            });
+            if(clearanceUsed)
+            {
+                await Key(EngineKeyFunctions.Walk,BoundKeyState.Down);
+                try { await WalkAxis(eastGoal,true); }
+                finally { await Key(EngineKeyFunctions.Walk,BoundKeyState.Up); }
+                await Pair.RunTicksSync(15);await Pair.RunUntilSynced();
+                await Server.WaitAssertion(()=>
+                {
+                    CheckOwnedOutboundDoor(DoorState.Open);
+                    var final=SComp<TransformComponent>(moAvatar).Coordinates.Position;
+                    Assert.That(final.X,Is.GreaterThan(start.X));
+                    Assert.That(SComp<PhysicsComponent>(moAvatar).LinearVelocity.Length(),Is.LessThan(.05f));
+                    Assert.That(CurrentBlockers(),Is.Empty,"One bounded ordinary east clearance did not clear the exact native north door; no retry.");
+                    Mark($"MO north outbound door clearance used once: actual strict stationary pose {final}, native blockers empty");
+                });
+            }
+            // Exactly one original actual door input. No alternate door, forced close, second
+            // click, fixture/transform/velocity edits, or changed ownership/slot/receipt.
+            await Door(moNorthDoor,false);
+            await Server.WaitAssertion(()=>
+            {
+                CheckOwnedOutboundDoor(DoorState.Closed);
+                Assert.That(CurrentBlockers(),Is.Empty);
+                Mark($"MO native north outbound door actual strict closure, clearanceUsed={clearanceUsed}, same current catches={expectedCatches}, same slot={originalSlot.Bait}");
+            });
+
+            EntityUid[] CurrentBlockers()
+            {
+                var door=SComp<DoorComponent>(moNorthDoor);
+                return SEntMan.System<SharedDoorSystem>().GetColliding(moNorthDoor,
+                    checkFixtureCollision:door.CheckFixtureCollision,allowMachineLayer:door.PerformCollisionCheck).ToArray();
+            }
+
+            void CheckOwnedOutboundDoor(DoorState expected)
+            {
+                ActiveOwner();
+                Assert.That(currentAvatar,Is.EqualTo(moAvatar));
+                Assert.That(controlled,Is.EqualTo(moAvatar));
+                Assert.That(movementMap,Is.EqualTo(moMap));
+                Assert.That(movementGrid,Is.EqualTo(moGrid));
+                Assert.That(moNorthDoor,Is.EqualTo(DomainAt("WoodDoor",8.5f,23.5f)));
+                Assert.That(moNorthDoor,Is.Not.EqualTo(moDivider));
+                var door=SComp<DoorComponent>(moNorthDoor);
+                Assert.That(door.State,Is.EqualTo(expected));
+                Assert.That(door.PerformCollisionCheck,Is.True);
+                Assert.That(SComp<PhysicsComponent>(moNorthDoor).CanCollide,Is.EqualTo(expected==DoorState.Closed));
+                var pose=SComp<TransformComponent>(moAvatar).Coordinates;
+                Assert.That(pose.EntityId,Is.EqualTo(moGrid));
+                CheckAt(pose.Position,9,23);
+                Assert.That(((int)MathF.Floor(pose.Position.X),(int)MathF.Floor(pose.Position.Y)),Is.EqualTo((9,23)));
+                Assert.That(interactions.InRangeUnobstructed(moAvatar,moNorthDoor),Is.True);
+                Assert.That(hands.TryGetActiveItem(moAvatar,out var held) && held==rod,Is.True);
+                Assert.That(moFishIds.Count,Is.EqualTo(expectedCatches));
+                Assert.That(cycle.GetState(moAvatar),Is.Null);
+                CheckMoIncomplete(expectedCatches,rodOnGrid:false);
+                Assert.That(moBaitSlots.TryReadSlotState(rod,out var slot),Is.True);
+                Assert.That(slot,Is.EqualTo(originalSlot));
+                if(originalSlot.Bait!=null)CheckMoUnspent(originalSlot);
+            }
+        }
+
         async Task Door(EntityUid door,bool open)
         {
             await Server.WaitAssertion(()=>Assert.That(SComp<DoorComponent>(door).State,Is.EqualTo(open?DoorState.Closed:DoorState.Open)));
@@ -3271,7 +4677,7 @@ public sealed class ControlledTexasBasicPayoutComponentTest : GameTest
         {
             lock(traceWriter)
             {
-                Assert.That(++traceLines,Is.LessThanOrEqualTo(512),"Bounded controlled basic payout trace overflow.");
+                Assert.That(++traceLines,Is.LessThanOrEqualTo(claimFragments?6000:512),"Bounded controlled basic payout trace overflow.");
                 var line=$"{DateTimeOffset.UtcNow:O} | {traceLines:D3} | {observation}";
                 traceWriter.WriteLine(line);
                 traceWriter.Flush();
@@ -3388,5 +4794,29 @@ public sealed class EarnedMudwaterCacheContactProbeSystem : EntitySystem
         if(args.OurEntity!=ent.Owner || (args.OtherEntity!=_target && args.OtherEntity!=_other))
             return;
         Observed.Add((args.OurEntity,args.OtherEntity,args.OurFixtureId,args.OtherFixtureId));
+    }
+}
+
+/// <summary>Passive client-side observer of the genuine owner-specific depot BUI messages.</summary>
+[RegisterComponent]
+public sealed partial class F1NativeDepotViewProbeComponent : Component
+{
+    public FishingDepotViewMessage? Last;
+    public FishingDepotViewMessage? LastOperation;
+}
+
+public sealed partial class F1NativeDepotViewProbeSystem : EntitySystem
+{
+    public override void Initialize()
+        => SubscribeLocalEvent<F1NativeDepotViewProbeComponent,FishingDepotViewMessage>(OnView);
+
+    private static void OnView(Entity<F1NativeDepotViewProbeComponent> probe,ref FishingDepotViewMessage message)
+    {
+        if (probe.Comp.Last is {} prior && (message.Binding<prior.Binding ||
+            message.Binding==prior.Binding && message.Acknowledged<prior.Acknowledged))
+            return;
+        if (probe.Comp.Last?.Binding!=message.Binding)probe.Comp.LastOperation=null;
+        probe.Comp.Last=message;
+        if (message.OperationResult.HasValue)probe.Comp.LastOperation=message;
     }
 }

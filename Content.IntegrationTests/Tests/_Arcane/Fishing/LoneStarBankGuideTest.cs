@@ -404,6 +404,54 @@ public sealed class LoneStarBankGuideTest : GameTest
                             Is.EqualTo(ru ? "Приготовить наживку из хлеба" : "Prepare bread bait"));
                         Assert.That(rackPage.OfType<Label>().Select(label => label.Text),
                             Does.Contain(ru ? "Продвинутые снасти и характеристики" : "Advanced tackle and ratings"));
+                        // F1 must be discoverable as native localized document controls, not just XML text.
+                        // The station research is a separate shared paid Mudwater path, never a personal or junk shortcut.
+                        var rackHeadings = rackPage.OfType<Label>().Select(label => label.Text).ToArray();
+                        Assert.That(rackHeadings, Does.Contain(ru
+                            ? "Общее рыболовное исследование Маддуотера" : "Shared Mudwater fishing research"));
+                        Assert.That(rackHeadings, Does.Contain(ru
+                            ? "Обычные исследования продвинутого снаряжения" : "Ordinary advanced equipment research"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "поймайте пять рыб, доставьте кэш на обозначенную площадку"
+                            : "catch five fish, deliver the completion cache to the marked delivery tile"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "Уловы, не являющиеся рыбой, и поднятая с земли рыба не дают прогресса этого исследования."
+                            : "Non-fish catches and fish picked up from the ground do not advance this research."));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "На станции одновременно только одна экспедиция может учитываться для исследования."
+                            : "Only one eligible research expedition can run at a time for the station."));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "Рейс, начатый раньше чем через две минуты с начала охлаждения, не зачтётся, даже если сервер готов раньше."
+                            : "A run started less than two minutes after cooldown begins is not eligible, even if the server becomes ready sooner."));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "сколько из четырёх рецептов доступно на этом станке, независимо от запасов материалов и поиска"
+                            : "how many of the four designs are available at that bench, independently of materials and search"));
+                        Assert.That(rackText, Does.Contain(loc.GetString("fishing-research-claim-verb")));
+                        Assert.That(rackText, Does.Contain(loc.GetString("fishing-research-assemble-verb")));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "Выложите десять оригинальных фрагментов на пол рядом со станком, не дальше полутора клеток от его центра"
+                            : "Put ten original fragments loose on the floor beside the bench, within one and a half tiles of its centre"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "При сборке расходуются десять фрагментов, при регистрации четырёх рецептов — оригинал чертежа."
+                            : "The ten fragments are consumed at assembly, and the original blueprint is consumed when it registers the four designs."));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "Утерянные или уничтоженные фрагменты повторно не выдаются"
+                            : "Lost or destroyed originals are not reissued"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "любой член экипажа, в том числе присоединившийся позже"
+                            : "including crewmembers joining late"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "телескопический бланк (100 стали, 100 стекла, 100 пластика)"
+                            : "telescopic blank (100 Steel, 100 Glass, 100 Plastic)"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "обычные диски исследований и сервисные ТехФабы не заменяют отдельное рыболовное исследование"
+                            : "generic research disks and ordinary Service TechFabs cannot bypass this separate research family"));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "На озере Эмеральд берите прокатную удочку и мелкого живца в местной хижине."
+                            : "At Emerald Lake, take the rental rod and small minnow bait from its own cabin."));
+                        Assert.That(rackText, Does.Contain(ru
+                            ? "Сборка станционной оснастки не выдаёт там допуск для личных снастей или наживки."
+                            : "Station assembly does not grant personal gear or bait admission there either."));
                         Assert.That(rackText, Does.Contain(ru ? "поплавок-иглу (100 пластика)" : "pencil float (100 Plastic)"));
                         Assert.That(rackText, Does.Contain(ru ? "1 клетка примерно равна 2 м" : "1 tile is approximately 2 m"));
                         Assert.That(rackText, Does.Contain(ru

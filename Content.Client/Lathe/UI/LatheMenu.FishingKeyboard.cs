@@ -19,6 +19,7 @@ public sealed partial class LatheMenu
     private const string FishingWorkbenchPrototype = "ArcaneFishingWorkbench";
     private bool _fishingKeyboard;
     private Button? _fishingAssemblyButton;
+    private RichTextLabel? _fishingMudwaterCatalogue;
     internal event Action<Control, bool>? FishingAssemblyRequested;
     internal bool HasFishingAssemblyAction => _fishingAssemblyButton != null;
     private BaseButton? _fishingCloseButton;
@@ -66,6 +67,15 @@ public sealed partial class LatheMenu
         };
         FishingRecipeColumn.AddChild(_fishingAssemblyButton);
         _fishingAssemblyButton.SetPositionInParent(0);
+        _fishingMudwaterCatalogue = new RichTextLabel
+        {
+            Name = "FishingMudwaterCatalogue",
+            HorizontalExpand = true,
+            MouseFilter = MouseFilterMode.Ignore,
+            Visible = false, // Wait for the real server catalogue, not the initial empty list.
+        };
+        FishingRecipeColumn.AddChild(_fishingMudwaterCatalogue);
+        _fishingMudwaterCatalogue.SetPositionInParent(1);
         var assembly = _fishingAssemblyButton;
         assembly.OnPressed += _ => FishingAssemblyRequested?.Invoke(assembly, false);
         WireFishingRowAction(assembly, () => FishingAssemblyRequested?.Invoke(assembly, true));
@@ -91,6 +101,19 @@ public sealed partial class LatheMenu
         ResetQueueList.Disabled = QueueList.ChildCount == 0;
         EnableFishingAdaptiveLayout();
         FocusFishingSafeControl();
+    }
+
+    // Presentation only: count the actual server recipe list, never the material/search filter,
+    // station membership, a generic technology disk, or the client's possible recipe prototypes.
+    internal void UpdateFishingResearchCatalogue()
+    {
+        if (_fishingMudwaterCatalogue is not { } status)
+            return;
+
+        var family = FishingWorkbenchResearchCatalogue.MudwaterRecipes;
+        var available = family.Count(id => Recipes.Any(recipe => recipe.Id == id));
+        status.SetMessage(Loc.GetString("fishing-research-catalogue", ("available", available), ("total", family.Count)));
+        status.Visible = true;
     }
 
     private void WireFishingRowAction(BaseButton button, Action activate)

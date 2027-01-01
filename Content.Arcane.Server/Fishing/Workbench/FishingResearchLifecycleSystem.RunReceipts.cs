@@ -98,6 +98,9 @@ public sealed partial class FishingResearchLifecycleSystem
         internal readonly OriginalMarker Exit = exit, Cache = cache;
         internal readonly OriginalMarker[] Sensors = sensors, Rods = rods;
         internal readonly List<VerifiedFishingCatch> Catches = new(5);
+        // Separate from the required five: these genuine later fish cannot yield a
+        // second receipt, reward, objective increment, or eligibility claim.
+        internal readonly List<VerifiedFishingCatch> PostCompletionCatches = new();
         internal ReceiptAdmission? Owner;
         internal EntityUid Avatar;
         internal AvatarConnectionComponent? Connection;
@@ -317,9 +320,10 @@ public sealed partial class FishingResearchLifecycleSystem
                           loaner.Server != ticket.Server.Uid || loaner.Map != map || loaner.Grid != grid))
             return;
 
-        _receiptRuns.TryAdd(ticket.Server.Uid,
-            new ReceiptRun(Guid.NewGuid(), ticket, ledger, map, mapIdentity, grid, gridIdentity,
-                server.DomainStartTime, exits.Single(), caches.Single(), sensors, rods));
+        var receiptRun = new ReceiptRun(Guid.NewGuid(), ticket, ledger, map, mapIdentity, grid, gridIdentity,
+            server.DomainStartTime, exits.Single(), caches.Single(), sensors, rods);
+        if (_receiptRuns.TryAdd(ticket.Server.Uid, receiptRun))
+            ReserveFirstEligibility(receiptRun);
     }
 
     private bool FreezeOriginals<T>(EntityUid map, EntityUid grid, string prototype,
@@ -479,7 +483,7 @@ public sealed partial class FishingResearchLifecycleSystem
                pod.DeployedAvatar && owner.Slot.ContainedEntity == owner.Body;
     }
 
-    private bool MatchesReceiptFish(ReceiptRun run, VerifiedFishingCatch w)
+    private bool MatchesReceiptFish(ReceiptRun run, VerifiedFishingCatch w, bool credited = true)
         => run.Owner is { } owner && w.ReceiptId != Guid.Empty && w.Nonce != 0 &&
            w.Actor == run.Avatar && w.User == owner.Session.UserId && w.Mind == owner.Mind &&
            w.Server == run.Boot.Server.Uid && w.MapUid == run.Map && w.Grid == run.Grid &&
@@ -489,7 +493,7 @@ public sealed partial class FishingResearchLifecycleSystem
            water.TryComp<FishingSpotComponent>(out var spot, EntityManager.ComponentFactory) && spot.ZoneWater &&
            _receiptTables.ListSpawns(spot.FishList).Any(x=>x.Item1.Id==w.Prototype.Id) &&
            Alive(w.Fish) && HasComp<FishComponent>(w.Fish) && HasComp<ItemComponent>(w.Fish) &&
-           HasComp<BitrunningFishObjectiveCreditedComponent>(w.Fish) &&
+           HasComp<BitrunningFishObjectiveCreditedComponent>(w.Fish) == credited &&
            Transform(w.Fish).MapUid == run.Map && Transform(w.Fish).GridUid == run.Grid &&
            _receiptFishing.TryGetVerifiedCatch(w.Fish, out var actual) && actual == w;
 
@@ -499,8 +503,30 @@ public sealed partial class FishingResearchLifecycleSystem
         if (!GetReceiptRun(w.Server, out var run))
             return;
         // Already-observed exact publication cannot count again, including a late repeat.
-        if (run.Catches.Contains(w))
+        if (run.Catches.Contains(w) || run.PostCompletionCatches.Contains(w))
             return;
+
+        // The native objective stops crediting fish at five, while ordinary fishing
+        // may continue. Keep the original five immutable: a later, genuine uncredited
+        // physical fish is not a sixth receipt catch and must not revoke the first five.
+        // Never allow an invalid completion, lost token/delivery, foreign catch, or
+        // conflicting identity to pass through this post-completion branch.
+        if (run.Catches.Count == 5)
+        {
+            if (!ConnectedReceiptOwner(run) || !FiveReceiptFish(run) ||
+                !MatchesReceiptFish(run, w, credited: false) ||
+                run.Catches.Concat(run.PostCompletionCatches).Any(x =>
+                    x.Fish == w.Fish || x.ReceiptId == w.ReceiptId || x.Nonce == w.Nonce) ||
+                (run.Server.CompletionLootDelivered ? !DeliveredReceipt(run) :
+                    run.Reward != null || !CurrentReceiptToken(run)))
+            {
+                Deny(run, FishingRunReceiptDenial.CatchOrder);
+                return;
+            }
+            run.PostCompletionCatches.Add(w);
+            return;
+        }
+
         if (!ConnectedReceiptOwner(run) || run.Catches.Count >= 5 ||
             run.Server.ObjectivePoints != run.Catches.Count + 1 ||
             run.Server.ObjectiveCompleted != (run.Catches.Count == 4) ||
@@ -731,7 +757,10 @@ public sealed partial class FishingResearchLifecycleSystem
         if (!_receiptHistory.TryGetValue(run.Boot.Station,out var history))
             _receiptHistory.Add(run.Boot.Station,history = new());
         if (history.TryAdd(run.Id,receipt))
+        {
             run.Accepted = true;
+            RecordFirstEligibleReceipt(run, receipt);
+        }
     }
 
     internal void EndMappedReceiptReturn(MappedReceiptExit ticket)

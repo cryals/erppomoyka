@@ -1,0 +1,14 @@
+ent-ArcaneFishingResearchFragmentF1 = fishing research fragment
+    .desc = A fragment of the Mudwater tackle design.
+ent-ArcaneFishingResearchBlueprintF1 = Mudwater tackle blueprint
+    .desc = A complete design for a first family of improved float tackle.
+fishing-research-claim-verb = Retrieve research fragment
+fishing-research-assemble-verb = Assemble Mudwater blueprint
+fishing-research-fragment-issued = Research fragment dispensed at your feet.
+fishing-research-blueprint-issued = Complete Mudwater blueprint assembled at your feet.
+fishing-research-unlocked = Mudwater tackle designs registered in the station research ledger.
+fishing-research-refused = This blueprint cannot be registered here.
+fishing-research-status-unlocked = Mudwater tackle research: complete.
+fishing-research-status-locked = Mudwater tackle research: { $available } unclaimed fragments; { $originals } existing original fragments ({ $required } required).
+fishing-research-status-blueprint-ready = Complete original blueprint awaiting registration.
+fishing-research-catalogue = Mudwater designs: { $available }/{ $total } available

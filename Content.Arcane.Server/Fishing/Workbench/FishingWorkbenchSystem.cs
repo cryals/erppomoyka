@@ -22,6 +22,7 @@ public sealed partial class FishingWorkbenchSystem : EntitySystem
     [Dependency] private PowerReceiverSystem _power = default!;
     [Dependency] private SharedWiresSystem _wires = default!;
     [Dependency] private SharedOreSiloSystem _silo = default!;
+    [Dependency] private FishingResearchLifecycleSystem _researchLifecycle = default!;
 
     /// <inheritdoc/>
     public override void Initialize()
@@ -35,7 +36,8 @@ public sealed partial class FishingWorkbenchSystem : EntitySystem
     private void OnBeforeQueue(Entity<FishingWorkbenchComponent> bench, ref BeforeLatheQueueEvent args)
     {
         if (args.Cancelled || args.RequestedQuantity <= 0 || args.RequestedQuantity > FishingWorkbenchBatchLimits.MaximumQuantity ||
-            args.Recipe.ApplyMaterialDiscount || !CanOperate(bench))
+            args.Recipe.ApplyMaterialDiscount || !CanOperate(bench) ||
+            !_researchLifecycle.FirstFamilyAllowsRecipe(bench.Owner, args.Recipe))
         {
             args.Cancelled = true;
             return;
@@ -48,7 +50,7 @@ public sealed partial class FishingWorkbenchSystem : EntitySystem
         // Native materials are exact, undiscounted volumes. The complete debit is deferred
         // until all native queue guards have returned; this callback is not a second print path.
         var costs = recipe.Materials.ToDictionary(entry => entry.Key, entry => checked(entry.Value * quantity));
-        args.PayAndAdmit = admit => CanOperate(owner) &&
+        args.PayAndAdmit = admit => CanOperate(owner) && _researchLifecycle.FirstFamilyAllowsRecipe(owner, recipe) &&
             _silo.TryDebitClientMaterialsAtomically(owner, costs, admit);
     }
 
@@ -68,7 +70,7 @@ public sealed partial class FishingWorkbenchSystem : EntitySystem
         args.RefundAndRemove = remove => _silo.TryCreditClientMaterialsAtomically(owner, amounts, remove);
     }
 
-    private bool CanOperate(EntityUid bench)
+    internal bool CanOperate(EntityUid bench)
         => !TerminatingOrDeleted(bench) && !EntityManager.IsQueuedForDeletion(bench) &&
            HasComp<FishingWorkbenchComponent>(bench) &&
            Transform(bench).Anchored &&

@@ -8,7 +8,8 @@
   - ArcaneFishingTackleHookBarbed
   - ArcaneFishingTackleFloatPear
 
-# The workshop is capable of printing this recipe, but does not grant its research.
+# Physical bench capabilities only. The first-family recipes require separate shared fishing research;
+# ordinary database providers cannot authorize them. Other recipes still use FishingEquipAdv.
 - type: latheRecipePack
   id: ArcaneFishingWorkbenchAdvanced
   recipes:
