@@ -149,3 +149,5 @@ fishing-depot-rig-value = { $label }: { $value }
 fishing-depot-rig-value-change = { $label }: { $from } → { $to }
 fishing-depot-rig-drag-setting = { $click }/{ $steps } ({ $kgf } kgf)
 fishing-depot-rig-to-unknown = { $value } → { $unknown }
+fishing-depot-float-gentle-presentation = Gentle presentation in calm water
+fishing-depot-float-stable-presentation = Stable shape

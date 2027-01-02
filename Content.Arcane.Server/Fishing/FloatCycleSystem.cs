@@ -2,6 +2,7 @@ using Content.Arcane.Server.Fishing.Weather;
 using Content.Arcane.Shared.Bitrunning;
 using Content.Arcane.Shared.Bitrunning.Components;
 using Content.Arcane.Shared.Fishing;
+using Content.Arcane.Shared.Fishing.Weather;
 using Content.Goobstation.Shared.Fishing.Components;
 using Content.Goobstation.Shared.Fishing.Events;
 using Content.Goobstation.Shared.Fishing.Systems;
@@ -39,6 +40,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
     private const float ReelSpeed = 1.7f;
     private const float PayoutSpeed = 0.15f;
     private const float PayoutEpsilon = 0.0001f;
+    private const float CautiousBiteDelaySeconds = 0.6f;
 
     [Dependency] private ActionBlockerSystem _actions = default!;
     [Dependency] private EntityTableSystem _tables = default!;
@@ -409,6 +411,15 @@ public sealed partial class FloatCycleSystem : EntitySystem
         session.HasWeather = _environment.TryGetConditions(session.Plan.Map, out var conditions);
         var biteActivity = session.HasWeather ? (float) conditions.BiteMultiplier : 1f;
         session.LinePressure = session.HasWeather ? conditions.LinePressure : 0f;
+        // A gentle float changes presentation, not the table, fish rarity or strike window.
+        // Freeze the real calm-weather observation at settlement as for bite activity.
+        // For a projected rod this is the locked original part, never the carrier sprite.
+        session.GentleFloatPresentation = session.HasWeather &&
+            session.Plan.EffectiveFloat is { } floatPart && !TerminatingOrDeleted(floatPart) &&
+            TryComp(floatPart, out MetaDataComponent? floatMeta) &&
+            FishingGearWikiRatings.FloatPresentation(floatMeta.EntityPrototype?.ID) == FishingFloatPresentation.Gentle &&
+            conditions.LinePressure == 0f &&
+            conditions.Weather is (FishingWeather.Clear or FishingWeather.PartlyCloudy or FishingWeather.Overcast);
         session.NextWeatherSample = now + TimeSpan.FromSeconds(1);
         var delay = Math.Clamp(water.Comp.FishDefaultTimer, 0.1f, 45f);
         if (session.Plan.EffectiveBalance is not null)
@@ -423,10 +434,10 @@ public sealed partial class FloatCycleSystem : EntitySystem
         }
 
         delay = Math.Clamp(delay / biteActivity, 0.1f, 45f);
-        if (cautious && session.Plan.EffectiveBalance is not null)
+        if (cautious && session.Plan.EffectiveBalance is not null && !session.GentleFloatPresentation)
         {
-            // The fish-specific pause and the strike window do not shrink in the rain.
-            delay = Math.Min(45f, delay + 0.6f);
+            // Keep the existing fish-specific pause in rough, unknown or ordinary conditions.
+            delay = Math.Min(45f, delay + CautiousBiteDelaySeconds);
         }
         session.SettledDelaySeconds = delay;
         session.Phase = FloatPhase.Settled;
@@ -465,7 +476,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
         // Bound before arithmetic so invalid or extreme map values cannot create a bad deadline.
         var spread = float.IsFinite(variance) ? Math.Clamp(variance, 0f, 45f) : 0f;
         var delay = Math.Clamp(mean + (2f * sample - 1f) * spread, 0.1f, 45f);
-        return Math.Min(45f, delay + (cautious ? 0.6f : 0f));
+        return Math.Min(45f, delay + (cautious ? CautiousBiteDelaySeconds : 0f));
     }
 
     /// <summary>
@@ -600,11 +611,12 @@ public sealed partial class FloatCycleSystem : EntitySystem
                 session.MixedOutcome = outcome;
                 if (outcome.Kind == FishingCatchKind.Fish &&
                     _prototypes.TryIndex(outcome.Prototype, out EntityPrototype? prototype) &&
-                    SetFishBehavior(session, prototype))
+                    SetFishBehavior(session, prototype) && !session.GentleFloatPresentation)
                 {
-                    // In this opt-in path the type is known only at the first valid bite deadline.
-                    // Preserve the existing cautious pause without drawing again or charging bait early.
-                    var extra = Math.Clamp(45f - session.SettledDelaySeconds, 0f, 0.6f);
+                    // The single selected fish retains its cautious pause unless the same
+                    // settled original float had a gentle presentation in confirmed calm weather.
+                    // No second draw or early bait charge.
+                    var extra = Math.Clamp(45f - session.SettledDelaySeconds, 0f, CautiousBiteDelaySeconds);
                     session.Deadline += TimeSpan.FromSeconds(extra);
                     if (now < session.Deadline)
                         return;
@@ -1115,6 +1127,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
     {
         // Physical gear remains unchanged for every existing native path and bait slot.
         public FishingRigBalance? EffectiveBalance=>Projection?.Gear.Balance??Gear?.Balance;
+        public EntityUid? EffectiveFloat => Projection?.Gear.Float ?? Gear?.Float;
     }
 
     private sealed class Session(EntityUid actor, EntityUid rod, EntityUid lure, CastPlan plan, uint nonce, TimeSpan deadline,
@@ -1153,6 +1166,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
         public bool PassiveLoad => MixedOutcome is { Kind: FishingCatchKind.Junk };
         public float SettledDelaySeconds;
         public bool HasWeather;
+        public bool GentleFloatPresentation;
         public float LinePressure;
         public TimeSpan NextWeatherSample;
         public float Tension;

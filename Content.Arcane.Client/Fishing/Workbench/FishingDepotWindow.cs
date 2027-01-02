@@ -1370,6 +1370,15 @@ public sealed partial class FishingDepotWindow : FancyWindow
         if (slot == FishingRigSlot.Terminal && id == "ArcaneFishingTackleCastingSpoonSilver7g")
             return Loc.GetString("fishing-depot-silver-spoon-reference");
 
+        if (slot == FishingRigSlot.Float)
+        {
+            var presentation = FishingGearWikiRatings.FloatPresentation(id);
+            if (presentation != FishingFloatPresentation.Unknown)
+                return Loc.GetString(presentation == FishingFloatPresentation.Gentle
+                    ? "fishing-depot-float-gentle-presentation"
+                    : "fishing-depot-float-stable-presentation");
+        }
+
         if (slot == FishingRigSlot.Reel)
         {
             var reference = actual is null ? FishingGearWikiRatings.Reel(id) : null;

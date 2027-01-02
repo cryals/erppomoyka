@@ -27,6 +27,16 @@ public static class FishingGearWikiRatings
         _ => null,
     };
 
+    // Representative shapes in Classic Bobbers.md at SourceRevision: Slim is a
+    // gentle presentation; Pear is stable and buoyant. No numeric buoyancy, mass,
+    // extra cast distance, catch odds or new bait compatibility are inferred.
+    public static FishingFloatPresentation FloatPresentation(string? floatId) => floatId switch
+    {
+        "ArcaneFishingTackleFloatPencil" => FishingFloatPresentation.Gentle,
+        "ArcaneFishingTackleFloatPear" => FishingFloatPresentation.Stable,
+        _ => FishingFloatPresentation.Unknown,
+    };
+
     public static FishingReelRating? Reel(string? reelId)
         => ResolveReelModel(reelId) is { } model ? Reel(model) : null;
 
@@ -93,6 +103,14 @@ public static class FishingGearWikiRatings
 
         return new FishingRigBalance(rod, reel, line, capacity is { } metres ? Math.Min(metres, line.SpoolM) : null);
     }
+}
+
+/// <summary>Qualitative reference presentation, not a measured bait capacity.</summary>
+public enum FishingFloatPresentation : byte
+{
+    Unknown,
+    Gentle,
+    Stable,
 }
 
 /// <summary>Measured models selectable by trusted tackle prototypes.</summary>
