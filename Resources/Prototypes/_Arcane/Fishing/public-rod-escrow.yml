@@ -1,0 +1,16 @@
+# Conditional station hardware; no existing map or vendor entity is replaced.
+- type: entity
+  parent: ClosetTool
+  id: ArcaneFishingPublicRodEscrow
+  name: rod digitization locker
+  description: Stores the original equipment on the station during a virtual fishing session.
+  components:
+  - type: PublicStationFloatEscrowVenue
+  - type: DeviceLinkSource
+    range: 3
+    ports: [ FishingProjectionEscrowSource ]
+  - type: Construction
+    graph: ArcaneFishingPublicRodEscrowConstruction
+    node: done
+    containers: [entity_storage]
+

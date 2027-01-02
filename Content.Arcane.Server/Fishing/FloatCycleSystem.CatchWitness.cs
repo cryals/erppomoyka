@@ -18,7 +18,7 @@ internal readonly record struct VerifiedFishingCatch(
     EntityUid Fish, EntProtoId Prototype, EntityUid Actor, EntityUid Rod, EntityUid Lure,
     uint Nonce, NetUserId User, EntityUid? Mind,
     MapId Map, EntityUid MapUid, EntityUid Grid, EntityUid Server, string Profile,
-    string Domain, Guid ReceiptId);
+    string Domain, Guid ReceiptId, Guid? TypedResultKey = null, Guid? ProjectionGeneration = null, EntityUid? ProjectedOriginalRod = null);
 
 /// <summary>Server-local notification only after an actual physical award and immutable receipt assignment.</summary>
 [ByRefEvent]
@@ -88,10 +88,11 @@ public sealed partial class FloatCycleSystem
         return true;
     }
 
-    private void RecordVerifiedCatch(Session session, EntProtoId prototype, EntityUid fish)
+    private void RecordVerifiedCatch(Session session, EntProtoId prototype, EntityUid fish, PublicTexasProjectionResultSystem.Landing? typed=null)
     {
-        if (!MatchesCatchAtLanding(session, prototype, fish, out var issued) ||
-            HasComp<VerifiedFishingCatchComponent>(fish))
+        if ((_publicTexas.HasTypedResult(fish)||_publicTexas.IsRunForActor(session.Actor)||session.Plan.Projection!=null)&&
+            (typed==null||!_publicTexas.TryClaimVerified(typed,fish,session.Actor,session.Rod,session.Lure,session.Nonce,prototype)) ||
+            !MatchesCatchAtLanding(session, prototype, fish, out var issued) || HasComp<VerifiedFishingCatchComponent>(fish))
             return;
 
         var marker = AddComp<VerifiedFishingCatchComponent>(fish);
@@ -104,7 +105,7 @@ public sealed partial class FloatCycleSystem
         var witness = new VerifiedFishingCatch(fish, prototype, session.Actor,
             session.Rod, session.Lure, session.Nonce, session.Plan.Player.UserId,
             session.Plan.Mind, session.Plan.Map, issued.Map, issued.Grid, issued.Server, session.Plan.Profile,
-            issued.Domain, Guid.NewGuid());
+            issued.Domain, Guid.NewGuid(),typed?.Key,typed?.Projection?.Generation,typed?.Projection?.Scope.Rod);
         current.Witness = witness;
 
         // The objective and delivery have already completed their existing path.

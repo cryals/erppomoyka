@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using System.Linq;
 using Content.Client.UserInterface.Controls;
 using Content.Trauma.Shared.VendingMachines;
 using Content.Shared.Stacks;
@@ -22,6 +23,12 @@ public sealed partial class ShopVendorWindow : FancyWindow
     /// Event fired with the listing index to purchase.
     /// </summary>
     public event Action<int>? OnItemSelected;
+    public event Action<ulong,int,ulong>? OnManagedItemSelected;
+    private ulong _managedBinding;
+    private ulong _managedRevision;
+    private ProtoId<ShopInventoryPrototype> _managedPack;
+    private ProtoId<ShopInventoryPrototype> _displayPack;
+    private Dictionary<int,ShopVendorManagedRow> _managedRows=[];
 
     private EntityUid _owner;
     private readonly StyleBoxFlat _style = new() { BackgroundColor = new Color(70, 73, 102) };
@@ -41,8 +48,11 @@ public sealed partial class ShopVendorWindow : FancyWindow
         VendingContents.GenerateItem += GenerateButton;
         VendingContents.ItemKeyBindDown += (args, data) =>
         {
-            if (args.Function == EngineKeyFunctions.UIClick)
-                OnItemSelected?.Invoke(((ShopVendorListingData) data).Index);
+            if (args.Function != EngineKeyFunctions.UIClick || data is not ShopVendorListingData row) return;
+            if (row.ManagedQuote==0)
+                OnItemSelected?.Invoke(row.Index);
+            else if(row.Cost<=_balance)
+                OnManagedItemSelected?.Invoke(row.ManagedBinding,row.Index,row.ManagedQuote);
         };
     }
 
@@ -54,8 +64,24 @@ public sealed partial class ShopVendorWindow : FancyWindow
             return;
 
         var pack = _proto.Index(comp.Pack);
+        HasManagedListings=pack.Listings.Any(x=>x.ManagedPurchase);
         Populate(pack.Listings);
 
+        UpdateBalance();
+    }
+
+    public bool HasManagedListings { get; private set; }
+
+    public void SetManagedCatalogue(ShopVendorManagedCatalogueMessage message)
+    {
+        if(message.Binding==0 || message.Revision==0 || message.Binding<_managedBinding ||
+            message.Binding==_managedBinding && message.Revision<=_managedRevision)return;
+        _managedBinding=message.Binding;_managedRevision=message.Revision;_managedPack=message.Pack;
+        _managedRows=[];
+        foreach(var row in message.Rows)
+            if(row.Quote!=0)_managedRows.TryAdd(row.Index,row);
+        if(_entMan.TryGetComponent<ShopVendorComponent>(_owner,out var comp))
+            Populate(_proto.Index(comp.Pack).Listings);
         UpdateBalance();
     }
 
@@ -112,9 +138,21 @@ public sealed partial class ShopVendorWindow : FancyWindow
     {
         var longestEntry = string.Empty;
         var listData = new List<ShopVendorListingData>();
+        var currentPack=_entMan.TryGetComponent<ShopVendorComponent>(_owner,out var component) ? component.Pack : default;
+        _displayPack=currentPack;
+        HasManagedListings=listings.Any(x=>x.ManagedPurchase);
         for (var i = 0; i < listings.Count; i++)
         {
             var listing = listings[i];
+            // The server's actor-unicast row must still match this exact local
+            // canonical listing. Never show an unclaimed or stale index/price.
+            ulong managedQuote=0;
+            if(listing.ManagedPurchase)
+            {
+                if(_managedPack!=currentPack || !_managedRows.TryGetValue(i,out var row) ||
+                    row.Item!=listing.Id || row.Cost!=listing.Cost)continue;
+                managedQuote=row.Quote;
+            }
             var proto = _proto.Index(listing.Id);
             var text = listing.OverrideName != null ? Loc.GetString(listing.OverrideName) : proto.Name;
 
@@ -123,12 +161,12 @@ public sealed partial class ShopVendorWindow : FancyWindow
                 text += " ";
                 text += Loc.GetString("shop-vendor-stack-suffix", ("count", stack.Count));
             }
-            listData.Add(new ShopVendorListingData(i, listing.Id, text, listing.Cost));
+            listData.Add(new ShopVendorListingData(i, listing.Id, text, listing.Cost, managedQuote==0?0:_managedBinding, managedQuote));
         }
 
         _buttons.Clear();
         VendingContents.PopulateList(listData);
-        SetSizeAfterUpdate(longestEntry.Length, listings.Count);
+        SetSizeAfterUpdate(longestEntry.Length, listData.Count);
     }
 
     private void SetSizeAfterUpdate(int longestEntryLength, int contentCount)
@@ -141,8 +179,10 @@ public sealed partial class ShopVendorWindow : FancyWindow
     {
         base.FrameUpdate(args);
 
+        if(_managedBinding!=0 && _entMan.TryGetComponent<ShopVendorComponent>(_owner,out var component) && component.Pack!=_displayPack)
+            Populate(_proto.Index(component.Pack).Listings);
         UpdateBalance();
     }
 }
 
-public record ShopVendorListingData(int Index, EntProtoId ItemId, string Text, uint Cost) : ListData;
+public record ShopVendorListingData(int Index, EntProtoId ItemId, string Text, uint Cost, ulong ManagedBinding=0, ulong ManagedQuote=0) : ListData;

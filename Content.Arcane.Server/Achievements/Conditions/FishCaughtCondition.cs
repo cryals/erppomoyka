@@ -18,9 +18,18 @@ public sealed partial class FishCaughtConditionSystem : AchievementConditionSyst
     {
         // The legacy station award event also describes junk and other non-fish rewards.
         var e3 = EntityManager.System<Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem>();
-        if (e3.IsE3Evidence(ent.Owner) || e3.IsE3Evidence(args.User) || !HasComp<FishComponent>(ent.Owner))
+        var projection=EntityManager.System<Content.Arcane.Server.Fishing.PrivateStationFloatProjectionSystem>();
+        var typed=EntityManager.System<Content.Arcane.Server.Fishing.PublicTexasProjectionResultSystem>();
+        if(typed.IsProtectedEntity(ent.Owner)||typed.IsRunForActor(args.User))return;
+        if (e3.IsE3Evidence(ent.Owner) || e3.IsE3Evidence(args.User) || !HasComp<FishComponent>(ent.Owner) ||
+            HasComp<Content.Arcane.Server.Fishing.PrivateStationFloatProjectionResultComponent>(ent.Owner) ||
+            projection.InPrivateProjectionMap(ent.Owner)||projection.InPrivateProjectionMap(args.User))
             return;
 
         ProgressAll(args.User);
+    }
+    internal void ObservePublicTexasNativeFish(Content.Arcane.Server.Fishing.PublicTexasProjectionResultSystem.Landing t)
+    {
+        if(EntityManager.System<Content.Arcane.Server.Fishing.PublicTexasProjectionResultSystem>().TryClaimAchievement(t))ProgressAll(t.Owner.Avatar);
     }
 }

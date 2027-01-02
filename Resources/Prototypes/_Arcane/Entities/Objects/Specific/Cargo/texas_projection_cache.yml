@@ -1,0 +1,7 @@
+# Native original inherited cache; typed gate alone creates it in the canonical TX run.
+# Runtime authority cannot be serialized or granted by this prototype.
+- type: entity
+  parent: BitrunningObjectiveCacheStructure
+  id: ArcaneTexasProjectionObjectiveCache
+  name: cache crate
+  categories: [HideSpawnMenu, DoNotMap]

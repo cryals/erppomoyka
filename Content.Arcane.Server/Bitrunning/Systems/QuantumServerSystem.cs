@@ -328,6 +328,8 @@ public sealed partial class QuantumServerSystem : EntitySystem
 
         ResolveDomainMarkers((serverUid, server));
         CleanupObjectiveArtifacts((serverUid, server));
+        // Conditional TX gate only for a real configured working station venue; no change to ordinary unbound TX.
+        EntityManager.System<PrivateStationFloatProjectionSystem>().ObservePublicTexasBoot(serverUid,server);
         _audio.PlayPvs(server.DomainStartSound, serverUid);
         _audio.PlayPvs(server.DomainLoadedSound, serverUid);
         UpdateServerVisuals((serverUid, server));
@@ -733,12 +735,16 @@ public sealed partial class QuantumServerSystem : EntitySystem
             return false;
         var publicEmerald = server.CurrentDomain == PrivateEmeraldE3LeaseSystem.PublicEmeraldDomain;
         if (publicEmerald && !_e3.CanBeginPublicAdmission(serverUid, user, podUid, mindId)) return false;
+        var publicTexasProjection=EntityManager.System<PrivateStationFloatProjectionSystem>();
+        if(!publicTexasProjection.CanConnectPublicTexas(serverUid,podUid,user))return false;
 
         if (pod.Avatar != null || pod.DeployedAvatar)
         {
             if (TryReconnectRunner((podUid, pod), (serverUid, server), user))
             {
                 _fishingReceipts.InvalidateReceiptRun(serverUid, FishingRunReceiptDenial.OwnerContinuity);
+                if(pod.Avatar is {} reconnected&&!publicTexasProjection.ObservePublicTexasAdmission(serverUid,podUid,user,reconnected))
+                {DisconnectAvatar(reconnected,false);return false;}
                 return true;
             }
 
@@ -798,6 +804,8 @@ public sealed partial class QuantumServerSystem : EntitySystem
             return false;
         }
 
+        if(!publicTexasProjection.ObservePublicTexasAdmission(serverUid,podUid,user,avatar))
+        {DisconnectAvatar(avatar,false);return false;}
         _netpod.UpdateVisuals((podUid, pod));
         Dirty(serverUid, server);
         _bitrunningDisk.RefreshAvatarEffects(avatar);
@@ -1007,6 +1015,8 @@ public sealed partial class QuantumServerSystem : EntitySystem
             server.DomainMapUid is { } e3map && _e3.IsE3Map(e3map))
             return;
 
+        var typedTexas=EntityManager.System<PublicTexasProjectionResultSystem>();
+        if(typedTexas.IsProtectedRun(server)&&!typedTexas.TryEnterNativeAdvance(serverUid,server,points))return;
         if (server.State != BitrunningServerState.Running)
             return;
 
@@ -1064,6 +1074,10 @@ public sealed partial class QuantumServerSystem : EntitySystem
             serverEnt.Comp.DomainMapUid is { } e3map && _e3.IsE3Map(e3map) || serverEnt.Comp.ObjectiveCompleted)
             return;
 
+        var publicTexas=EntityManager.System<PublicTexasProjectionResultSystem>();
+        var typedTexas=publicTexas.IsProtectedRun(serverEnt.Comp);
+        // Bound Texas: exact accepted fifth fish must create one native original cache before any points.
+        if(typedTexas&&(!publicTexas.TryStageNativeCompletion(serverEnt.Owner,serverEnt.Comp)||!publicTexas.CanAwardNativeCompletion(serverEnt.Owner,serverEnt.Comp)))return;
         serverEnt.Comp.ObjectiveCompleted = true;
         var rewardMultiplier = CalculateBaseRewardMultiplier(serverEnt.Comp);
 
@@ -1072,7 +1086,7 @@ public sealed partial class QuantumServerSystem : EntitySystem
         if (autoStop && ShouldSpawnCompletionRewardCache(serverEnt.Comp))
             Log.Error($"Domain {serverEnt.Comp.CurrentDomain} both spawns a reward cache and stops on completion; the cache is skipped.");
 
-        if (!autoStop && ShouldSpawnCompletionRewardCache(serverEnt.Comp) && serverEnt.Comp.ObjectiveType != BitrunningObjectiveType.DeliveryCacheCrate)
+        if (!typedTexas && !autoStop && ShouldSpawnCompletionRewardCache(serverEnt.Comp) && serverEnt.Comp.ObjectiveType != BitrunningObjectiveType.DeliveryCacheCrate)
         {
             if (serverEnt.Comp is { HasExplicitCacheMarker: true, CacheCoordinates: { } markerCoordinates })
                 SpawnRewardCache(serverEnt, markerCoordinates);
@@ -1117,10 +1131,17 @@ public sealed partial class QuantumServerSystem : EntitySystem
             bitrunningReward = Math.Max(0, bitrunningReward + randomBitrunningBonus);
         }
 
+        if(typedTexas&&!publicTexas.PrepareNativeScoring(serverEnt.Owner,serverEnt.Comp,serverReward,(uint)bitrunningReward))return;
         if (serverReward > 0)
             serverEnt.Comp.Points += serverReward;
 
-        var creditedByBody = AwardParticipants(serverEnt.Comp, (uint) bitrunningReward);
+        Dictionary<EntityUid,uint> creditedByBody;
+        if(typedTexas)
+        {
+            if(!publicTexas.TryAwardNativeParticipants(serverEnt.Owner,serverEnt.Comp,(uint)bitrunningReward,out creditedByBody)||
+               !publicTexas.ObserveNativeCompletion(serverEnt.Owner,serverEnt.Comp))return;
+        }
+        else creditedByBody=AwardParticipants(serverEnt.Comp,(uint)bitrunningReward);
 
         foreach (var avatar in serverEnt.Comp.ActiveConnections)
         {
@@ -1244,6 +1265,7 @@ public sealed partial class QuantumServerSystem : EntitySystem
         if (server.Comp.CurrentDomain == PrivateEmeraldE3LeaseSystem.PublicEmeraldDomain ||
             server.Comp.CurrentDomain == PrivateEmeraldE3LeaseSystem.Domain || server.Comp.DomainMapUid is { } e3map && _e3.IsE3Map(e3map))
             return;
+        if(EntityManager.System<PublicTexasProjectionResultSystem>().IsProtectedRun(server.Comp))return;
         var cache = Spawn(server.Comp.CompletionRewardCachePrototype, coordinates);
         _byteforge.TryFillRewardCacheWithLoot(cache, server.Comp);
         _sparks.DoSparks(coordinates);

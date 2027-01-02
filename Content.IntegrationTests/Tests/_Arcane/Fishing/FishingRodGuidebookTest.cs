@@ -100,6 +100,27 @@ public sealed class FishingRodGuidebookTest : GameTest
                     russian ? "Лоун Стар и Маддуотер находятся в одном центральном часовом поясе" : "Lone Star and Mudwater are both in Central time",
                     russian ? "прогноз будущего может ошибаться" : "a future forecast can be wrong");
 
+                AssertArticle(bitrun,
+                    russian ? "Рыбалка в битране" : "Bitrunning: Fishing",
+                    russian ? "Личная удочка на Лоун Стар" : "Personal rod at Lone Star",
+                    russian ? "100 СО" : "100 NP",
+                    russian ? "не с общих § сервера" : "not the shared server's §",
+                    russian ? "Если предложения нет" : "If the offer is absent",
+                    russian ? "ячейке оцифровки удочки" : "rod digitization locker",
+                    russian ? "Подготовить личную удочку" : "Prepare personal rod",
+                    russian ? "Отменить подготовку" : "Cancel preparation",
+                    russian ? "Оригинал вашей удочки хранится на время виртуального сеанса." : "Your original rod is stored for the virtual session.",
+                    russian ? "Положите внутрь только оригинальную удочку и закройте шкаф." : "Place only the original rod inside and close the locker.",
+                    russian ? "Подключить личную удочку" : "Connect personal rod",
+                    russian ? "Настоящая станционная удочка остаётся запертой в шкафу." : "Your actual station rod remains locked in the station locker.",
+                    russian ? "Оригинал вашей удочки готов к выдаче." : "Your original rod is ready to collect.",
+                    russian ? "Забрать оригинал удочки" : "Recover original rod",
+                    russian ? "даже если пропуск или ID-карта за это время были утрачены" : "even if the permit or ID has since been lost",
+                    russian ? "Этим же действием можно отменить подготовленную сдачу до входа." : "The same recovery action cancels a prepared deposit before entry.",
+                    russian ? "неисправное подключение не переключается на прокат автоматически" : "the failed setup does not automatically switch to rental fishing",
+                    russian ? "он не открывает личные снасти на Маддуотере или Эмеральде" : "it does not open personal equipment at Mudwater or Emerald",
+                    russian ? "разрушение самого шкафа" : "destruction of the locker");
+
                 var rack = new ProtoId<GuideEntryPrototype>("ArcaneFishingLoadingRack");
                 Assert.That(children, Does.Contain(rack));
                 AssertArticle(rack,
@@ -110,6 +131,11 @@ public sealed class FishingRodGuidebookTest : GameTest
                     russian ? "фокус остаётся на креплении" : "focus stays on the slot",
                     russian ? "ответ не вернёт его назад" : "the reply does not move it back",
                     russian ? "Новая деталь не ставится автоматически" : "No replacement is installed automatically");
+                AssertArticle(rack,
+                    russian ? "Хранилище рыболовных снастей" : "Fishing tackle stock",
+                    russian ? "Забрать готовую удочку после отключения" : "Recover a completed rod",
+                    russian ? "Сборка станционной оснастки сама по себе не открывает допуск для личных снастей." : "Assembling a station rig alone does not grant personal gear admission.",
+                    russian ? "Личная удочка на Лоун Стар" : "Personal rod at Lone Star");
             }
             finally
             {
@@ -139,6 +165,19 @@ public sealed class FishingRodGuidebookTest : GameTest
                 Assert.That(controls.OfType<Label>().Select(label => label.Text), Does.Contain(expectedTitle));
                 Assert.That(controls.OfType<Label>().Select(label => label.Text), Does.Contain(section));
                 var nodes = controls.OfType<RichTextLabel>().SelectMany(label => label.Nodes).ToArray();
+                if (section is "Personal rod at Lone Star" or "Личная удочка на Лоун Стар")
+                {
+                    var starts = culture == "ru-RU"
+                        ? new[] { "1. Соберите", "2. Запустите Лоун Стар", "3. Войдите", "4. Ловите", "5. Вернувшись" }
+                        : new[] { "1. Assemble", "2. Launch Lone Star", "3. Enter", "4. Fish", "5. Back" };
+                    var steps = controls.OfType<RichTextLabel>()
+                        .Select(label => string.Concat(label.Nodes.Where(node => node.IsPlainText)
+                            .Select(node => node.Value.StringValue)).TrimStart())
+                        .Where(text => starts.Any(start => text.StartsWith(start, StringComparison.Ordinal))).ToArray();
+                    Assert.That(steps, Has.Length.EqualTo(starts.Length));
+                    for (var i = 0; i < starts.Length; i++)
+                        Assert.That(steps[i], Does.StartWith(starts[i]));
+                }
                 var body = string.Concat(nodes.Where(node => node.IsPlainText).Select(node => node.Value.StringValue));
                 foreach (var phrase in phrases)
                     Assert.That(body, Does.Contain(phrase));

@@ -49,3 +49,6 @@
     cost: 1024
   - id: ClothingHandsGlovesBitrunner
     cost: 512
+  - id: ArcaneFishingPersonalRodPass
+    cost: 100
+    managedPurchase: true

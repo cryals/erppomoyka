@@ -24,13 +24,21 @@ public sealed partial class FloatCycleSystem
     {
         // Deselection is raised before ActiveHandId is changed; do not sample it here.
         // Unequip also covers native hand transfers that do not use a normal drop.
-        if (_sessions.TryGetValue(actor, out var session) && session.Rod == rod && session.Bait != null)
+        if (_sessions.TryGetValue(actor, out var session) && session.Rod == rod && (session.Bait != null || session.Plan.Projection != null))
             Abort(session);
     }
 
     private bool TryReserveBait(EntityUid rig, CastPlan plan, out PhysicalBaitReservation? bait)
     {
         bait = null;
+        if (plan.Projection is { } projected)
+        {
+            // Private virtual carrier has no physical bait slot: original prepared station
+            // portion is pinned by the exact projection observation, never a generic fallback.
+            return plan.E3==null&&plan.Gear==null&&projected.Carrier==rig&&
+                MetaData(rig).EntityPrototype?.ID==LoneStarLoanerRuntimeComponent.Prototype&&
+                !HasComp<FishingBaitSlotComponent>(rig)&&!TerminatingOrDeleted(rig)&&!EntityManager.IsQueuedForDeletion(rig);
+        }
         if (plan.E3 is { } privatePlan)
         {
             if (plan.Gear is not { } privateGear || !_baitSlots.TryCaptureUsable(rig, out var exact) ||
@@ -82,6 +90,8 @@ public sealed partial class FloatCycleSystem
     {
         if (session.Plan.E3 is { } e3)
             return TryDebitE3(session, e3, ref distance);
+        if (session.Plan.Projection is { } projected)
+            return TryDebitStationProjection(session,projected,ref distance);
         if (session.Bait is not { } reservation)
             return !MudwaterLoanerRuntimeComponent.IsPublicWater(session.Plan.Profile);
 
@@ -127,6 +137,25 @@ public sealed partial class FloatCycleSystem
         {
             session.BaitDebitInProgress = false;
         }
+    }
+
+    private bool TryDebitStationProjection(Session session,in StationFloatProjectionObservation observation,ref float distance)
+    {
+        if(session.Bait!=null||session.BaitDebitStarted||!IsCurrent(session)||HasQueuedEndpoint(session)||
+            !_projection.CastLive(observation,session.Lure,session.Nonce))return false;
+        if(observation.Portion is not {} portion)return true; // explicit private TX rod-only trial
+        if(!_projection.BeginDebit(observation,session.Lure,session.Nonce))return false;
+        session.BaitDebitStarted=true;session.BaitDebitInProgress=true;
+        try
+        {
+            // Actual prepared original remains in its station pouch until the real bite.
+            // No phantom bait object, drop, queue/fallback, or replacement in either map.
+            Del(portion);
+            return Deleted(portion)&&IsCurrent(session)&&session.DeferredBaitAbort==null&&StillValid(session,out distance)&&
+                IsCurrent(session)&&session.DeferredBaitAbort==null&&session.Phase==FloatPhase.Settled&&!HasQueuedEndpoint(session)&&
+                _projection.CommitDebit(observation,session.Lure,session.Nonce);
+        }
+        finally{_projection.FinishDebitAttempt(observation,session.Lure,session.Nonce);session.BaitDebitInProgress=false;}
     }
 
     private bool TryDebitMudwaterBait(Session session, in MudwaterBaitSlotState reservation, ref float distance)

@@ -1,0 +1,9 @@
+- type: sourcePort
+  id: FishingProjectionEscrowSource
+  name: signal-port-name-fishing-projection-escrow-source
+  description: signal-port-description-fishing-projection-escrow-source
+
+- type: sinkPort
+  id: FishingProjectionEscrowSink
+  name: signal-port-name-fishing-projection-escrow-sink
+  description: signal-port-description-fishing-projection-escrow-sink

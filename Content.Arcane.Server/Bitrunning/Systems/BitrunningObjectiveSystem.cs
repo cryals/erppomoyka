@@ -136,6 +136,14 @@ public sealed partial class BitrunningObjectiveSystem : EntitySystem
         if (server.CurrentDomain == Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem.Domain ||
             e3.IsE3Map(mapUid) || e3.IsE3Evidence(args.OtherEntity))
             return;
+        var publicTexas=EntityManager.System<Content.Arcane.Server.Fishing.PublicTexasProjectionResultSystem>();
+        if(publicTexas.IsProtectedRun(server))
+        {
+            if(publicTexas.TryReserveDelivery(serverUid,ent.Owner,args,out var ticket)&&_byteforge.TryDeliverPublicTexasProjectionCargo(ticket))
+                _sparks.DoSparks(Transform(ent).Coordinates);
+            return;
+        }
+        if(publicTexas.IsProtectedEntity(args.OtherEntity))return;
         if (!HasComp<BitrunningObjectiveCargoComponent>(args.OtherEntity))
             return;
 
@@ -227,10 +235,16 @@ public sealed partial class BitrunningObjectiveSystem : EntitySystem
         _server.AddObjectiveProgress(serverUid, ent.Comp.Points);
     }
 
+    internal void ObservePublicTexasNativeFish(Content.Arcane.Server.Fishing.PublicTexasProjectionResultSystem.Landing t)
+        => EntityManager.System<Content.Arcane.Server.Fishing.PublicTexasProjectionResultSystem>().TryAdvanceObjective(t);
+
     private void OnFishCaught(Entity<TransformComponent> fish, ref FishCaughtEvent args)
     {
+        var publicTexas=EntityManager.System<Content.Arcane.Server.Fishing.PublicTexasProjectionResultSystem>();
+        if(publicTexas.IsProtectedEntity(fish.Owner)||publicTexas.IsRunForActor(args.User))return;
         var e3 = EntityManager.System<Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem>();
-        if (e3.IsE3Evidence(fish.Owner) || e3.IsE3Evidence(args.User))
+        if (e3.IsE3Evidence(fish.Owner) || e3.IsE3Evidence(args.User) ||
+            HasComp<Content.Arcane.Server.Fishing.PrivateStationFloatProjectionResultComponent>(fish.Owner))
             return;
         if (fish.Owner != args.Fish
             || !HasComp<FishComponent>(fish)
@@ -245,6 +259,7 @@ public sealed partial class BitrunningObjectiveSystem : EntitySystem
             return;
 
         if (server.CurrentDomain == Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem.PublicEmeraldDomain
+            || EntityManager.System<Content.Arcane.Server.Fishing.PrivateStationFloatProjectionSystem>().IsPrivateRun(server)
             || server.State != BitrunningServerState.Running
             || server.ObjectiveCompleted
             || server.ObjectiveGoal <= 0

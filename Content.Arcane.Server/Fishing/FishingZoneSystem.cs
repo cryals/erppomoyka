@@ -88,6 +88,12 @@ public sealed partial class FishingZoneSystem : EntitySystem
             return;
         }
 
+        // The exact explicit projection test map never falls back to generic legacy
+        // settlement after its source is retired. Ordinary TX and station maps are unchanged.
+        var projection=EntityManager.System<PrivateStationFloatProjectionSystem>();
+        if(projection.InPrivateProjectionMap(lure.Owner)||projection.InPrivateProjectionMap(lure.Comp.Fisher))return;
+        var typed=EntityManager.System<PublicTexasProjectionResultSystem>();
+        if(typed.IsProtectedEntity(lure.Owner)||typed.IsProtectedEntity(lure.Comp.FishingRod)||typed.IsRunForActor(lure.Comp.Fisher))return;
         var e3 = EntityManager.System<PrivateEmeraldE3LeaseSystem>();
         if (e3.IsE3Evidence(lure.Owner) || e3.IsE3Evidence(lure.Comp.FishingRod) || e3.IsE3Evidence(lure.Comp.Fisher))
             return;

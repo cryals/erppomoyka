@@ -302,15 +302,19 @@ public abstract partial class SharedFishingSystem : EntitySystem
     private bool ThrowFishReward(EntProtoId fishId, EntityCoordinates position, EntityUid target,
         out EntityUid? verifiedFish, bool verifyAuthoritative = false,
         Func<bool>? authorizePrivate = null, Action<EntityUid>? observePrivateSpawn = null,
-        bool publishCaught = true)
+        bool publishCaught = true, Func<EntityUid,bool>? stageBeforeStartup = null)
     {
         verifiedFish = null;
         // Arcane-Edit-End
         if (authorizePrivate != null && !authorizePrivate())
             return false;
-        var fish = PredictedSpawnAtPosition(fishId, position);
+        EntityUid fish;
+        if(stageBeforeStartup==null)
+            fish=PredictedSpawnAtPosition(fishId,position);
+        else if(authorizePrivate==null||!TrySpawnTypedBeforeStartup(fishId,position,authorizePrivate,stageBeforeStartup,observePrivateSpawn,out fish))
+            return false;
         // Capture the exact native UID even if a later callback invalidates the award.
-        observePrivateSpawn?.Invoke(fish);
+        if(stageBeforeStartup==null)observePrivateSpawn?.Invoke(fish);
 
         // The original predicted legacy path remains unchanged. Authoritative
         // external/mixed awards must be a live physical fish on the original map.

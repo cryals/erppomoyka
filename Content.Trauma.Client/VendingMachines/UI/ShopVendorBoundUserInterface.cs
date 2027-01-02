@@ -22,5 +22,13 @@ public sealed partial class ShopVendorBoundUserInterface : BoundUserInterface
         _window.OpenCenteredLeft();
         _window.Title = EntMan.GetComponent<MetaDataComponent>(Owner).EntityName;
         _window.OnItemSelected += index => SendMessage(new ShopVendorPurchaseMessage(index));
+        _window.OnManagedItemSelected += (binding,index,quote) => SendMessage(new ShopVendorManagedSelectionMessage(binding,index,quote));
+        if(_window.HasManagedListings)SendMessage(new ShopVendorManagedCatalogueRequest());
+    }
+
+    protected override void ReceiveMessage(BoundUserInterfaceMessage message)
+    {
+        base.ReceiveMessage(message);
+        if(message is ShopVendorManagedCatalogueMessage catalogue)_window?.SetManagedCatalogue(catalogue);
     }
 }

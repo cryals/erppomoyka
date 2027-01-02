@@ -134,6 +134,7 @@
   - type: DeviceLinkSink
     ports:
     - BitrunningNetpodSink
+    - FishingProjectionEscrowSink
   - type: AutoLinkReceiver
     channel: BitrunningHub
   - type: DeviceNetwork

@@ -48,6 +48,8 @@ public sealed partial class FloatCycleSystem : EntitySystem
     [Dependency] private SharedFishingSystem _fishing = default!;
     [Dependency] private FishingRigSystem _rigs = default!;
     [Dependency] private PrivateEmeraldE3LeaseSystem _e3 = default!;
+    [Dependency] private PrivateStationFloatProjectionSystem _projection = default!;
+    [Dependency] private PublicTexasProjectionResultSystem _publicTexas=default!;
     [Dependency] private LoneStarLoanerAuthoritySystem _loanerAuthority = default!;
     [Dependency] private SharedFishingWaterSystem _water = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
@@ -118,7 +120,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
             }
             var prototype = MetaData(rod.Owner).EntityPrototype?.ID;
             var revalidateLoaner = prototype == LoneStarLoanerRuntimeComponent.FittedPrototype ||
-                                   prototype == MudwaterLoanerRuntimeComponent.Prototype || plan.E3 != null;
+                                   prototype == MudwaterLoanerRuntimeComponent.Prototype || plan.E3 != null || plan.Projection != null;
             Abort(old);
 
             // Retiring the previous session can synchronously restore its old action
@@ -147,10 +149,16 @@ public sealed partial class FloatCycleSystem : EntitySystem
             EndUntrackedCast(rod, args.Lure, args.Actor);
             return;
         }
+        if (plan.Projection is { } projected && !_projection.BindCast(projected,args.Lure,nonce))
+        {
+            EndUntrackedCast(rod,args.Lure,args.Actor);
+            return;
+        }
         if (!_sessions.TryAdd(args.Actor,
                 new Session(args.Actor, rod, args.Lure, plan, nonce, _timing.CurTime + CastTimeout, bait)))
         {
             if (plan.E3 is { } failed) _e3.RetireCast(failed, args.Lure, nonce);
+            if (plan.Projection is { } failedProjection) _projection.RetireCast(failedProjection,args.Lure,nonce);
             EndUntrackedCast(rod, args.Lure, args.Actor);
         }
     }
@@ -172,7 +180,18 @@ public sealed partial class FloatCycleSystem : EntitySystem
         var castLimit = 7f + 2f * skill;
         var breakDistance = castLimit + 1f;
         FishingFloatRigSnapshot? gear = null;
-        if (HasComp<FishingRigComponent>(rod))
+        StationFloatProjectionObservation? projection=null;
+        if (_projection.HasCarrierEvidence(rod.Owner))
+        {
+            // No physical copy or replacement: only the exact existing TX loaner carrier
+            // plus a currently held, locked ORIGINAL station rig supplies measured balance.
+            if (HasComp<FishingRigComponent>(rod)||!_projection.TryCapture(actor,rod.Owner,out var captured)||
+                captured.Gear.Balance.FloatCastTiles(skill) is not {} projectedCast||
+                captured.Gear.Balance.FloatLineTiles is not {} projectedLine)return false;
+            projection=captured;
+            castLimit=(float)projectedCast;breakDistance=Math.Min(castLimit+1f,(float)projectedLine);
+        }
+        else if (HasComp<FishingRigComponent>(rod))
         {
             if (!_rigs.TryCaptureFloatRig(rod, out var measured) ||
                 measured.Balance.FloatCastTiles(skill) is not { } castTiles ||
@@ -185,6 +204,10 @@ public sealed partial class FloatCycleSystem : EntitySystem
             castLimit = (float) castTiles;
             breakDistance = Math.Min(castLimit + 1f, (float) lineTiles);
         }
+        // The explicit private map remains private until native teardown even if
+        // its escrow/permit/lease has been retired. No ordinary carrier fallback.
+        if(projection==null&&(_projection.InPrivateProjectionMap(actor)||_projection.RequiresPersonalProjection(actor)))return false;
+        if(_publicTexas.IsRunForActor(actor)&&!_publicTexas.CanCast(actor))return false;
         if (from.MapId == MapId.Nullspace || from.MapId != to.MapId ||
             !float.IsFinite(castDistance) || castDistance < 0.25f || castDistance > castLimit * castLimit ||
             !_map.TryFindGridAt(to.MapId, to.Position, out var targetGrid, out _) || targetGrid != grid ||
@@ -198,7 +221,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
         // Ordinary station-owned modular rigs remain separately unauthorized here.
         var loaner = LoneStarLoanerRuntimeComponent.IsLoanerPrototype(MetaData(rod.Owner).EntityPrototype?.ID);
         var publicTexas = profile is "ArcaneLoneStarCoveFishingWater" or "ArcaneLoneStarDamFishingWater";
-        if (loaner != publicTexas)
+        if (loaner != publicTexas || projection != null && !publicTexas)
             return false;
 
         // Public Mudwater accepts only its own original basic loaners.
@@ -215,7 +238,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
             e3 = privatePlan;
         }
         plan = new CastPlan(player, GetMind(actor), from.MapId, grid, profile,
-            breakDistance, skill, gear, e3);
+            breakDistance, skill, gear, e3, projection);
         return true;
     }
 
@@ -250,7 +273,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
     private bool CanUseRod(EntityUid actor, EntityUid rod, out ICommonSession player)
     {
         player = default!;
-        if (TerminatingOrDeleted(actor) || TerminatingOrDeleted(rod) ||
+        if (TerminatingOrDeleted(actor) || TerminatingOrDeleted(rod) || _projection.IsLockedOriginal(rod) ||
             !TryComp<ActorComponent>(actor, out var owner) || owner.PlayerSession.AttachedEntity != actor ||
             owner.PlayerSession.Status is not (SessionStatus.Connected or SessionStatus.InGame) ||
             !_hands.TryGetActiveItem(actor, out var active) || active != rod || !_actions.CanInteract(actor, rod))
@@ -298,7 +321,8 @@ public sealed partial class FloatCycleSystem : EntitySystem
             lure.Fisher != session.Actor || lure.FishingRod != session.Rod || lure.AttachedEntity != null ||
             Transform(session.Actor).GridUid != session.Plan.Grid ||
             session.Plan.Gear is { } gear && !_rigs.MatchesFloatRig(session.Rod, gear) ||
-            session.Plan.E3 is { } privatePlan && !_e3.CastLive(privatePlan, session.Lure, session.Nonce, e3PendingDeleted))
+            session.Plan.E3 is { } privatePlan && !_e3.CastLive(privatePlan, session.Lure, session.Nonce, e3PendingDeleted) ||
+            session.Plan.Projection is { } projected && !_projection.CastLive(projected,session.Lure,session.Nonce))
         {
             return false;
         }
@@ -387,7 +411,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
         session.LinePressure = session.HasWeather ? conditions.LinePressure : 0f;
         session.NextWeatherSample = now + TimeSpan.FromSeconds(1);
         var delay = Math.Clamp(water.Comp.FishDefaultTimer, 0.1f, 45f);
-        if (session.Plan.Gear is not null)
+        if (session.Plan.EffectiveBalance is not null)
         {
             var variance = water.Comp.FishTimerVariety;
             // Independent, local draw: don't perturb the weighted table RNG or legacy casts.
@@ -399,7 +423,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
         }
 
         delay = Math.Clamp(delay / biteActivity, 0.1f, 45f);
-        if (cautious && session.Plan.Gear is not null)
+        if (cautious && session.Plan.EffectiveBalance is not null)
         {
             // The fish-specific pause and the strike window do not shrink in the rain.
             delay = Math.Min(45f, delay + 0.6f);
@@ -412,7 +436,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
     private bool SetFishBehavior(Session session, EntityPrototype prototype)
     {
         var cautious = false;
-        if (session.Plan.Gear is not null &&
+        if (session.Plan.EffectiveBalance is not null &&
             prototype.TryComp<MeasuredFloatFishBehaviorComponent>(out var behavior, Factory))
         {
             cautious = behavior.CautiousBite;
@@ -637,8 +661,8 @@ public sealed partial class FloatCycleSystem : EntitySystem
 
     private void PublishView(Session session, TimeSpan now, float distance)
     {
-        var tensionRatio = session.Plan.Gear is { } gear && session.MeasuredDrag is { } measured
-            ? (float) (measured.LoadKgf / gear.Balance.FailureLimitKgf)
+        var tensionRatio = session.Plan.EffectiveBalance is { } balance && session.MeasuredDrag is { } measured
+            ? (float) (measured.LoadKgf / balance.FailureLimitKgf)
             : session.Tension;
         var tension = (byte) Math.Clamp((int) MathF.Round(tensionRatio * 100f), 0, 100);
         var tenths = (ushort) Math.Clamp((int) MathF.Round(distance * 10f), 0, ushort.MaxValue);
@@ -684,9 +708,9 @@ public sealed partial class FloatCycleSystem : EntitySystem
         }
         // Physical line load precedes the normal drag/weakest-link calculation. No jump at a weather boundary.
         session.Tension += session.LinePressure * step;
-        if (session.Plan.Gear is { } gear)
+        if (session.Plan.EffectiveBalance is { } balance)
         {
-            if (!AdvanceMeasuredDrag(session, gear.Balance, intent, step, ref distance))
+            if (!AdvanceMeasuredDrag(session, balance, intent, step, ref distance))
                 return;
         }
         else
@@ -719,7 +743,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
         // A slack hook can rest on the bottom. Only an actual fish can use slack to escape.
         if (session.PassiveLoad)
             session.Tension = Math.Max(0f, session.Tension);
-        if ((!session.PassiveLoad && session.Tension < 0.05f) || (session.Plan.Gear is null && session.Tension > 0.95f) ||
+        if ((!session.PassiveLoad && session.Tension < 0.05f) || (session.Plan.EffectiveBalance is null && session.Tension > 0.95f) ||
             session.ReelRemaining > session.Plan.BreakDistance)
         {
             Abort(session, FloatOutcome.Escaped);
@@ -744,7 +768,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
     }
 
     private static float RetrieveSpeed(Session session)
-        => session.Plan.Gear is { } gear ? (float) gear.Balance.RetrieveTilesPerSecond : ReelSpeed;
+        => session.Plan.EffectiveBalance is { } balance ? (float) balance.RetrieveTilesPerSecond : ReelSpeed;
 
     private bool TryReel(Session session, float step, ref float distance)
     {
@@ -988,6 +1012,45 @@ public sealed partial class FloatCycleSystem : EntitySystem
             LandE3(session, e3, privateFish.Prototype, finalTile, finalWater);
             return;
         }
+        if(_publicTexas.IsRunForActor(session.Actor)||(session.Plan.Projection is {} publicProjection&&_projection.IsPublicProjection(publicProjection)))
+        {
+            LandPublicTexasTyped(session);
+            return;
+        }
+        if (session.Plan.Projection is { } projected)
+        {
+            // Private measured gameplay only, using the existing native domain carrier.
+            // No public FishCaughtEvent, achievement, receipt or NP objective is awarded.
+            if (!IsCurrent(session)||!StillValid(session,out var projectedDistance)||!IsCurrent(session)||projectedDistance>LandingDistance)
+            {Abort(session);return;}
+            var actorAt=_transform.GetMapCoordinates(session.Actor);var lureAt=Transform(session.Lure).Coordinates;
+            if(!HasClearFishingLine(session)||!IsCurrent(session)||_transform.GetMapCoordinates(session.Actor)!=actorAt||Transform(session.Lure).Coordinates!=lureAt||
+               !TryComp<MapGridComponent>(session.Plan.Grid,out var projectedGrid)||!TryGetProfile((session.Plan.Grid,projectedGrid),lureAt,out var finalWater)||
+               !SessionWaterMatches(session,(session.Plan.Grid,projectedGrid),lureAt,finalWater,false)||!_projection.BeginLanding(projected,session.Lure,session.Nonce))
+            {Abort(session);return;}
+            var finalTile=_map.TileIndicesFor(session.Plan.Grid,projectedGrid,lureAt);var table=finalWater.Comp.MixedCatchTable;
+            var outcome=session.MixedOutcome??(session.Fish is {} fish?new FishingCatchOutcome(FishingCatchKind.Fish,fish):(FishingCatchOutcome?)null);
+            if(outcome==null){Abort(session);return;}
+            _sessions.Remove(session.Actor);
+            bool Authorize()=>!_sessions.ContainsKey(session.Actor)&&_projection.LandingLive(projected,session.Lure,session.Nonce)&&
+                _transform.GetMapCoordinates(session.Actor)==actorAt&&TryComp<MapGridComponent>(session.Plan.Grid,out var nowGrid)&&ReferenceEquals(nowGrid,projectedGrid)&&
+                _map.TileIndicesFor(session.Plan.Grid,nowGrid,lureAt)==finalTile&&TryGetProfile((session.Plan.Grid,nowGrid),lureAt,out var water)&&
+                water.Owner==finalWater.Owner&&ReferenceEquals(water.Comp,finalWater.Comp)&&water.Comp.MixedCatchTable==table&&
+                MetaData(water.Owner).EntityPrototype?.ID==session.Plan.Profile;
+            bool Commit(EntityUid physical)=>_projection.CommitLanding(projected,session.Lure,session.Nonce,physical,outcome.Value.Prototype,Authorize);
+            var awarded=false;
+            try
+            {
+                awarded=outcome.Value.Kind==FishingCatchKind.Fish
+                    ?_fishing.EndExternalFishingPrivateFish(session.Rod,session.Lure,session.Actor,outcome.Value.Prototype,Authorize,Commit,out _)
+                    :outcome.Value.Kind==FishingCatchKind.Junk&&_fishing.EndExternalFishingPrivateJunk(session.Rod,session.Lure,session.Actor,outcome.Value.Prototype,Authorize,Commit);
+                if(!awarded&&!TerminatingOrDeleted(session.Rod)&&TryComp<FishingRodComponent>(session.Rod,out var remaining)&&remaining.FishingLure==session.Lure)
+                    _fishing.EndExternalFishing(session.Rod,session.Lure,session.Actor);
+            }
+            finally{_projection.RetireCast(projected,session.Lure,session.Nonce);}
+            PublishEnd(session,!awarded?FloatOutcome.Cancelled:outcome.Value.Kind==FishingCatchKind.Junk?FloatOutcome.JunkLanded:FloatOutcome.Landed);
+            return;
+        }
         _sessions.Remove(session.Actor);
         if (session.MixedOutcome is { } mixed)
         {
@@ -1030,6 +1093,8 @@ public sealed partial class FloatCycleSystem : EntitySystem
         _sessions.Remove(session.Actor);
         if (session.Plan.E3 is { } e3)
             _e3.RetireCast(e3, session.Lure, session.Nonce);
+        if (session.Plan.Projection is {} projected)
+            _projection.RetireCast(projected,session.Lure,session.Nonce);
         PublishEnd(session, outcome == FloatOutcome.Escaped && session.PassiveLoad
             ? FloatOutcome.RetrieveFailed
             : outcome);
@@ -1037,7 +1102,12 @@ public sealed partial class FloatCycleSystem : EntitySystem
     }
 
     private readonly record struct CastPlan(ICommonSession Player, EntityUid? Mind, MapId Map, EntityUid Grid, string Profile,
-        float BreakDistance, float Skill, FishingFloatRigSnapshot? Gear, PrivateEmeraldE3CastPlan? E3 = null);
+        float BreakDistance, float Skill, FishingFloatRigSnapshot? Gear, PrivateEmeraldE3CastPlan? E3 = null,
+        StationFloatProjectionObservation? Projection=null)
+    {
+        // Physical gear remains unchanged for every existing native path and bait slot.
+        public FishingRigBalance? EffectiveBalance=>Projection?.Gear.Balance??Gear?.Balance;
+    }
 
     private sealed class Session(EntityUid actor, EntityUid rod, EntityUid lure, CastPlan plan, uint nonce, TimeSpan deadline,
         PhysicalBaitReservation? bait)
@@ -1079,7 +1149,7 @@ public sealed partial class FloatCycleSystem : EntitySystem
         public TimeSpan NextWeatherSample;
         public float Tension;
         public float ReelRemaining;
-        public int DragClick = plan.Gear?.Balance.HighestSafeDragClick(MeasuredDragSteps) ?? 0;
+        public int DragClick = plan.EffectiveBalance?.HighestSafeDragClick(MeasuredDragSteps) ?? 0;
         public uint DragRevision;
         public TimeSpan NextDragAdjust;
         public FishingDragResponse? MeasuredDrag;

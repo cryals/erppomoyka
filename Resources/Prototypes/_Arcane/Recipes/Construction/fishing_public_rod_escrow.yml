@@ -1,0 +1,7 @@
+# The public cabinet has its own graph; never builds an ordinary unrelated ClosetSteelBase.
+- type: construction
+  parent: BaseStorageStructure
+  id: ArcaneFishingPublicRodEscrow
+  graph: ArcaneFishingPublicRodEscrowConstruction
+  targetNode: done
+  canRotate: false

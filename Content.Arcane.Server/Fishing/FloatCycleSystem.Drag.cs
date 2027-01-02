@@ -1,4 +1,5 @@
 using Content.Arcane.Shared.Fishing;
+using Content.Goobstation.Shared.Fishing.Components;
 using Content.Shared.Popups;
 using Content.Shared.Verbs;
 
@@ -15,13 +16,13 @@ public sealed partial class FloatCycleSystem
 
     private void InitializeMeasuredDrag()
     {
-        SubscribeLocalEvent<FishingRigComponent, GetVerbsEvent<Verb>>(OnMeasuredDragVerbs);
+        SubscribeLocalEvent<FishingRodComponent, GetVerbsEvent<Verb>>(OnMeasuredDragVerbs);
     }
 
-    private void OnMeasuredDragVerbs(EntityUid uid, FishingRigComponent component, GetVerbsEvent<Verb> args)
+    private void OnMeasuredDragVerbs(EntityUid uid, FishingRodComponent component, GetVerbsEvent<Verb> args)
     {
         if (!args.CanAccess || !args.CanInteract || !_sessions.TryGetValue(args.User, out var session) ||
-            session.Rod != uid || session.Plan.Gear is not { } gear ||
+            session.Rod != uid || session.Plan.EffectiveBalance is not { } balance ||
             session.Phase != FloatPhase.Fight || !StillValid(session, out _))
         {
             return;
@@ -40,8 +41,8 @@ public sealed partial class FloatCycleSystem
             {
                 Text = Loc.GetString(key),
                 Message = Loc.GetString("fishing-drag-step-info", ("click", session.DragClick),
-                    ("steps", MeasuredDragSteps), ("drag", Math.Round(gear.Balance.DragKgf(session.DragClick, MeasuredDragSteps), 2)),
-                    ("limit", Math.Round(gear.Balance.FailureLimitKgf, 2))),
+                    ("steps", MeasuredDragSteps), ("drag", Math.Round(balance.DragKgf(session.DragClick, MeasuredDragSteps), 2)),
+                    ("limit", Math.Round(balance.FailureLimitKgf, 2))),
                 Act = () => AdjustMeasuredDrag(session, revision, delta),
             });
         }
@@ -52,7 +53,7 @@ public sealed partial class FloatCycleSystem
         var next = session.DragClick + delta;
         var now = _timing.CurTime;
         if (delta is not (-1 or 1) || next is < 0 or > MeasuredDragSteps ||
-            session.Phase != FloatPhase.Fight || session.Plan.Gear is not { } gear ||
+            session.Phase != FloatPhase.Fight || session.Plan.EffectiveBalance is not { } balance ||
             now >= session.Deadline || now < session.NextDragAdjust || session.DragRevision != displayedRevision ||
             !IsCurrent(session) || !StillValid(session, out _) || !IsCurrent(session))
         {
@@ -63,15 +64,15 @@ public sealed partial class FloatCycleSystem
         session.DragRevision++;
         session.NextDragAdjust = now + InputInterval;
         _dragPopups.PopupEntity(Loc.GetString("fishing-drag-step-info", ("click", next),
-            ("steps", MeasuredDragSteps), ("drag", Math.Round(gear.Balance.DragKgf(next, MeasuredDragSteps), 2)),
-            ("limit", Math.Round(gear.Balance.FailureLimitKgf, 2))), session.Actor, session.Actor);
+            ("steps", MeasuredDragSteps), ("drag", Math.Round(balance.DragKgf(next, MeasuredDragSteps), 2)),
+            ("limit", Math.Round(balance.FailureLimitKgf, 2))), session.Actor, session.Actor);
     }
 
     /// <summary>
     /// Owner-session diagnostic for the measured path; the legacy and B2 sessions have no drag setting.
     /// </summary>
     public (int Click, FishingDragResponse? Load)? GetMeasuredDragState(EntityUid actor)
-        => _sessions.TryGetValue(actor, out var session) && session.Plan.Gear is not null
+        => _sessions.TryGetValue(actor, out var session) && session.Plan.EffectiveBalance is not null
             ? (session.DragClick, session.MeasuredDrag)
             : null;
 

@@ -145,8 +145,12 @@ public sealed partial class ByteforgeSystem : EntitySystem
         var e3 = EntityManager.System<Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem>();
         if (server.CurrentDomain == Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem.PublicEmeraldDomain ||
             server.CurrentDomain == Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem.Domain ||
-            e3.IsE3Evidence(cargoUid) || server.DomainMapUid is { } map && e3.IsE3Map(map))
+            e3.IsE3Evidence(cargoUid) || server.DomainMapUid is { } map && e3.IsE3Map(map) ||
+            HasComp<Content.Arcane.Server.Fishing.PrivateStationFloatProjectionResultComponent>(cargoUid) ||
+            EntityManager.System<Content.Arcane.Server.Fishing.PrivateStationFloatProjectionSystem>().IsPrivateRun(server))
             return false;
+        var typed=EntityManager.System<Content.Arcane.Server.Fishing.PublicTexasProjectionResultSystem>();
+        if(typed.IsProtectedRun(server)||typed.IsProtectedEntity(cargoUid))return false;
         if (HasComp<BitrunningDeliveredObjectiveCargoComponent>(cargoUid))
             return false;
 
@@ -251,8 +255,12 @@ public sealed partial class ByteforgeSystem : EntitySystem
         var e3 = EntityManager.System<Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem>();
         if (server.CurrentDomain == Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem.PublicEmeraldDomain ||
             server.CurrentDomain == Content.Arcane.Server.Fishing.PrivateEmeraldE3LeaseSystem.Domain ||
-            e3.IsE3Evidence(cargoUid) || server.DomainMapUid is { } map && e3.IsE3Map(map))
+            e3.IsE3Evidence(cargoUid) || server.DomainMapUid is { } map && e3.IsE3Map(map) ||
+            HasComp<Content.Arcane.Server.Fishing.PrivateStationFloatProjectionResultComponent>(cargoUid) ||
+            EntityManager.System<Content.Arcane.Server.Fishing.PrivateStationFloatProjectionSystem>().IsPrivateRun(server))
             return false;
+        var typed=EntityManager.System<Content.Arcane.Server.Fishing.PublicTexasProjectionResultSystem>();
+        if(typed.IsProtectedRun(server)||typed.IsProtectedEntity(cargoUid))return false;
         // The default completion cache is a virtual objective token without storage: nothing to spawn loot into,
         // the physical crate gets its own fill when it is delivered.
         if (!HasComp<StorageComponent>(cargoUid) && !HasComp<EntityStorageComponent>(cargoUid))

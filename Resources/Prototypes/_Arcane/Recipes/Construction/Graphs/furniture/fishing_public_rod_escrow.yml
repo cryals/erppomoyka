@@ -1,0 +1,39 @@
+# Exact ordinary ClosetSteel structural bill and return (4 Steel, 5 seconds).
+# Active custody is separately guarded by the public original escrow system.
+- type: constructionGraph
+  id: ArcaneFishingPublicRodEscrowConstruction
+  start: start
+  graph:
+  - node: start
+    edges:
+    - to: done
+      completed:
+      - !type:SnapToGrid
+        southRotation: true
+      steps:
+      - material: Steel
+        amount: 4
+        doAfter: 5
+  - node: done
+    entity: ArcaneFishingPublicRodEscrow
+    actions:
+    - !type:SetAnchor
+      value: true
+    edges:
+    - to: start
+      conditions:
+      - !type:EntityAnchored
+        anchored: false
+      - !type:StorageWelded
+        welded: false
+      - !type:ContainerEmpty
+        container: entity_storage
+      completed:
+      - !type:SpawnPrototype
+        prototype: SheetSteel1
+        amount: 4
+      - !type:EmptyAllContainers
+      - !type:DeleteEntity
+      steps:
+      - tool: Screwing
+        doAfter: 5

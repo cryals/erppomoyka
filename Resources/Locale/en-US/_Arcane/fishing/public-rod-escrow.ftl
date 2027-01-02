@@ -1,0 +1,15 @@
+fishing-public-rod-escrow-prepare = Prepare personal rod
+fishing-public-rod-escrow-connect = Connect personal rod
+fishing-public-rod-escrow-recover = Recover original rod
+fishing-public-rod-escrow-unavailable = The linked equipment or your original rod is unavailable. Check your permit and the locker.
+signal-port-name-fishing-projection-escrow-source = Rod digitization locker
+signal-port-description-fishing-projection-escrow-source = Link this locker to a nearby neural-link pod.
+signal-port-name-fishing-projection-escrow-sink = Rod digitization locker
+signal-port-description-fishing-projection-escrow-sink = Receives a link from an adjacent station equipment locker.
+fishing-public-rod-escrow-cancel = Cancel preparation
+fishing-public-rod-escrow-ready = Your original rod is ready to collect.
+fishing-public-rod-escrow-locked = Your original rod is stored for the virtual session.
+fishing-public-rod-escrow-preparing = Deposit your selected original rod and close the locker.
+fishing-public-rod-escrow-reserved = The locker is reserved.
+fishing-public-rod-escrow-available = The linked virtual fishing domain is available.
+fishing-public-rod-escrow-offline = The linked virtual fishing domain is not available.

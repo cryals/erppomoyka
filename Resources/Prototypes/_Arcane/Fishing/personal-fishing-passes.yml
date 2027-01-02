@@ -1,0 +1,27 @@
+# No live vendor listing, price, admission/cast or fish-export permission.
+# These exact private source candidates are distinct physical evidence carriers.
+- type: entity
+  parent: BaseItem
+  id: ArcaneFishingPersonalRodPass
+  categories: [HideSpawnMenu, DoNotMap]
+  name: personal rod permit
+  description: A fishing equipment admission pass for a personal rod. It is not a fish export license.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Research/data_disk.rsi
+    state: icon
+  - type: Item
+    size: Tiny
+
+- type: entity
+  parent: BaseItem
+  id: ArcaneFishingPersonalBaitPass
+  categories: [HideSpawnMenu, DoNotMap]
+  name: personal bait permit
+  description: A fishing equipment admission pass for personal bait. It is not a fish export license.
+  components:
+  - type: Sprite
+    sprite: _Arcane/Objects/Specific/Research/data_disk.rsi
+    state: icon
+  - type: Item
+    size: Tiny
