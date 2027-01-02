@@ -223,7 +223,13 @@ public sealed class FishingWeatherCatchTest : GameTest
                 if (measured)
                 {
                     var load = cycle.GetMeasuredDragState(actor)!.Value.Load!.Value;
-                    Assert.That(load.LoadKgf, Is.EqualTo(0.90 * actual.Tension / 0.95).Within(0.0001));
+                    // The native fixture's Bass inherits the existing BaseFish
+                    // difficulty of .029. Weather changes the normalized demand,
+                    // while the same authored species strength scales real force.
+                    var demand = cycle.GetMeasuredDemandState(actor)!.Value;
+                    Assert.That(demand.Difficulty, Is.EqualTo(0.029f));
+                    Assert.That(demand.Scale, Is.EqualTo(1.18).Within(0.000001));
+                    Assert.That(load.LoadKgf, Is.EqualTo(0.90 * actual.Tension / 0.95 * 1.18).Within(0.0001));
                     Assert.That(load.Failure, Is.EqualTo(FishingRodFailure.None));
                 }
             });
@@ -244,8 +250,11 @@ public sealed class FishingWeatherCatchTest : GameTest
                         return;
                     }
                     Assert.That(state.Phase, Is.EqualTo(FloatPhase.Fight));
+                    var pull = measured
+                        ? cycle.GetMeasuredDragState(actor)!.Value.Load!.Value.LoadKgf < 0.90 * 0.65 / 0.95
+                        : state.Tension < 0.65f;
                     Assert.That(cycle.TryIntent(actor, state.Nonce,
-                        state.Tension < 0.65f ? FloatIntent.Pull : FloatIntent.Release), Is.True);
+                        pull ? FloatIntent.Pull : FloatIntent.Release), Is.True);
                 });
                 if (!awarded)
                     await Pair.RunTicksSync(8);

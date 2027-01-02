@@ -1,7 +1,7 @@
 namespace Content.Arcane.Shared.Fishing;
 
 /// <summary>
-/// Defines which fishing techniques and grades a replaceable rod body can support.
+/// Defines the techniques and authored progression grade of a replaceable rod body.
 /// </summary>
 [RegisterComponent]
 public sealed partial class FishingRodBodyComponent : Component
@@ -13,7 +13,7 @@ public sealed partial class FishingRodBodyComponent : Component
     public HashSet<FishingTechnique> Techniques = [];
 
     /// <summary>
-    /// Highest minimum body grade permitted for an installed tackle item.
+    /// Positive authored progression grade; not a mount restriction.
     /// </summary>
     [DataField]
     public int Grade = 1;

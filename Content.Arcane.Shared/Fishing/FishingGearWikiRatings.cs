@@ -39,7 +39,7 @@ public static class FishingGearWikiRatings
         _ => null,
     };
 
-    private static FishingReelRating? Reel(FishingWikiReelModel model) => model switch
+    public static FishingReelRating? Reel(FishingWikiReelModel model) => model switch
     {
         // Spinning reels, MiniSpin 800 / Callisto XS 1000, and casting reels, LowDex 1000S.
         FishingWikiReelModel.MiniSpin800 => new(1.25, 50, 5.5),

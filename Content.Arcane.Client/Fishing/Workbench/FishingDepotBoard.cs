@@ -556,8 +556,9 @@ internal sealed class FishingDepotBoard : Control
             _ => null,
         });
 
-        // Slip is a min-grade-2 Float part; the grade-1 Wood blank is not
-        // a supported mounting. The exact telescopic profile requires a
+        // Slip can be structurally fitted to a Float blank; this does not
+        // establish a measured fishing cycle or an exact mounted illustration.
+        // The exact telescopic profile requires a
         // pair of compatible 384px assets so the illustrative Mono path
         // enters (337,68) and exits (329,102) along the float's straight
         // channel without changing the guide, spool or terminal joints.

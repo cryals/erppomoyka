@@ -418,7 +418,9 @@ public sealed class LoneStarFittedLoanerCircularTest : GameTest
             });
 
             // Real connected owner directional packets, not trusted-server TryIntent shortcut.
-            // Existing measured rain fixture uses the same normalized 0.65 threshold.
+            // Ease at the same actual load-bar threshold as the original starter
+            // calibration; authored stronger fish reach it at a lower normalized index.
+            double? observedScale = null;
             var ready = false;
             var measuredSamples = 0;
             var pulls = 0;
@@ -434,19 +436,27 @@ public sealed class LoneStarFittedLoanerCircularTest : GameTest
                     var drag = cycle.GetMeasuredDragState(actor);
                     Assert.That(drag, Is.Not.Null);
                     Assert.That(drag!.Value.Click, Is.EqualTo(5));
+                    var demand = cycle.GetMeasuredDemandState(actor)!.Value;
+                    observedScale ??= demand.Scale;
+                    Assert.That(demand.Scale, Is.EqualTo(observedScale));
+                    Assert.That(demand.Scale, Is.InRange(1.0, 1.6));
                     if (drag.Value.Load is { } load)
                     {
                         measuredSamples++;
                         Assert.That(load.Failure, Is.EqualTo(FishingRodFailure.None));
                         Assert.That(load.LoadKgf, Is.LessThanOrEqualTo(1.25 * 5 / 8 + 1e-6));
-                        Assert.That(load.LoadKgf, Is.EqualTo(Math.Min(1.25 * 5 / 8, 0.90 * state.Tension / 0.95)).Within(0.0001));
+                        Assert.That(demand.DemandKgf, Is.EqualTo(0.90 * state.Tension / 0.95 * demand.Scale).Within(0.0001));
+                        Assert.That(load.LoadKgf, Is.EqualTo(Math.Min(1.25 * 5 / 8, demand.DemandKgf)).Within(0.0001));
                     }
                     CheckSpent();
                     ready = state.Phase == FloatPhase.Ready;
                     if (ready)
                         return;
                     Assert.That(state.Phase, Is.EqualTo(FloatPhase.Strike).Or.EqualTo(FloatPhase.Fight));
-                    intent = state.Tension >= 0.65f ? FloatIntent.Release : FloatIntent.Pull;
+                    var ease = drag.Value.Load is { } measuredLoad
+                        ? measuredLoad.LoadKgf >= 0.90 * 0.65 / 0.95
+                        : state.Tension >= 0.65f;
+                    intent = ease ? FloatIntent.Release : FloatIntent.Pull;
                     if (intent == FloatIntent.Pull)
                         pulls++;
                     else
@@ -481,6 +491,9 @@ public sealed class LoneStarFittedLoanerCircularTest : GameTest
                 Assert.That(SEntMan.HasComponent<ItemComponent>(caught), Is.True);
                 Assert.That(SEntMan.IsQueuedForDeletion(caught), Is.False);
                 Assert.That(Allowed(expectedWater), Does.Contain(Id(caught)));
+                // Link the scale observed during the same live fight to its actual physical catch.
+                Assert.That(observedScale, Is.EqualTo(MeasuredFloatLoadDemand.ScaleForDifficulty(
+                    SComp<FishComponent>(caught).FishDifficulty)).Within(0.000001));
                 Assert.That(cycle.TryGetVerifiedCatch(caught, out var witness), Is.True);
                 Assert.That(witness.Fish, Is.EqualTo(caught));
                 Assert.That(witness.Rod, Is.EqualTo(rod));

@@ -84,7 +84,17 @@ public sealed class FishingRigTest : GameTest
             Assert.That(Rigs.CanFit(rig, FishingRigSlot.Terminal, fly), Is.True);
             var line = SpawnHeld(actor, origin, "ArcaneFishingTackleLineBluespace");
             Assert.That(Rigs.TryInstall(actor, rig, FishingRigSlot.Line, line, null), Is.True);
-            Assert.That(Rigs.CanFit(rig, FishingRigSlot.Body, ordinary), Is.False, "Body grade is too low.");
+            Assert.That(Rigs.CanFit(rig, FishingRigSlot.Body, ordinary), Is.True, "Valid grade-three line and ash share a technique; body grade is not an attachment standard.");
+            var ordinaryBody=SComp<FishingRodBodyComponent>(ordinary);
+            var originalGrade=ordinaryBody.Grade;
+            ordinaryBody.Grade=0; // malformed negative-only fixture
+            Assert.That(Rigs.CanFit(rig, FishingRigSlot.Body, ordinary), Is.False, "A nonpositive body grade stays invalid.");
+            ordinaryBody.Grade=originalGrade;
+            var lineComponent=SComp<FishingTackleComponent>(line);
+            var originalLineGrade=lineComponent.MinimumBodyGrade;
+            lineComponent.MinimumBodyGrade=0; // malformed negative-only fixture
+            Assert.That(Rigs.CanFit(rig, FishingRigSlot.Body, ordinary), Is.False, "A nonpositive part grade stays invalid.");
+            lineComponent.MinimumBodyGrade=originalLineGrade;
             Assert.That(Rigs.CanFit(rig, FishingRigSlot.Terminal, fly), Is.False, "Bluespace line is not fly line.");
 
             var floatPart = SpawnHeld(actor, origin, "ArcaneFishingTackleFloatPencil");
@@ -101,6 +111,7 @@ public sealed class FishingRigTest : GameTest
             var bluespaceHook = SpawnHeld(actor, origin, "ArcaneFishingTackleHookBluespace");
             Assert.That(Rigs.TryInstall(actor, rig, FishingRigSlot.Terminal, bluespaceHook, hook), Is.True);
             Assert.That(Rigs.GetInstalledPart(rig, FishingRigSlot.Terminal), Is.EqualTo(bluespaceHook));
+            Assert.That(Rigs.CanFit(rig, FishingRigSlot.Body, ordinary), Is.True, "Higher grade no longer vetoes a genuinely shared Float technique.");
             Assert.That(Hands.IsHolding(actor, hook), Is.True);
             Assert.That(Rigs.GetInstalledPart(rig, FishingRigSlot.Body), Is.EqualTo(bluespace));
         });

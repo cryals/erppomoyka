@@ -414,8 +414,9 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
         });
 
         // The same actually researched FineSpin is printed at the dedicated bench.
-        // It must not bypass grade 1 ash compatibility; later it is mounted on the
-        // actually paid grade 2 Spin body in the same original rig.
+        // Its higher authored class does not prevent a compatible Float fit on ash.
+        // Reserve it in a real draft, cancel without moving any original, and retain
+        // that exact reel for the later paid Spin assembly.
         EntityUid replacement = default;
         FishingFloatRigSnapshot starterFloat = default;
         await Server.WaitAssertion(() =>
@@ -466,11 +467,49 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
             Assert.That(HandSys.TryPickupAnyHand(SPlayer, replacement, animate: false), Is.True);
             var depot = Server.System<FishingDepotSystem>();
             Assert.That(depot.TryDeposit(SPlayer, rack, replacement), Is.EqualTo(FishingDepotResult.Success));
-            RejectAndCollect(depot, FishingRigSlot.Reel, replacement, starterFloat);
+            var rigs = Server.System<FishingRigSystem>();
+            Assert.That(SComp<FishingRodBodyComponent>(starterFloat.Body).Grade, Is.EqualTo(1));
+            Assert.That(rigs.CanFit(rig, FishingRigSlot.Reel, replacement), Is.True);
+            var view = depot.GetSnapshot(SPlayer, bench);
+            Assert.That(depot.Begin(SPlayer, bench, rig, view.InventoryGeneration), Is.EqualTo(FishingDepotResult.Success));
+            view = depot.GetSnapshot(SPlayer, bench);
+            var revision = view.Revision;
+            var replacementNet = SEntMan.GetNetEntity(replacement);
+            Assert.That(view.Inventory.Single(row => row.Item == replacementNet).StageResult, Is.EqualTo(FishingDepotResult.Success));
+            Assert.That(depot.Stage(SPlayer, bench, view.DraftId, revision, FishingRigSlot.Reel, replacement),
+                Is.EqualTo(FishingDepotResult.Success));
+            view = depot.GetSnapshot(SPlayer, bench);
+            Assert.That(view.Revision, Is.EqualTo(revision + 1));
+            Assert.That(view.DraftComplete, Is.True);
+            var preview = view.Slots.Single(slot => slot.Slot == FishingRigSlot.Reel);
+            Assert.That(preview.Installed?.Item, Is.EqualTo(SEntMan.GetNetEntity(starterFloat.Reel)));
+            Assert.That(preview.Proposed?.Item, Is.EqualTo(replacementNet));
+            Assert.That(view.Inventory.Single(row => row.Item == replacementNet).Availability,
+                Is.EqualTo(FishingDepotAvailability.OwnDraft));
+            Assert.That(rigs.MatchesFloatRig(rig, starterFloat), Is.True, "Staging does not move the paid part.");
+            Assert.That(depot.Cancel(SPlayer, bench, view.DraftId, view.Revision), Is.EqualTo(FishingDepotResult.Success));
+
+            view = depot.GetSnapshot(SPlayer, bench);
+            Assert.That(view.DraftId, Is.Zero);
+            Assert.That(view.ReadyTicket, Is.Zero);
+            Assert.That(view.Inventory.Single(row => row.Item == replacementNet).Availability, Is.EqualTo(FishingDepotAvailability.Free));
+            Assert.That(rigs.MatchesFloatRig(rig, starterFloat), Is.True);
+            Assert.That(depot.Begin(SPlayer, bench, rig, view.InventoryGeneration), Is.EqualTo(FishingDepotResult.Success));
+            view = depot.GetSnapshot(SPlayer, bench);
+            Assert.That(depot.Commit(SPlayer, bench, view.DraftId, view.Revision, requireOwnerReady: true), Is.EqualTo(FishingDepotResult.Success));
+            var ticket = depot.GetSnapshot(SPlayer, bench).ReadyTicket;
+            Assert.That(ticket, Is.Not.Zero);
+            Assert.That(depot.CollectReady(SPlayer, bench, rig, ticket), Is.EqualTo(FishingDepotResult.Success));
+            Assert.That(HandSys.IsHolding(SPlayer, rig, out _), Is.True);
+            Assert.That(rigs.MatchesFloatRig(rig, starterFloat), Is.True);
+            view = depot.GetSnapshot(SPlayer, bench);
+            Assert.That(view.ReadyTicket, Is.Zero);
+            Assert.That(view.Inventory.Single(row => row.Item == replacementNet).Availability, Is.EqualTo(FishingDepotAvailability.Free));
         });
 
         // Preserve the actual ordinary Braid missing-Cloth refusal and exact debit.
-        // This grade 2 Bottom/Spin line may not be attached to a grade 1 Float.
+        // This Bottom/Spin line still cannot fit the ash Float assembly: the exact
+        // supported braid exception needs the measured Tele and Fine pair.
         EntityUid paidBraid = default;
         await Server.WaitAssertion(() =>
         {
@@ -745,7 +784,7 @@ public sealed class AdvancedTeleFloatResearchTest : InteractionTest
 
             // Transition the same paid original rig from starter Float to physical Spin.
             // Replace the actual starter reel and line with our paid advanced originals
-            // only after the draft has the compatible grade 2 body.
+            // after the draft has the compatible Spin body and no Float-only parts.
             foreach (var (slot, part) in new (FishingRigSlot, EntityUid?)[]
                      {
                          (FishingRigSlot.Float, null), (FishingRigSlot.Terminal, null),

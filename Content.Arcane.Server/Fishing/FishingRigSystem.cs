@@ -53,6 +53,8 @@ public sealed partial class FishingRigSystem : EntitySystem
 
         // Pairwise compatibility against a multi-technique body is insufficient.
         // The entire resulting rig must have at least one technique in common.
+        // Positive grade is metadata, not a physical mounting standard. Research
+        // governs acquiring parts; the rated blank/line still limit transmitted load.
         foreach (var technique in body.Techniques)
         {
             if (SupportsParts(rig, slot, candidate, bodyId, body.Grade, technique))
@@ -157,6 +159,8 @@ public sealed partial class FishingRigSystem : EntitySystem
     private bool SupportsParts(EntityUid rig, FishingRigSlot changedSlot, EntityUid candidate, EntityUid? body,
         int bodyGrade, FishingTechnique technique)
     {
+        if (bodyGrade < 1)
+            return false;
         var reel = changedSlot == FishingRigSlot.Reel ? candidate : GetInstalledPart(rig, FishingRigSlot.Reel);
         foreach (var slot in Slots)
         {
@@ -168,7 +172,7 @@ public sealed partial class FishingRigSystem : EntitySystem
                 continue;
 
             if (!TryComp<FishingTackleComponent>(installed, out var part) || part.Slot != slot ||
-                part.MinimumBodyGrade < 1 || part.MinimumBodyGrade > bodyGrade ||
+                part.MinimumBodyGrade < 1 ||
                 !SupportsPartTechnique(installed.Value, part, technique, body, reel))
             {
                 return false;

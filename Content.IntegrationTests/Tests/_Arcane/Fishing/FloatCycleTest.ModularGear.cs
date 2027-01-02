@@ -38,7 +38,7 @@ public sealed partial class FloatCycleTest
                 Cast(_target);
                 Assert.That(rod.FishingLure, Is.Null);
 
-                // Fluorocarbon needs grade 2, so upgrade the blank before testing unknown spool capacity.
+                // Compare the longer blank before testing a physically fitting line with unknown spool capacity.
                 InstallFloatPart(FishingRigSlot.Body, "ArcaneFishingBodyFloatTele", ash);
                 var unknownCapacity = InstallFloatPart(FishingRigSlot.Line, "ArcaneFishingTackleLineFluorocarbon", mono);
                 Cast(_target);

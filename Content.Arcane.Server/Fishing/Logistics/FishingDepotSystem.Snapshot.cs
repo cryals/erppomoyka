@@ -103,7 +103,9 @@ public sealed partial class FishingDepotSystem
 
         return new FishingDepotSnapshot(FishingDepotResult.Success, GetNetEntity(depot), InventoryGeneration(depot),
             draft?.Id ?? 0, draft?.Revision ?? 0, GetNetEntity(draft?.Rig), rows.ToArray(), slots, ready, readyTicket, recoverAtDepot,
-            depotPrototype, depotLiteralName, draftComplete, missingRequiredSlot);
+            depotPrototype, depotLiteralName, draftComplete, missingRequiredSlot,
+            draft is null ? null : _rigSystem.MeasureDepotRig(draft.Original, Compatible(draft.Original, requireComplete: true)),
+            draft is null ? null : _rigSystem.MeasureDepotRig(draft.Proposed, draftComplete));
 
         void AddRow(EntityUid row)
         {
@@ -125,8 +127,15 @@ public sealed partial class FishingDepotSystem
             var stage = draft is not null && fit is { } fitSlot && Enum.IsDefined(fitSlot)
                 ? CanStage(draft, stock, fitSlot, row)
                 : FishingDepotResult.Unavailable;
+            FishingDepotRigStats? candidateStats = null;
+            if (draft is not null && stage == FishingDepotResult.Success && fit is { } candidateSlot)
+            {
+                var proposed = (EntityUid?[]) draft.Proposed.Clone();
+                proposed[(int) candidateSlot] = row;
+                candidateStats = _rigSystem.MeasureDepotRig(proposed, Compatible(proposed, requireComplete: true));
+            }
             rows.Add(new FishingDepotEntry(GetNetEntity(row), meta.EntityPrototype?.ID, meta.EntityName,
-                kind, count, fit, availability, stage));
+                kind, count, fit, availability, stage, candidateStats));
         }
     }
 

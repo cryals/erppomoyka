@@ -436,6 +436,14 @@ public sealed partial class FloatCycleSystem : EntitySystem
     private bool SetFishBehavior(Session session, EntityPrototype prototype)
     {
         var cautious = false;
+        // Set only from the actual selected fish. Mixed outcomes reach here once
+        // at the authorized bite; debris and unmeasured sessions retain scale 1.
+        if (session.Plan.EffectiveBalance is not null &&
+            prototype.TryComp<FishComponent>(out var fish, Factory))
+        {
+            session.MeasuredSpeciesDifficulty = fish.FishDifficulty;
+            session.MeasuredSpeciesScale = MeasuredFloatLoadDemand.ScaleForDifficulty(fish.FishDifficulty);
+        }
         if (session.Plan.EffectiveBalance is not null &&
             prototype.TryComp<MeasuredFloatFishBehaviorComponent>(out var behavior, Factory))
         {
@@ -1153,6 +1161,8 @@ public sealed partial class FloatCycleSystem : EntitySystem
         public uint DragRevision;
         public TimeSpan NextDragAdjust;
         public FishingDragResponse? MeasuredDrag;
+        public float? MeasuredSpeciesDifficulty;
+        public double MeasuredSpeciesScale = 1d;
         public MeasuredFloatFightPattern MeasuredFightPattern;
         public double MeasuredFightSeconds;
         public bool NotifiedMeasuredSlip;

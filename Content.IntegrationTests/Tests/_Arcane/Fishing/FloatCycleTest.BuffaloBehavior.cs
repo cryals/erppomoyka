@@ -142,9 +142,12 @@ public sealed partial class FloatCycleTest
                     Assert.That(drag.Click, Is.EqualTo(5));
                     Assert.That(drag.Load!.Value.Failure, Is.EqualTo(FishingRodFailure.None));
                     Assert.That(drag.Load.Value.SpoolSlips, Is.False);
-                    // The pilot's existing normalized index maps into the actual
-                    // safe clutch load; the added species component changes no gear.
-                    Assert.That(drag.Load.Value.LoadKgf, Is.EqualTo(0.90 * state.Tension / 0.95).Within(0.001));
+                    // Same normalized pressure and same gear. The authored strong
+                    // Buffalo now demands more force; the small shiner stays calibrated.
+                    var scale = selected == "ArcaneFishSmallmouthBuffalo" ? 1.60 : 1.0;
+                    var demand = Cycle.GetMeasuredDemandState(_actor)!.Value;
+                    Assert.That(demand.Scale, Is.EqualTo(scale).Within(0.000001));
+                    Assert.That(drag.Load.Value.LoadKgf, Is.EqualTo(0.90 * state.Tension / 0.95 * scale).Within(0.001));
                 }
                 else
                     Assert.That(Cycle.GetMeasuredDragState(_actor), Is.Null);
@@ -281,7 +284,12 @@ public sealed partial class FloatCycleTest
                         Assert.That(drag.Click, Is.EqualTo(5));
                         Assert.That(drag.Load!.Value.Failure, Is.EqualTo(FishingRodFailure.None));
                     }
-                    intent = state.Value.Tension >= 0.65f ? FloatIntent.Release : FloatIntent.Pull;
+                    // The real load bar, rather than a hidden normalized demand,
+                    // directs measured easing. Keep the old 0.65 calibration for small fish.
+                    var ease = measured
+                        ? Cycle.GetMeasuredDragState(_actor)!.Value.Load!.Value.LoadKgf >= 0.90 * 0.65 / 0.95
+                        : state.Value.Tension >= 0.65f;
+                    intent = ease ? FloatIntent.Release : FloatIntent.Pull;
                     if (intent == FloatIntent.Pull)
                         pulls++;
                     else

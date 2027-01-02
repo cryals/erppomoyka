@@ -1035,8 +1035,9 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
         };
         Station station = null!;
         Rig original = null!;
-        NetEntity netRod = default, netBody = default, netReel = default, netTele = default, netFine = default;
-        EntityUid spareTele = default, spareFine = default;
+        NetEntity netRod = default, netBody = default, netReel = default, netFloat = default, netTele = default, netFine = default,
+            netBlocked = default;
+        EntityUid spareTele = default, spareFine = default, spareBlocked = default;
         ulong draftBeforeDisconnect = 0;
         await Server.WaitAssertion(() =>
         {
@@ -1052,10 +1053,13 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                 netRod = SEntMan.GetNetEntity(original.Item);
                 netBody = SEntMan.GetNetEntity(original.Parts[FishingRigSlot.Body]);
                 netReel = SEntMan.GetNetEntity(original.Parts[FishingRigSlot.Reel]);
+                netFloat = SEntMan.GetNetEntity(original.Parts[FishingRigSlot.Float]);
                 spareTele = DepositSpare("ArcaneFishingBodyFloatTele", "scope-longer-blank");
                 spareFine = DepositSpare("ArcaneFishingTackleReelFineSpin", "scope-grade-two-reel");
                 netTele = SEntMan.GetNetEntity(spareTele);
                 netFine = SEntMan.GetNetEntity(spareFine);
+                spareBlocked = DepositSpare("ArcaneFishingTackleReelLowCast", "scope-other-technique-reel");
+                netBlocked = SEntMan.GetNetEntity(spareBlocked);
             });
             await OpenActualAssembly(station);
             await EnterSearch(rodName);
@@ -1082,6 +1086,7 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
 
             await EnterSearch(bodyName);
             await ClickRow(netBody);
+            await SyncView(); // Let the real preview and its viewport arrange; do not scroll it in the test.
             // Measure the actual popup supplied by the actual comparison, through the
             // native tooltip positioning function. This checks wrapping, not a mouse
             // timer, framebuffer capture or a fabricated server snapshot.
@@ -1092,12 +1097,40 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                 Assert.That(estimate.VisibleInTree && estimate.TooltipSupplier != null, Is.True);
                 Assert.That(estimate.Window, Is.Not.Null);
                 var estimateHit = false;
-                // Test actual native mouse hit routing before invoking the supplied popup.
-                // The estimate can be partially in a scroll viewport; sample visible interior points.
+                // The complete aggregate can be taller than the inspector. Use the actual
+                // clipped rectangle, not fractions of the offscreen total label height.
+                // First prove that the explicit preview itself revealed readable content.
+                var pos = estimate.GlobalPixelPosition;
+                var left = pos.X + 1;
+                var top = pos.Y + 1;
+                var right = pos.X + estimate.PixelSize.X - 1;
+                var bottom = pos.Y + estimate.PixelSize.Y - 1;
+                ScrollContainer? inspector = null;
+                for (var parent = estimate.Parent; parent != null; parent = parent.Parent)
+                {
+                    if (parent is not ScrollContainer { VisibleInTree: true } viewport)
+                        continue;
+                    inspector ??= viewport;
+                    var origin = viewport.GlobalPixelPosition;
+                    left = Math.Max(left, origin.X + 1);
+                    top = Math.Max(top, origin.Y + 1);
+                    right = Math.Min(right, origin.X + viewport.PixelSize.X - 1);
+                    bottom = Math.Min(bottom, origin.Y + viewport.PixelSize.Y - 1);
+                }
+                Assert.That(inspector, Is.Not.Null);
+                Assert.That(inspector!.Height, Is.GreaterThanOrEqualTo(80f), "Comparison needs a readable multi-line inspector.");
+                Assert.That(right - left, Is.Positive);
+                Assert.That(bottom - top, Is.Positive);
+                Assert.That(top - pos.Y, Is.LessThanOrEqualTo(2), "Explicit preview must reveal its first line.");
+                Assert.That(bottom - top, Is.GreaterThanOrEqualTo(
+                    Math.Min(estimate.PixelSize.Y - 2, (int)Math.Ceiling(40 * estimate.UIScale))),
+                    "Comparison must expose more than a clipped text sliver.");
+                TestContext.Progress.WriteLine($"Actual preview: root={window.Root!.Size}, window={window.Size}, " +
+                    $"inspector={inspector.Size}, label={estimate.Size}, visiblePixels={right-left}x{bottom-top}.");
+                // Test actual pointer routing; no manual scrollbar or direct tooltip hit.
                 for (var i = 1; i <= 3; i++)
                 {
-                    var point = estimate.GlobalPixelPosition + new Vector2i(estimate.PixelSize.X / 2,
-                        estimate.PixelSize.Y * i / 4);
+                    var point = new Vector2i((left + right) / 2, top + (bottom - top) * i / 4);
                     var hit = UiMan.MouseGetControl(new ScreenCoordinates(point, estimate.Window!.Id));
                     for (; hit != null && hit != estimate; hit = hit.Parent) { }
                     if (hit != estimate)
@@ -1158,30 +1191,49 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
             await ClickControl<FishingDepotWindow>("_stage", EngineKeyFunctions.TextSubmit);
             await SyncView();
 
-            // The genuine proposed Wood blank is grade 1. FineSpin is a physical grade-2 reel.
-            // The filter must exclude that exact incompatible row, then show it disabled, then hide it.
+            // Stage the actual float so this Wood rig is a Float rig, not a potential Bottom rig.
+            // The rated LowCast reel belongs to Bottom/Spin and is genuinely incompatible;
+            // the grade-two FineSpin is now a valid higher-rated alternative on the same grade-one blank.
+            await ClickVisibleText(() => FishingDepotWindow.SlotName(FishingRigSlot.Float));
+            await ClickRow(netFloat);
+            await SyncView();
+            await Client.WaitAssertion(() =>
+            {
+                var stage = GetControlFromField<Button>("_stage", GetWindow<FishingDepotWindow>());
+                Assert.That(stage.VisibleInTree && !stage.Disabled, Is.True);
+                stage.GrabKeyboardFocus();
+            });
+            await ClickControl<FishingDepotWindow>("_stage", EngineKeyFunctions.TextSubmit);
+            await SyncView();
             await ClickVisibleText(() => FishingDepotWindow.SlotName(FishingRigSlot.Reel));
             await ShowFiltersIfNeeded();
             await Server.WaitAssertion(() =>
             {
                 var snapshot = Depot.GetSnapshot(SPlayer, station.Bench);
                 Assert.That(snapshot.Inventory.Single(row => row.Item == netReel).StageResult, Is.EqualTo(FishingDepotResult.Success));
-                Assert.That(snapshot.Inventory.Single(row => row.Item == netFine).StageResult, Is.EqualTo(FishingDepotResult.Incompatible));
+                var fine = snapshot.Inventory.Single(row => row.Item == netFine);
+                Assert.That(fine.StageResult, Is.EqualTo(FishingDepotResult.Success));
+                Assert.That(fine.CandidateStats!.Value.MaxDragKgf, Is.EqualTo(2.2));
+                var blocked = snapshot.Inventory.Single(row => row.Item == netBlocked);
+                Assert.That(blocked.StageResult, Is.EqualTo(FishingDepotResult.Incompatible));
+                Assert.That(blocked.CandidateStats, Is.Null);
+                Assert.That(snapshot.Slots.Single(row => row.Slot == FishingRigSlot.Float).Proposed?.Item, Is.EqualTo(netFloat));
             });
-            await AssertVisibleRows(netReel);
+            await AssertVisibleRows(netFine, netReel);
             await ClickVisibleText(() => Loc.GetString("fishing-depot-compatible"));
-            await AssertVisibleRows(netFine, netReel); // Drag rating 2.20 before 1.25, including disabled row.
+            await AssertVisibleRows(netBlocked, netFine, netReel); // 3.0, 2.20, 1.25; the wrong-technique reel sorts before the compatible ones.
             await Client.WaitAssertion(() =>
             {
                 var window = GetWindow<FishingDepotWindow>();
-                var incompatible = VisibleRows(window).Single(row => row.Item == netFine);
+                var incompatible = VisibleRows(window).Single(row => row.Item == netBlocked);
                 Assert.That(incompatible.Disabled, Is.True);
                 Assert.That(VisibleNamed<FishingDepotComparisonText>(incompatible, "FishingDepotUnavailablePartStatus").GetMessage(),
-                    Is.EqualTo($"scope-grade-two-reel\n{Loc.GetString("fishing-depot-incompatible")}"));
+                    Is.EqualTo($"scope-other-technique-reel\n{Loc.GetString("fishing-depot-incompatible")}"));
+                Assert.That(VisibleRows(window).Single(row => row.Item == netFine).Disabled, Is.False);
                 Assert.That(VisibleRows(window).Single(row => row.Item == netReel).Disabled, Is.False);
             });
             await ClickVisibleText(() => Loc.GetString("fishing-depot-compatible"));
-            await AssertVisibleRows(netReel);
+            await AssertVisibleRows(netFine, netReel);
             await ClickVisibleText(() => FishingDepotWindow.SlotName(FishingRigSlot.Body));
             await EnterSearch(bodyName); // Restore the original search before the existing rename/reconnect witness.
             await Server.WaitAssertion(() =>
@@ -1189,8 +1241,9 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                 var state = Depot.GetSnapshot(SPlayer, station.Bench);
                 draftBeforeDisconnect = state.DraftId;
                 Assert.That(draftBeforeDisconnect, Is.Not.Zero);
-                Assert.That(state.Revision, Is.EqualTo(1));
+                Assert.That(state.Revision, Is.EqualTo(2));
                 Assert.That(state.Slots.Single(s => s.Slot == FishingRigSlot.Body).Proposed?.Item, Is.EqualTo(netBody));
+                Assert.That(state.Slots.Single(s => s.Slot == FishingRigSlot.Float).Proposed?.Item, Is.EqualTo(netFloat));
                 Assert.That(Containers.GetContainer(original.Item, "fishing-body").ContainedEntities, Is.Empty);
                 // An ordinary snapshot change in the same catalogue must not eat the text.
                 Server.System<MetaDataSystem>().SetEntityName(original.Parts[FishingRigSlot.Reel], reelName);
@@ -1216,7 +1269,7 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                 Assert.That(rack.Status, Is.EqualTo(FishingDepotResult.Success));
                 Assert.That(rack.Rows.Any(row => row.Reserved), Is.False);
                 Assert.That(rack.Rows.Select(row => row.Item), Is.EquivalentTo(
-                    original.Parts.Values.Append(original.Item).Append(spareTele).Append(spareFine)));
+                    original.Parts.Values.Append(original.Item).Append(spareTele).Append(spareFine).Append(spareBlocked)));
             });
             await SyncView();
             await Client.WaitAssertion(() =>
@@ -1251,7 +1304,7 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
             });
             await SyncView();
             await ClickControl<FishingDepotWindow>("_commit");
-            await WaitForReady(station, original, expectedNames, [spareTele, spareFine]);
+            await WaitForReady(station, original, expectedNames, [spareTele, spareFine, spareBlocked]);
             await SyncView();
             await ClickControl<FishingDepotWindow>("_collect");
             await SyncView();
@@ -1260,7 +1313,7 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                 Assert.That(HandSys.IsHolding(SPlayer, original.Item), Is.True);
                 Assert.That(ReadyBin(station).ContainedEntities, Is.Empty);
                 Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.StockContainer).ContainedEntities,
-                    Is.EquivalentTo(new[] { spareTele, spareFine }));
+                    Is.EquivalentTo(new[] { spareTele, spareFine, spareBlocked }));
                 Assert.That(Containers.GetContainer(station.Rack, FishingDepotSystem.RodsContainer).ContainedEntities, Is.Empty);
                 AssertMountedOriginal(original, expectedNames);
             });
@@ -2419,6 +2472,12 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
             await ChooseRow(netRig);
             await WaitForDraft(station);
             await Sync();
+            await ChooseSlot(FishingRigSlot.Terminal);
+            await AssertInstalledStats(retail: false, keyboard: false);
+            await ChooseSlot(FishingRigSlot.Float);
+            await AssertInstalledStats(retail: false, keyboard: false);
+            await ChooseSlot(FishingRigSlot.Accessory);
+            await AssertInstalledStats(retail: false, keyboard: false);
             await ChooseSlot(FishingRigSlot.Reel);
             await AssertInstalledStats(retail: false, keyboard: true);
             await ChooseSlot(FishingRigSlot.Line);
@@ -2563,8 +2622,15 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
         async Task ChooseSlot(FishingRigSlot slot)
         {
             Button button = null!;
-            await Client.WaitAssertion(() => button = Descendants(GetWindow<FishingDepotWindow>()).OfType<Button>()
-                .Single(x => x.VisibleInTree && x.CanKeyboardFocus && x.Text == FishingDepotWindow.SlotName(slot)));
+            await Client.WaitAssertion(() =>
+            {
+                // The actual shortcut uses the short terminal label; SlotName is its full tooltip/inspector title.
+                var label = slot == FishingRigSlot.Terminal
+                    ? Loc.GetString("fishing-depot-slot-terminal-short")
+                    : FishingDepotWindow.SlotName(slot);
+                button = Descendants(GetWindow<FishingDepotWindow>()).OfType<FishingDepotBoardButton>()
+                    .Single(x => x.Item == null && x.VisibleInTree && x.CanKeyboardFocus && x.Text == label);
+            });
             await ActivateControl(button);
             await Sync();
         }
@@ -2618,6 +2684,10 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                 Assert.That(text, Does.Contain(Loc.GetString("fishing-depot-rear-pair-capacity", ("length", "65"))));
                 Assert.That(text, Does.Contain(Loc.GetString("fishing-depot-base-cast-known",
                     ("tiles", 10.1.ToString("G", culture)), ("metres", 20.2.ToString("G", culture)))));
+                Assert.That(text, Does.Contain(Loc.GetString("fishing-depot-rig-support",
+                    ("status", Loc.GetString("fishing-depot-float-supported")))));
+                Assert.That(text, Does.Contain(Loc.GetString("fishing-depot-rig-value",
+                    ("label", Loc.GetString("fishing-depot-rig-retrieve")), ("value", 1.7.ToString("G", culture)))));
                 if (retail)
                     Assert.That(text, Does.Contain(Loc.GetString("fishing-depot-line-spool",
                         ("length", 137.16.ToString("G", culture)))));
@@ -2630,6 +2700,10 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                     break;
                 }
                 Assert.That(scroll, Is.Not.Null, "Current details must remain inside the actual scrolling inspector.");
+                Assert.That(scroll.Height, Is.GreaterThanOrEqualTo(80f), "Current stats require a multi-line viewport at real UI scale.");
+                if (compact)
+                    Assert.That(window.Height, Is.GreaterThanOrEqualTo(Math.Min(390f, window.Root!.Height - 18f) - 2f));
+                TestContext.Progress.WriteLine($"Actual current stats {scale:0.##}: root={window.Root!.Size}, window={window.Size}, inspector={scroll.Size}, stats={stats.Size}.");
                 if (keyboard)
                 {
                     var help = Descendants(window).OfType<Button>().Single(button => button.VisibleInTree &&
@@ -2708,7 +2782,8 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                     label.GetMessage().Contains(existingName, StringComparison.Ordinal) &&
                     label.GetMessage().Contains(nextName, StringComparison.Ordinal) &&
                     label.GetMessage().Contains(capacityChange
-                        ? Loc.GetString("fishing-depot-rear-pair-capacity-change", ("from", "65"), ("to", "75"))
+                        ? Loc.GetString("fishing-depot-rig-from-unknown", ("value",
+                            Loc.GetString("fishing-depot-rear-pair-capacity", ("length", "75"))))
                         : Loc.GetString("fishing-depot-rear-pair-capacity-unknown"), StringComparison.Ordinal));
                 var culture = Client.ResolveDependency<Robust.Shared.Localization.ILocalizationManager>().DefaultCulture
                               ?? System.Globalization.CultureInfo.InvariantCulture;
@@ -2768,7 +2843,7 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
         Station station = null!;
         Rig original = null!;
         EntityUid spare = default;
-        NetEntity netRod = default, netBody = default, netReel = default, netFine = default;
+        NetEntity netRod = default, netBody = default, netReel = default, netFloat = default, netBlocked = default;
         FishingDepotSnapshot unchanged = null!;
         FishingDepotComparisonText reader = null!;
         ScrollContainer scroll = null!;
@@ -2801,12 +2876,13 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                 netRod = SEntMan.GetNetEntity(original.Item);
                 netBody = SEntMan.GetNetEntity(original.Parts[FishingRigSlot.Body]);
                 netReel = SEntMan.GetNetEntity(original.Parts[FishingRigSlot.Reel]);
-                spare = SSpawnAtPosition("ArcaneFishingTackleReelFineSpin", At(station.Grid, 0, 0));
+                netFloat = SEntMan.GetNetEntity(original.Parts[FishingRigSlot.Float]);
+                spare = SSpawnAtPosition("ArcaneFishingTackleReelLowCast", At(station.Grid, 0, 0));
                 Server.System<MetaDataSystem>().SetEntityName(spare, longName);
                 Assert.That(HandSys.TryPickupAnyHand(SPlayer, spare, animate: false), Is.True);
                 Assert.That(Depot.TryDeposit(SPlayer, station.Rack, spare), Is.EqualTo(FishingDepotResult.Success));
                 Assert.That(HandSys.IsHolding(SPlayer, spare), Is.False);
-                netFine = SEntMan.GetNetEntity(spare);
+                netBlocked = SEntMan.GetNetEntity(spare);
             });
             await OpenActualAssembly(station);
             if (compact)
@@ -2820,12 +2896,17 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                 await RunTicks(8);
             }
 
-            // Select the real stored rod and stage its real grade-one Wood blank.
-            // FineSpin needs grade two; the server must report actual incompatibility.
+            // Stage the actual grade-one Wood and actual Float so the rated Bottom/Spin
+            // LowCast is genuinely incompatible by technique, not an arbitrary numerical grade.
             await Activate(() => Row(netRod));
             await WaitForDraft(station);
             await Sync();
             await Activate(() => Row(netBody));
+            await Activate(() => FieldButton("_stage"));
+            await Sync();
+            await Activate(() => (Button) ReadField<System.Collections.IDictionary>(
+                GetWindow<FishingDepotWindow>(), "_shortcutButtons")[FishingRigSlot.Float]!);
+            await Activate(() => Row(netFloat));
             await Activate(() => FieldButton("_stage"));
             await Sync();
             await Activate(() => (Button) ReadField<System.Collections.IDictionary>(
@@ -2837,10 +2918,11 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                 Assert.That(unchanged.Status, Is.EqualTo(FishingDepotResult.Success));
                 Assert.That(unchanged.DraftId, Is.Not.Zero);
                 Assert.That(unchanged.SelectedRig, Is.EqualTo(netRod));
-                Assert.That(unchanged.Revision, Is.EqualTo(1));
+                Assert.That(unchanged.Revision, Is.EqualTo(2));
                 Assert.That(unchanged.Slots.Single(slot => slot.Slot == FishingRigSlot.Body).Proposed?.Item, Is.EqualTo(netBody));
+                Assert.That(unchanged.Slots.Single(slot => slot.Slot == FishingRigSlot.Float).Proposed?.Item, Is.EqualTo(netFloat));
                 Assert.That(unchanged.Slots.Single(slot => slot.Slot == FishingRigSlot.Reel).Proposed, Is.Null);
-                Assert.That(unchanged.Inventory.Single(row => row.Item == netFine).StageResult, Is.EqualTo(FishingDepotResult.Incompatible));
+                Assert.That(unchanged.Inventory.Single(row => row.Item == netBlocked).StageResult, Is.EqualTo(FishingDepotResult.Incompatible));
                 Assert.That(unchanged.Inventory.Single(row => row.Item == netReel).StageResult, Is.EqualTo(FishingDepotResult.Success));
                 Assert.That(Containers.GetContainer(original.Item, "fishing-body").ContainedEntities, Is.Empty);
                 Assert.That(Containers.GetContainer(original.Item, "fishing-reel").ContainedEntities, Is.Empty);
@@ -2858,9 +2940,10 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
             await RunTicks(8);
             await Client.WaitAssertion(() =>
             {
+                var window = GetWindow<FishingDepotWindow>();
                 // Both rows are visible in the correct max-drag order when the filter is off.
-                Assert.That(Rows().Select(row => row.Item), Is.EqualTo(new NetEntity?[] { netFine, netReel }));
-                var unavailable = Row(netFine);
+                Assert.That(Rows().Select(row => row.Item), Is.EqualTo(new NetEntity?[] { netBlocked, netReel }));
+                var unavailable = Row(netBlocked);
                 Assert.That(unavailable.VisibleInTree && unavailable.Disabled, Is.True);
                 Assert.That(Row(netReel).Disabled, Is.False);
                 reader = VisibleNamed<FishingDepotComparisonText>(unavailable, readerName);
@@ -2874,11 +2957,13 @@ public sealed class FishingPublicRackReadyTest : InteractionTest
                     break;
                 }
                 Assert.That(scroll, Is.Not.Null);
-                Assert.That(scroll.Height, Is.Positive);
+                Assert.That(scroll.Height, Is.GreaterThanOrEqualTo(80f), "A readable multi-line viewport is required, not a one-line sliver.");
+                if (compact)
+                    Assert.That(window.Height, Is.GreaterThanOrEqualTo(Math.Min(390f, window.Root!.Height - 18f) - 2f));
                 if (compact)
                     Assert.That(reader.Height, Is.GreaterThan(scroll.Height + 1f),
                         "The supported minimum at 175% must actually need scrolling for the long part reason.");
-                TestContext.Progress.WriteLine($"Actual disabled part {scale:0.##}: reader={reader.Size}, inspector={scroll.Size}.");
+                TestContext.Progress.WriteLine($"Actual disabled part {scale:0.##}: root={window.Root!.Size}, window={window.Size}, reader={reader.Size}, inspector={scroll.Size}.");
                 // Start on the existing sort control; the reason itself must be reached
                 // through physical Tab dispatch, never direct programmatic focus.
                 FieldButton("_sort").GrabKeyboardFocus();

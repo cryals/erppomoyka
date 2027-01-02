@@ -158,7 +158,7 @@ public sealed partial class FishingDepotSystem
                     continue;
 
                 if (!Alive(uid) || !TryComp<FishingTackleComponent>(uid, out var part) ||
-                    part.Slot != slot || part.MinimumBodyGrade < 1 || part.MinimumBodyGrade > body.Grade ||
+                    part.Slot != slot || part.MinimumBodyGrade < 1 ||
                     !_rigSystem.SupportsPartTechnique(uid, part, technique,
                         blank, plan[(int) FishingRigSlot.Reel]))
                 {

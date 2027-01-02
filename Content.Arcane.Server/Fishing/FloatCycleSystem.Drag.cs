@@ -8,9 +8,7 @@ namespace Content.Arcane.Server.Fishing;
 public sealed partial class FloatCycleSystem
 {
     private const int MeasuredDragSteps = 8;
-    private const double StarterLineReferenceKgf = 0.90;
-    private const double ReferenceDemandIndex = 0.95;
-    private const float MaximumDemandIndex = 1.2f;
+    private const float MaximumDemandIndex = MeasuredFloatLoadDemand.MaximumIndex;
 
     [Dependency] private SharedPopupSystem _dragPopups = default!;
 
@@ -76,6 +74,20 @@ public sealed partial class FloatCycleSystem
             ? (session.DragClick, session.MeasuredDrag)
             : null;
 
+    /// <summary>
+    /// Server-only live diagnostics, not networked catch identity. A pending
+    /// unknown outcome or debris retains the starter scale. The displayed tension
+    /// is still transmitted load / actual weakest-link limit, not raw demand.
+    /// </summary>
+    internal (float? Difficulty, double Scale, double DemandKgf, double MaxDemandKgf,
+        double DragKgf, double FailureLimitKgf)? GetMeasuredDemandState(EntityUid actor)
+        => _sessions.TryGetValue(actor, out var session) && session.Plan.EffectiveBalance is { } balance
+            ? (session.MeasuredSpeciesDifficulty, session.MeasuredSpeciesScale,
+                MeasuredFloatLoadDemand.Kgf(session.Tension, session.MeasuredSpeciesScale),
+                MeasuredFloatLoadDemand.Kgf(MaximumDemandIndex, session.MeasuredSpeciesScale),
+                balance.DragKgf(session.DragClick, MeasuredDragSteps), balance.FailureLimitKgf)
+            : null;
+
     private bool AdvanceMeasuredDrag(Session session, FishingRigBalance balance, FloatIntent intent,
         float step, ref float distance)
     {
@@ -88,7 +100,9 @@ public sealed partial class FloatCycleSystem
             FloatIntent.Release => -0.5f,
             _ => -0.15f,
         }) * step, 0f, MaximumDemandIndex);
-        var demand = StarterLineReferenceKgf * session.Tension / ReferenceDemandIndex;
+        // Fish difficulty was latched by the native bite selection. Stronger
+        // physical tackle must meet that same demand rather than making it larger.
+        var demand = MeasuredFloatLoadDemand.Kgf(session.Tension, session.MeasuredSpeciesScale);
         var drag = balance.ApplyDrag(demand, session.DragClick, MeasuredDragSteps);
         session.MeasuredDrag = drag;
 

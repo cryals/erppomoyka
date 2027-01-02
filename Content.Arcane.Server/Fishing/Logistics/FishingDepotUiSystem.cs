@@ -411,6 +411,7 @@ public sealed partial class FishingDepotUiSystem : EntitySystem
            previous.ReadyOutput == current.ReadyOutput && previous.ReadyTicket == current.ReadyTicket &&
            previous.RecoverAtDepot == current.RecoverAtDepot && previous.DraftComplete == current.DraftComplete &&
            previous.DraftMissingSlot == current.DraftMissingSlot &&
+           previous.InstalledStats == current.InstalledStats && previous.DraftStats == current.DraftStats &&
            previous.Inventory.AsSpan().SequenceEqual(current.Inventory) &&
            previous.Slots.AsSpan().SequenceEqual(current.Slots);
 

@@ -121,7 +121,10 @@ public sealed partial class FloatCycleTest
                     var load = drag.Load!.Value;
                     Assert.That(load.Failure, Is.EqualTo(FishingRodFailure.None));
                     Assert.That(load.SpoolSlips, Is.False);
-                    Assert.That(load.LoadKgf, Is.EqualTo(0.90 * state.Tension / 0.95).Within(0.001));
+                    var demand = Cycle.GetMeasuredDemandState(_actor)!.Value;
+                    Assert.That(demand.Difficulty, Is.EqualTo(0.031f));
+                    Assert.That(demand.Scale, Is.EqualTo(1.30).Within(0.000001));
+                    Assert.That(load.LoadKgf, Is.EqualTo(0.90 * state.Tension / 0.95 * 1.30).Within(0.001));
                     Assert.That(state.NibbleEndsAt - state.NibbleStartedAt, Is.EqualTo(FloatStrikeTiming.NibbleDuration));
                 }
             });

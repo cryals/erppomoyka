@@ -201,7 +201,9 @@ public sealed partial class FloatCycleTest
                     if (ready)
                         return;
                     Assert.That(state.Value.Phase, Is.EqualTo(FloatPhase.Fight));
-                    intent = state.Value.Tension >= 0.65f ? FloatIntent.Release : FloatIntent.Pull;
+                    // Same physical load-bar easing threshold, including the authored fish scale.
+                    intent = drag.Value.Load!.Value.LoadKgf >= 0.90 * 0.65 / 0.95
+                        ? FloatIntent.Release : FloatIntent.Pull;
                     if (intent == FloatIntent.Pull)
                         pulls++;
                     else

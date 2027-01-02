@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Arcane.Server.Fishing.Logistics;
+using Content.Arcane.Server.Fishing;
 using Content.Arcane.Shared.Fishing;
 using Content.Arcane.Shared.Fishing.Logistics;
 using Content.Server.Power.EntitySystems;
@@ -64,6 +65,68 @@ public sealed class FishingDepotTest : GameTest
     private FishingDepotSystem Depot => SEntMan.System<FishingDepotSystem>();
     private SharedHandsSystem Hands => SEntMan.System<SharedHandsSystem>();
     private SharedContainerSystem Containers => SEntMan.System<SharedContainerSystem>();
+
+    [Test]
+    public async Task DraftCommitRetainExactOriginalCrossGradeRatedParts()
+    {
+        var map=await CreateDepotTestMap();
+        EntityUid actor=default,bench=default,depot=default,rig=default;
+        EntityUid? previous=null;
+        var parts=new Dictionary<FishingRigSlot,EntityUid>();
+        try
+        {
+            await Server.WaitAssertion(() =>
+            {
+                var origin=map.GridCoords;
+                actor=SSpawnAtPosition("MobHuman",origin.Offset(-Vector2.UnitX));
+                bench=SSpawnAtPosition("TestFishingDepotBench",origin);
+                depot=SSpawnAtPosition("TestFishingDepotPhysical",origin.Offset(-2*Vector2.UnitX));
+                AssertFixtureGrid(map,[bench,depot],[actor]);
+                previous=ServerSession!.AttachedEntity;
+                Server.PlayerMan.SetAttachedEntity(ServerSession,actor);
+                SEntMan.System<PowerReceiverSystem>().SetNeedsPower(bench,false);
+                Assert.That(Link(bench,depot),Is.True);
+                rig=Deposit(actor,depot,"ArcaneFishingRig");
+                parts.Add(FishingRigSlot.Body,Deposit(actor,depot,"ArcaneFishingBodyWood"));
+                parts.Add(FishingRigSlot.Reel,Deposit(actor,depot,"ArcaneFishingTackleReelFineSpin"));
+                parts.Add(FishingRigSlot.Line,Deposit(actor,depot,"ArcaneFishingTackleLineMono"));
+                parts.Add(FishingRigSlot.Terminal,Deposit(actor,depot,"ArcaneFishingTackleHookBarbed"));
+                parts.Add(FishingRigSlot.Float,Deposit(actor,depot,"ArcaneFishingTackleFloatPear"));
+            });
+            await Pair.RunTicksSync(16);
+            await Server.WaitAssertion(() =>
+            {
+                var view=Depot.GetSnapshot(actor,bench);
+                Assert.That(Depot.Begin(actor,bench,rig,view.InventoryGeneration),Is.EqualTo(FishingDepotResult.Success));
+                var stock=Containers.GetContainer(depot,FishingDepotSystem.StockContainer);
+                foreach(var (slot,part) in parts)
+                {
+                    view=Depot.GetSnapshot(actor,bench);
+                    var row=view.Inventory.Single(x=>x.Item==SEntMan.GetNetEntity(part));
+                    Assert.That(row.StageResult,Is.EqualTo(FishingDepotResult.Success));
+                    Assert.That(Depot.Stage(actor,bench,view.DraftId,view.Revision,slot,part),Is.EqualTo(FishingDepotResult.Success));
+                    Assert.That(stock.Contains(part),Is.True);
+                }
+                view=Depot.GetSnapshot(actor,bench);
+                Assert.That(view.DraftComplete,Is.True);
+                Assert.That(Depot.Commit(actor,bench,view.DraftId,view.Revision),Is.EqualTo(FishingDepotResult.Success));
+                Assert.That(stock.ContainedEntities,Is.Empty);
+                Assert.That(Depot.Collect(actor,bench,rig),Is.EqualTo(FishingDepotResult.Success));
+                var rigs=SEntMan.System<FishingRigSystem>();
+                foreach(var (slot,part) in parts)
+                    Assert.That(rigs.GetInstalledPart(rig,slot),Is.EqualTo(part));
+                Assert.That(rigs.TryCaptureFloatRig(rig,out var exact),Is.True);
+                Assert.That(SComp<FishingRodBodyComponent>(exact.Body).Grade,Is.EqualTo(1));
+                Assert.That(SComp<FishingTackleComponent>(exact.Reel).MinimumBodyGrade,Is.EqualTo(2));
+                Assert.That(exact.Balance.FailureLimitKgf,Is.EqualTo(.9));
+                Assert.That(exact.Balance.RetrieveTilesPerSecond,Is.EqualTo(2.04).Within(1e-8));
+            });
+        }
+        finally
+        {
+            await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(ServerSession!,previous));
+        }
+    }
 
     [Test]
     public async Task ReservesWithoutMovingThenRebuildsOneOwnedPhysicalRod()
@@ -423,6 +486,168 @@ public sealed class FishingDepotTest : GameTest
                     Server.PlayerMan.SetAttachedEntity(ServerSession, previous);
                 Server.PlayerMan.SetAttachedEntity(second, null);
             });
+        }
+    }
+
+    [Test]
+    public async Task WholeRigPreviewUsesActualPartsAndCurrentDraftWithoutMovingAnything()
+    {
+        var map = await CreateDepotTestMap();
+        EntityUid actor = default, bench = default, depot = default, rig = default;
+        EntityUid? previous = null;
+        var parts = new Dictionary<string, EntityUid>();
+        try
+        {
+            await Server.WaitAssertion(() =>
+            {
+                var origin = map.GridCoords;
+                actor = SSpawnAtPosition("MobHuman", origin.Offset(-Vector2.UnitX));
+                bench = SSpawnAtPosition("TestFishingDepotBench", origin);
+                depot = SSpawnAtPosition("TestFishingDepotPhysical", origin.Offset(-2 * Vector2.UnitX));
+                AssertFixtureGrid(map, [bench, depot], [actor]);
+                previous = ServerSession!.AttachedEntity;
+                Server.PlayerMan.SetAttachedEntity(ServerSession, actor);
+                SEntMan.System<PowerReceiverSystem>().SetNeedsPower(bench, false);
+                Assert.That(Link(bench, depot), Is.True);
+                rig = Deposit(actor, depot, "ArcaneFishingRig");
+                foreach (var id in new[]
+                {
+                    "ArcaneFishingBodyWood", "ArcaneFishingTackleReelOpenSpin", "ArcaneFishingTackleLineMono",
+                    "ArcaneFishingTackleHookBarbed", "ArcaneFishingTackleFloatPear", "ArcaneFishingTackleFloatPencil",
+                    "ArcaneFishingBodyFloatTele", "ArcaneFishingTackleReelFineSpin", "ArcaneFishingTackleLineMono018",
+                    "ArcaneFishingTackleLineBraid", "ArcaneFishingTackleLineFluorocarbon",
+                })
+                    parts.Add(id, Deposit(actor, depot, id));
+            });
+            await Pair.RunTicksSync(16);
+            await Server.WaitAssertion(() =>
+            {
+                var state = Depot.GetSnapshot(actor, bench);
+                Assert.That(Depot.Begin(actor, bench, rig, state.InventoryGeneration), Is.EqualTo(FishingDepotResult.Success));
+                var stock = Containers.GetContainer(depot, FishingDepotSystem.StockContainer);
+                foreach (var (slot, suffix) in new[]
+                {
+                    (FishingRigSlot.Body, "BodyWood"), (FishingRigSlot.Reel, "TackleReelOpenSpin"),
+                    (FishingRigSlot.Line, "TackleLineMono"), (FishingRigSlot.Terminal, "TackleHookBarbed"),
+                    (FishingRigSlot.Float, "TackleFloatPear"),
+                })
+                    Stage(slot, suffix);
+                AssertStats(Snapshot().DraftStats!.Value, 0.9, 65, 7, 1.7, 5);
+                Assert.That(Snapshot().InstalledStats!.Value.Support, Is.EqualTo(FishingDepotFloatSupport.IncompleteOrIncompatible));
+
+                // All three formerly hidden, actually supported Float combinations must carry
+                // real effective metrics; changing only the float must retain the whole-rig values.
+                var pencil = Candidate("TackleFloatPencil");
+                AssertStats(pencil, 0.9, 65, 7, 1.7, 5); // Wood/Open/Mono/Pencil
+                Stage(FishingRigSlot.Float, "TackleFloatPencil");
+                var tele = Candidate("BodyFloatTele");
+                AssertStats(tele, 0.9, 65, 7 * 6.5 / 4.5, 1.7, 5); // Tele/Open/Mono/Pencil
+                Stage(FishingRigSlot.Body, "BodyFloatTele");
+                var unknownCapacity = Candidate("TackleLineMono018");
+                Assert.That(unknownCapacity.Complete, Is.True);
+                Assert.That(unknownCapacity.Support, Is.EqualTo(FishingDepotFloatSupport.UnknownSpoolCapacity));
+                Assert.That(unknownCapacity.LimitKgf, Is.EqualTo(1.4));
+                Assert.That(unknownCapacity.LoadedLineM, Is.Null);
+                Assert.That(unknownCapacity.BaseCastTiles, Is.Null);
+                Assert.That(unknownCapacity.RetrieveTilesPerSecond, Is.Null);
+
+                var fluorocarbon = Candidate("TackleLineFluorocarbon");
+                Assert.That(fluorocarbon.Complete, Is.True);
+                Assert.That(fluorocarbon.Support, Is.EqualTo(FishingDepotFloatSupport.UnknownSpoolCapacity));
+                Assert.That(fluorocarbon.LimitKgf, Is.EqualTo(2.7));
+                Assert.That(fluorocarbon.LoadedLineM, Is.Null);
+                Assert.That(fluorocarbon.BaseCastTiles, Is.Null);
+                var incompatible = Row("TackleLineBraid");
+                Assert.That(incompatible.StageResult, Is.EqualTo(FishingDepotResult.Incompatible));
+                Assert.That(incompatible.CandidateStats, Is.Null);
+                Stage(FishingRigSlot.Float, "TackleFloatPear");
+                var before = Snapshot();
+                var fine = Candidate("TackleReelFineSpin");
+                AssertStats(fine, 0.9, 100, 7 * 6.5 / 4.5, 2.04, 3); // Tele/Fine/Mono/Pear
+                Assert.That(fine.MaxDragKgf, Is.EqualTo(2.2));
+                Assert.That(fine.PickupCm, Is.EqualTo(60));
+                Assert.That(before.DraftStats!.Value.LoadedLineM, Is.EqualTo(65));
+                Assert.That(Snapshot().Revision, Is.EqualTo(before.Revision));
+                // The physical component, not the catalogue prototype string, owns the reel model.
+                var reel = SComp<FishingTackleComponent>(parts["ArcaneFishingTackleReelFineSpin"]);
+                var originalModel = reel.WikiReelModel;
+                reel.WikiReelModel = FishingWikiReelModel.MiniSpin800;
+                try
+                {
+                    var overridden = Candidate("TackleReelFineSpin");
+                    AssertStats(overridden, 0.9, 65, 7 * 6.5 / 4.5, 1.7, 5);
+                    Assert.That(overridden.MaxDragKgf, Is.EqualTo(1.25));
+                    Assert.That(overridden.PickupCm, Is.EqualTo(50));
+                }
+                finally
+                {
+                    reel.WikiReelModel = originalModel;
+                }
+                Assert.That(Candidate("TackleReelFineSpin"), Is.EqualTo(fine));
+                Stage(FishingRigSlot.Reel, "TackleReelFineSpin");
+                Assert.That(Snapshot().DraftStats!.Value, Is.EqualTo(fine));
+                var braid = Candidate("TackleLineBraid");
+                AssertStats(braid, 1.8, 100, 7 * 6.5 / 4.5, 2.04, 6);
+                Assert.That(Snapshot().DraftStats!.Value.LimitKgf, Is.EqualTo(0.9));
+                Assert.That(stock.ContainedEntities, Is.EquivalentTo(parts.Values));
+                Assert.That(Containers.GetContainer(rig, "fishing-reel").ContainedEntities, Is.Empty);
+                Stage(FishingRigSlot.Line, "TackleLineBraid");
+                var final = Snapshot();
+                Assert.That(final.DraftStats!.Value, Is.EqualTo(braid));
+                Assert.That(Depot.Commit(actor, bench, final.DraftId, final.Revision), Is.EqualTo(FishingDepotResult.Success));
+                Assert.That(Depot.Collect(actor, bench, rig), Is.EqualTo(FishingDepotResult.Success));
+                Assert.That(Hands.IsHolding(actor, rig), Is.True);
+                var actualRig = SEntMan.System<Content.Arcane.Server.Fishing.FishingRigSystem>();
+                Assert.That(actualRig.TryCaptureFloatRig(rig, out var actual), Is.True);
+                Assert.That(actual.Body, Is.EqualTo(parts["ArcaneFishingBodyFloatTele"]));
+                Assert.That(actual.Reel, Is.EqualTo(parts["ArcaneFishingTackleReelFineSpin"]));
+                Assert.That(actual.Line, Is.EqualTo(parts["ArcaneFishingTackleLineBraid"]));
+                Assert.That(actual.Terminal, Is.EqualTo(parts["ArcaneFishingTackleHookBarbed"]));
+                Assert.That(actual.Float, Is.EqualTo(parts["ArcaneFishingTackleFloatPear"]));
+                Assert.That(actual.Balance.FailureLimitKgf, Is.EqualTo(braid.LimitKgf));
+                Assert.That(actual.Balance.LoadedLineM, Is.EqualTo(braid.LoadedLineM));
+                Assert.That(actual.Balance.FloatCastTiles(0), Is.EqualTo(braid.BaseCastTiles));
+                Assert.That(actual.Balance.RetrieveTilesPerSecond, Is.EqualTo(braid.RetrieveTilesPerSecond));
+                Assert.That(actual.Balance.HighestSafeDragClick(braid.DragSteps), Is.EqualTo(braid.SafeDragClick));
+
+                FishingDepotSnapshot Snapshot() => Depot.GetSnapshot(actor, bench);
+                FishingDepotEntry Row(string suffix) => Snapshot().Inventory.Single(row =>
+                    row.Item == SEntMan.GetNetEntity(parts["ArcaneFishing" + suffix]));
+                FishingDepotRigStats Candidate(string suffix)
+                {
+                    var row = Row(suffix);
+                    Assert.That(row.StageResult, Is.EqualTo(FishingDepotResult.Success));
+                    Assert.That(row.CandidateStats, Is.Not.Null);
+                    return row.CandidateStats!.Value;
+                }
+                void Stage(FishingRigSlot slot, string suffix)
+                {
+                    var draft = Snapshot();
+                    Assert.That(Depot.Stage(actor, bench, draft.DraftId, draft.Revision, slot,
+                        parts["ArcaneFishing" + suffix]), Is.EqualTo(FishingDepotResult.Success));
+                }
+            });
+        }
+        finally
+        {
+            await Server.WaitPost(() =>
+            {
+                if (ServerSession!.AttachedEntity == actor)
+                    Server.PlayerMan.SetAttachedEntity(ServerSession, previous);
+            });
+        }
+
+        static void AssertStats(FishingDepotRigStats stats, double limit, double loaded, double cast, double retrieve, int safe)
+        {
+            Assert.That(stats.Complete, Is.True);
+            Assert.That(stats.Support, Is.EqualTo(FishingDepotFloatSupport.Supported));
+            Assert.That(stats.LimitKgf, Is.EqualTo(limit).Within(1e-6));
+            Assert.That(stats.LimitPart, Is.EqualTo(FishingDepotLimitPart.Line));
+            Assert.That(stats.LoadedLineM, Is.EqualTo(loaded).Within(1e-6));
+            Assert.That(stats.BaseCastTiles, Is.EqualTo(cast).Within(1e-6));
+            Assert.That(stats.RetrieveTilesPerSecond, Is.EqualTo(retrieve).Within(1e-6));
+            Assert.That(stats.DragSteps, Is.EqualTo(8));
+            Assert.That(stats.SafeDragClick, Is.EqualTo(safe));
         }
     }
 

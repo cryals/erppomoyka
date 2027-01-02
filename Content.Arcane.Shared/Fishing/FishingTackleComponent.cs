@@ -20,7 +20,8 @@ public sealed partial class FishingTackleComponent : Component
     public HashSet<FishingTechnique> Techniques = [];
 
     /// <summary>
-    /// Minimum grade of the installed body, independently of other tackle.
+    /// Positive authored tackle grade. Historical serialized field name is kept;
+    /// the numerical grade does not veto an otherwise compatible physical attachment.
     /// </summary>
     [DataField]
     public int MinimumBodyGrade = 1;
